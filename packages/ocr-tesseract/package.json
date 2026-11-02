@@ -1,0 +1,12 @@
+{
+  "name": "pagemark-ocr-tesseract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "pagemark-reader": "workspace:*",
+    "tesseract.js": "7.0.0"
+  }
+}

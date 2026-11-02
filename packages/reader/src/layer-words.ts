@@ -1,7 +1,7 @@
 import type { Box, PageReading } from "pagemark-core";
 
-import { assemble, type WordDraft } from "./assemble.ts";
-import type { PdfChar, PdfPageText } from "./pdfium.ts";
+import { assemble } from "./assemble.ts";
+import type { PdfChar, PdfPageText, WordDraft } from "./seams.ts";
 
 const LINE_FEED = 0x0a;
 const CARRIAGE_RETURN = 0x0d;

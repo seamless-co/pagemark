@@ -1,7 +1,7 @@
 import type { Word } from "pagemark-core";
 
 import { isSeparatorCode } from "./layer-words.ts";
-import type { PdfPageText } from "./pdfium.ts";
+import type { PdfPageText } from "./seams.ts";
 
 export type Trust = { isTrusted: true } | { isTrusted: false; reason: string };
 

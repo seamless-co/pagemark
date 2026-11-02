@@ -1,4 +1,5 @@
 import { PDFiumModule } from "@hyzyla/pdfium";
+import type { OpenPdf, PdfChar } from "pagemark-reader";
 
 type Raw = {
   HEAPU8: Uint8Array;
@@ -71,28 +72,6 @@ function pdfium(options: OpenPdfOptions): Promise<Raw> {
   });
   return loading;
 }
-
-/** NOTE: one character of a page's text layer, boxed in page units from the top-left of the upright page. */
-export type PdfChar = {
-  code: number;
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-  hasMapError: boolean;
-};
-
-export type PdfPageText = { width: number; height: number; chars: PdfChar[] };
-
-export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
-
-export type OpenPdf = {
-  pageCount: number;
-  pageSize(index: number): { width: number; height: number };
-  readPage(index: number): PdfPageText;
-  drawPage(index: number, scale: number): PdfRaster;
-  close(): void;
-};
 
 export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): Promise<OpenPdf> {
   const raw = await pdfium(options);

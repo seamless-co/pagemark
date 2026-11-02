@@ -1,4 +1,5 @@
-import { layerWords, type OpenPdf, openPdf, trustLayer } from "pagemark-engine";
+import { openPdf } from "pagemark-engine";
+import { layerWords, type OpenPdf, trustLayer } from "pagemark-reader";
 
 import type { Answer, Request } from "./messages.ts";
 

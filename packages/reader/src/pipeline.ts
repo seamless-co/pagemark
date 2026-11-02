@@ -1,9 +1,10 @@
 import type { Box, PageReading } from "pagemark-core";
 import sharp, { type Sharp } from "sharp";
 
-import { assemble, layerWords, openPdf, type OpenPdf, trustLayer, type WordDraft } from "pagemark-engine";
-
-import type { OcrEngine } from "./ocr.ts";
+import { assemble } from "./assemble.ts";
+import { layerWords } from "./layer-words.ts";
+import type { Converter, OcrEngine, OpenPdf, PdfEngine, WordDraft } from "./seams.ts";
+import { trustLayer } from "./trust.ts";
 
 /** NOTE: Tesseract reads print best near 300 pixels per inch, and a PDF's unit is 1/72 inch. */
 const OCR_PDF_SCALE = 300 / 72;
@@ -13,8 +14,15 @@ const OCR_DENSITY = 300;
 
 export type DocumentKind = "pdf" | "image";
 
+export class UnreadableFile extends Error {}
+
 export type ReadOptions = {
+  openPdf: PdfEngine;
   ocr: OcrEngine;
+  /** NOTE: asked only for a file that is neither a PDF nor a picture. */
+  converter?: Converter;
+  /** NOTE: the file's name, which a converter may need to tell what kind of file it is. */
+  name?: string;
   /** NOTE: called as each page is read, so a caller can show progress on a long scan. */
   onPage?: (page: PageReading, pageCount: number) => void;
 };
@@ -67,18 +75,37 @@ async function readPicture(bytes: Uint8Array, ocr: OcrEngine): Promise<PageReadi
   return { index: 0, width, height, source: "ocr", sourceReason: "picture", ...(await ocrWords(ocr, picture, 1 / shrink)) };
 }
 
-/** NOTE: reads a PDF or a picture into pages of words with boxes, using the text layer where it can be trusted and OCR where it cannot. */
-export async function readDocument(bytes: Uint8Array, options: ReadOptions): Promise<{ kind: DocumentKind; pages: PageReading[] }> {
-  const kind = kindOf(bytes);
-  if (!kind) throw new Error("Only PDF, PNG and JPEG files can be read.");
+export type ReadResult = {
+  kind: DocumentKind;
+  pages: PageReading[];
+  /** NOTE: the PDF the pages were read from, when the file itself had to be converted first; pictures are drawn from it too. */
+  rendition?: Uint8Array;
+};
+
+/**
+ * NOTE: reads a PDF or a picture into pages of words with boxes, using the text layer where it can be trusted and OCR
+ * where it cannot. Any other file goes through the converter first, when one was given.
+ */
+export async function readDocument(bytes: Uint8Array, options: ReadOptions): Promise<ReadResult> {
+  let kind = kindOf(bytes);
+  let source = bytes;
+  let rendition: Uint8Array | undefined;
+  if (!kind) {
+    const name = options.name ?? "";
+    if (!options.converter?.accepts(bytes, name)) throw new UnreadableFile("Only PDF, PNG and JPEG files can be read.");
+    rendition = await options.converter.toPdf(bytes, name);
+    if (kindOf(rendition) !== "pdf") throw new UnreadableFile("The converter did not return a PDF.");
+    source = rendition;
+    kind = "pdf";
+  }
   const pages: PageReading[] = [];
   if (kind === "image") {
-    const page = await readPicture(bytes, options.ocr);
+    const page = await readPicture(source, options.ocr);
     pages.push(page);
     options.onPage?.(page, 1);
     return { kind, pages };
   }
-  const pdf = await openPdf(bytes);
+  const pdf = await options.openPdf(source);
   try {
     for (let index = 0; index < pdf.pageCount; index += 1) {
       const page = await readPdfPage(pdf, index, options.ocr);
@@ -89,5 +116,5 @@ export async function readDocument(bytes: Uint8Array, options: ReadOptions): Pro
   } finally {
     pdf.close();
   }
-  return { kind, pages };
+  return { kind, pages, rendition };
 }

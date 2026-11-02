@@ -5,8 +5,11 @@ import { after, test } from "node:test";
 
 import { type Box, compareReadings, findQuote, fold, lineAt, type Match, type PageReading, readRegion } from "pagemark-core";
 
-import { tesseractEngine } from "../src/ocr.ts";
-import { readDocument } from "../src/read.ts";
+import { openPdf } from "pagemark-engine";
+import { tesseractEngine } from "pagemark-ocr-tesseract";
+import type { Converter } from "pagemark-reader";
+import { readDocument, UnreadableFile } from "pagemark-reader/pipeline";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 /** NOTE: how far, in page units, an OCR box may sit from the same words' box in the digital original. */
@@ -19,7 +22,7 @@ const cache = new Map<string, Promise<PageReading[]>>();
 function read(name: string): Promise<PageReading[]> {
   let pages = cache.get(name);
   if (!pages) {
-    pages = readFile(path.join(OUT, name)).then(async (bytes) => (await readDocument(bytes, { ocr })).pages);
+    pages = readFile(path.join(OUT, name)).then(async (bytes) => (await readDocument(bytes, { openPdf, ocr })).pages);
     cache.set(name, pages);
   }
   return pages;
@@ -147,4 +150,23 @@ test("two versions of a resume differ only where they were edited", async () => 
     for (const span of [...change.before, ...change.after]) assert.ok(span.rects.length > 0, "every change can be drawn");
   }
   assert.deepEqual(compareReadings(before, before), []);
+});
+
+test("a file the reader cannot open goes through the converter it was handed", async () => {
+  const note = new TextEncoder().encode("Riley Sample approved the quarterly review.");
+  const converter: Converter = {
+    accepts: (_bytes, name) => name.endsWith(".txt"),
+    toPdf: async (bytes) => {
+      const pdf = await PDFDocument.create();
+      const font = await pdf.embedFont(StandardFonts.Helvetica);
+      pdf.addPage([612, 792]).drawText(new TextDecoder().decode(bytes), { x: 72, y: 700, size: 12, font });
+      return pdf.save();
+    },
+  };
+  const read = await readDocument(note, { openPdf, ocr, converter, name: "note.txt" });
+  assert.equal(read.kind, "pdf");
+  assert.ok(read.rendition, "the PDF the pages came from is handed back, to draw pictures from");
+  assert.equal(findQuote(read.pages, "approved the quarterly review").length, 1);
+  await assert.rejects(readDocument(note, { openPdf, ocr, name: "note.txt" }), UnreadableFile);
+  await assert.rejects(readDocument(note, { openPdf, ocr, converter, name: "note.bin" }), UnreadableFile);
 });

@@ -3,7 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { findQuoteOnPage, type Box } from "pagemark-core";
 import sharp from "sharp";
 
-import { layerWords, openPdf } from "pagemark-engine";
+import { openPdf } from "pagemark-engine";
+import { layerWords } from "pagemark-reader";
 
 const [file, pageArg = "0", quote = "", out = "overlay.png"] = process.argv.slice(2);
 if (!file) throw new Error("usage: overlay.ts <file.pdf> [page] [quote] [out.png]");

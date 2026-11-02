@@ -3,9 +3,9 @@ import path from "node:path";
 
 import sharp from "sharp";
 
-import { tesseractEngine } from "../src/ocr.ts";
 import { openPdf } from "pagemark-engine";
-import { readDocument } from "../src/read.ts";
+import { tesseractEngine } from "pagemark-ocr-tesseract";
+import { readDocument } from "pagemark-reader/pipeline";
 
 /** NOTE: prints how long each server step takes on the made-up files, to show where the time goes. */
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
@@ -17,8 +17,8 @@ const timed = async <T>(run: () => Promise<T>): Promise<[T, number]> => {
 };
 
 const long = await readFile(path.join(OUT, "agreement-long.pdf"));
-await readDocument(await readFile(path.join(OUT, "invoice-digital.pdf")), { ocr });
-const [layer, layerMs] = await timed(() => readDocument(long, { ocr }));
+await readDocument(await readFile(path.join(OUT, "invoice-digital.pdf")), { openPdf, ocr });
+const [layer, layerMs] = await timed(() => readDocument(long, { openPdf, ocr }));
 console.log(`text layer: ${layer.pages.length} pages in ${Math.round(layerMs)} ms = ${(layerMs / layer.pages.length).toFixed(1)} ms per page`);
 
 const pdf = await openPdf(long);
@@ -38,7 +38,7 @@ for (const scale of [1, 3]) {
 pdf.close();
 
 const scan = await readFile(path.join(OUT, "agreement-scan.pdf"));
-await readDocument(await readFile(path.join(OUT, "invoice-garbled.pdf")), { ocr });
-const [scanned, scanMs] = await timed(() => readDocument(scan, { ocr }));
+await readDocument(await readFile(path.join(OUT, "invoice-garbled.pdf")), { openPdf, ocr });
+const [scanned, scanMs] = await timed(() => readDocument(scan, { openPdf, ocr }));
 console.log(`OCR: ${scanned.pages.length} pages in ${Math.round(scanMs)} ms = ${Math.round(scanMs / scanned.pages.length)} ms per page`);
 await ocr.close();

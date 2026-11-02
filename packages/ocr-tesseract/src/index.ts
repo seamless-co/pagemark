@@ -3,14 +3,7 @@ import path from "node:path";
 
 import { createWorker, type Worker } from "tesseract.js";
 
-import type { WordDraft } from "pagemark-engine";
-
-/** NOTE: the seam another OCR can be put behind: it takes an encoded picture and returns lines of words boxed in the picture's pixels. */
-export type OcrEngine = {
-  readonly name: string;
-  recognize(image: Buffer): Promise<WordDraft[][]>;
-  close(): Promise<void>;
-};
+import type { OcrEngine, WordDraft } from "pagemark-reader";
 
 const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 /** NOTE: below this, a word with no letter or digit is usually a ruled line or a speck read as punctuation. */
@@ -46,7 +39,7 @@ export function tesseractEngine(language = "eng"): OcrEngine {
     name: "tesseract",
     async recognize(image) {
       worker ??= start();
-      const { data } = await (await worker).recognize(image, {}, { blocks: true });
+      const { data } = await (await worker).recognize(Buffer.from(image), {}, { blocks: true });
       const lines: WordDraft[][] = [];
       for (const block of data.blocks ?? []) {
         for (const paragraph of block.paragraphs) {

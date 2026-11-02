@@ -218,6 +218,9 @@ importers:
       pagemark-engine:
         specifier: workspace:*
         version: link:../engine
+      pagemark-reader:
+        specifier: workspace:*
+        version: link:../reader
 
   packages/core: {}
 
@@ -226,9 +229,30 @@ importers:
       '@hyzyla/pdfium':
         specifier: 3.0.0
         version: 3.0.0
+      pagemark-reader:
+        specifier: workspace:*
+        version: link:../reader
+
+  packages/ocr-tesseract:
+    dependencies:
+      '@tesseract.js-data/eng':
+        specifier: 1.0.0
+        version: 1.0.0
+      pagemark-reader:
+        specifier: workspace:*
+        version: link:../reader
+      tesseract.js:
+        specifier: 7.0.0
+        version: 7.0.0
+
+  packages/reader:
+    dependencies:
       pagemark-core:
         specifier: workspace:*
         version: link:../core
+      sharp:
+        specifier: ^0.35.5
+        version: 0.35.5(@types/node@26.6.6)
 
   packages/server:
     dependencies:
@@ -238,9 +262,6 @@ importers:
       '@hyzyla/pdfium':
         specifier: 3.0.0
         version: 3.0.0
-      '@tesseract.js-data/eng':
-        specifier: 1.0.0
-        version: 1.0.0
       hono:
         specifier: ^4.13.18
         version: 4.13.18
@@ -250,12 +271,15 @@ importers:
       pagemark-engine:
         specifier: workspace:*
         version: link:../engine
+      pagemark-ocr-tesseract:
+        specifier: workspace:*
+        version: link:../ocr-tesseract
+      pagemark-reader:
+        specifier: workspace:*
+        version: link:../reader
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@26.6.6)
-      tesseract.js:
-        specifier: 7.0.0
-        version: 7.0.0
 
   packages/viewer:
     dependencies:

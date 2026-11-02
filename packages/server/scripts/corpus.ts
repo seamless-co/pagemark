@@ -1,8 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { tesseractEngine } from "../src/ocr.ts";
-import { readDocument } from "../src/read.ts";
+import { openPdf } from "pagemark-engine";
+import { tesseractEngine } from "pagemark-ocr-tesseract";
+import { readDocument } from "pagemark-reader/pipeline";
 
 /** NOTE: prints counts only, never a file's name or words, because a corpus may describe real people. */
 const [folder, minutes = "8"] = process.argv.slice(2);
@@ -20,7 +21,7 @@ for (const name of files) {
   if (Date.now() > deadline) break;
   const began = Date.now();
   try {
-    const result = await readDocument(await readFile(path.join(folder, name)), { ocr });
+    const result = await readDocument(await readFile(path.join(folder, name)), { openPdf, ocr });
     for (const page of result.pages) {
       const key = page.source === "layer" ? "text layer" : `OCR: ${page.sourceReason}`;
       pages.set(key, (pages.get(key) ?? 0) + 1);

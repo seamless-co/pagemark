@@ -12,11 +12,11 @@
   "dependencies": {
     "@hono/node-server": "^2.1.8",
     "@hyzyla/pdfium": "3.0.0",
-    "@tesseract.js-data/eng": "1.0.0",
     "hono": "^4.13.18",
     "pagemark-core": "workspace:*",
     "pagemark-engine": "workspace:*",
-    "sharp": "^0.35.5",
-    "tesseract.js": "7.0.0"
+    "pagemark-ocr-tesseract": "workspace:*",
+    "pagemark-reader": "workspace:*",
+    "sharp": "^0.35.5"
   }
 }

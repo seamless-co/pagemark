@@ -1,6 +1,6 @@
 import type { Box, Line, PageReading, Word } from "pagemark-core";
 
-export type WordDraft = { text: string; box: Box; edges?: number[]; confidence?: number };
+import type { WordDraft } from "./seams.ts";
 
 function union(a: Box, b: Box): Box {
   const x = Math.min(a.x, b.x);

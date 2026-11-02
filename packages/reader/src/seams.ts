@@ -1,0 +1,48 @@
+import type { Box } from "pagemark-core";
+
+/**
+ * NOTE: the shapes of everything the reader is handed. It never imports an implementation of one, so any of them can be
+ * replaced without touching the reader: another PDF engine, another OCR, a converter, a caller's own.
+ */
+
+/** NOTE: one character of a page's text layer, boxed in page units from the top-left of the upright page. */
+export type PdfChar = {
+  code: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  /** NOTE: true when the file gives no usable letter for the character, the sign of a broken font map. */
+  hasMapError: boolean;
+};
+
+export type PdfPageText = { width: number; height: number; chars: PdfChar[] };
+
+export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
+
+export type OpenPdf = {
+  pageCount: number;
+  pageSize(index: number): { width: number; height: number };
+  readPage(index: number): PdfPageText;
+  drawPage(index: number, scale: number): PdfRaster;
+  close(): void;
+};
+
+/** NOTE: opens a PDF's bytes; it throws when they cannot be opened, as with a password it was not given. */
+export type PdfEngine = (data: Uint8Array) => Promise<OpenPdf>;
+
+/** NOTE: one word as an engine found it, before it is given a place in a page's text. */
+export type WordDraft = { text: string; box: Box; edges?: number[]; confidence?: number };
+
+/** NOTE: reads the words on an encoded picture, as lines of words boxed in the picture's pixels. */
+export type OcrEngine = {
+  readonly name: string;
+  recognize(image: Uint8Array): Promise<WordDraft[][]>;
+  close(): Promise<void>;
+};
+
+/** NOTE: turns a file the reader cannot open, such as a Word file, into a PDF it can. None ships with the library. */
+export type Converter = {
+  accepts(bytes: Uint8Array, name: string): boolean;
+  toPdf(bytes: Uint8Array, name: string): Promise<Uint8Array>;
+};
