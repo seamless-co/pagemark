@@ -1,63 +1,33 @@
-import {
-  type Box,
-  type DocumentSummary,
-  findQuote,
-  lineAt,
-  lineText,
-  nearestWord,
-  type PageReading,
-  type Reading,
-  readRegion,
-  wordRangeRects,
-  wordRangeText,
-} from "pagemark-core";
-import { type LocalPdf, openLocalPdf } from "pagemark-browser";
+import { type DrawMode, locateQuotes, markOrder, matchMarks, type PageSourceOptions, type ReadingSource, SEARCH_MARKS } from "pagemark-behaviours";
+import { openLocalPdf } from "pagemark-browser";
+import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
+import { PagemarkAttachment, PagemarkViewer, useHoverLine, usePageSource, useQuoteSearch, useReading, useRegion, useSelection } from "pagemark-react";
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
-import { PagemarkAttachment, PagemarkViewer } from "pagemark-viewer/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getOutline, getPageReadings, getReading, listDocuments, pageImageUrl, uploadDocument } from "./api.ts";
 import { CompareView } from "./compare.tsx";
 
-const POLL_MS = 300;
 const NO_MARKS: ViewerMark[] = [];
-const NO_PAGES: ReadonlyMap<number, PageReading> = new Map();
-/** NOTE: words arrive this many pages at a time, after the pages themselves are already on screen. */
-const PAGE_BATCH = 10;
-
-type DragMode = "select" | "region";
-/** NOTE: who turns a PDF's pages into pictures: the server, this browser, or the server until this browser's engine has loaded. */
-type DrawMode = "server" | "browser" | "auto";
+const NO_WORDS: ReadonlyArray<PageReading> = [];
+const QUOTE_MARKS = "quote";
 const DRAW_MODES: ReadonlyArray<DrawMode> = ["server", "browser", "auto"];
 const ENGINE_URL = "/api/engine/pdfium.wasm";
+
+type DragMode = "select" | "region";
+
+function idFromAddress(): string | null {
+  return window.location.hash.slice(1) || null;
+}
 
 function initialDrawMode(): DrawMode {
   const asked = new URLSearchParams(window.location.search).get("draw") ?? window.localStorage.getItem("pagemark-draw");
   return DRAW_MODES.find((mode) => mode === asked) ?? "server";
 }
 
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  let resolve: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-type Hover = { page: number; line: number };
-type Selection = { page: number; first: number; last: number };
-type Region = { page: number; box: Box; isFinal: boolean };
-
-function idFromAddress(): string | null {
-  return window.location.hash.slice(1) || null;
-}
-
-function sourceLabel(page: PageReading): string {
-  if (page.source === "layer") return "Text layer";
-  return page.sourceReason ? `OCR (${page.sourceReason})` : "OCR";
-}
-
-function boxBetween(from: { x: number; y: number }, to: { x: number; y: number }): Box {
-  return { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) };
+function sourceLabel(line: { source: PageReading["source"]; sourceReason?: string }): string {
+  if (line.source === "layer") return "Text layer";
+  return line.sourceReason ? `OCR (${line.sourceReason})` : "OCR";
 }
 
 function isTyping(): boolean {
@@ -65,21 +35,19 @@ function isTyping(): boolean {
   return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
 }
 
+/**
+ * NOTE: the demo holds only what is its own: which document is open, what was typed, and how the screen is laid out.
+ * Everything a caller could reuse comes from `pagemark-react` hooks, which wrap `pagemark-behaviours`.
+ */
 export function App() {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(idFromAddress);
-  const [outline, setOutline] = useState<Reading | null>(null);
-  const [loaded, setLoaded] = useState<ReadonlyMap<number, PageReading>>(NO_PAGES);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [focusIndex, setFocusIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [pageInView, setPageInView] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const [mode, setMode] = useState<DragMode>("select");
-  const [hover, setHover] = useState<Hover | null>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const [region, setRegion] = useState<Region | null>(null);
   const [quotesText, setQuotesText] = useState("");
   const [activeQuote, setActiveQuote] = useState<{ quote: number; occurrence: number } | null>(null);
   const [lastActed, setLastActed] = useState<"search" | "quote">("search");
@@ -90,8 +58,6 @@ export function App() {
   const [earlier, setEarlier] = useState<Reading | null>(null);
   const [isSettled, setIsSettled] = useState(false);
   const [drawMode, setDrawMode] = useState<DrawMode>(initialDrawMode);
-  const [engine, setEngine] = useState<"off" | "loading" | "ready" | "failed">("off");
-  const local = useRef<LocalPdf | null>(null);
   const viewer = useRef<Viewer | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -101,41 +67,31 @@ export function App() {
 
   useEffect(refreshDocuments, [refreshDocuments]);
 
+  const readingSource = useMemo<ReadingSource | null>(
+    () => (activeId ? { outline: () => getOutline(activeId), pages: (from, count) => getPageReadings(activeId, from, count) } : null),
+    [activeId],
+  );
+  const { reading, sizes, isComplete: isAllRead, error: readingError, loadRest } = useReading(readingSource);
+  const ready = reading?.status === "ready" ? reading : null;
+  const readingId = ready?.id;
+  const words = ready ? ready.pages : NO_WORDS;
+  const status = reading?.status;
+
   useEffect(() => {
-    setHover(null);
-    setSelection(null);
-    setRegion(null);
     setActiveQuote(null);
     setCompareId(null);
-    setLoaded(NO_PAGES);
+    setMarksUnder([]);
     setIsSettled(false);
-    if (!activeId) {
-      setOutline(null);
-      return undefined;
-    }
-    window.history.replaceState(null, "", `#${activeId}`);
-    let isCurrent = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = () => {
-      getOutline(activeId).then(
-        (next) => {
-          if (!isCurrent) return;
-          setOutline(next);
-          if (next.status === "reading") timer = setTimeout(load, POLL_MS);
-          else refreshDocuments();
-        },
-        (problem: Error) => {
-          if (isCurrent) setError(problem.message);
-        },
-      );
-    };
-    setOutline(null);
-    load();
-    return () => {
-      isCurrent = false;
-      clearTimeout(timer);
-    };
-  }, [activeId, refreshDocuments]);
+    if (activeId) window.history.replaceState(null, "", `#${activeId}`);
+  }, [activeId]);
+
+  useEffect(() => {
+    if (readingError) setError(readingError);
+  }, [readingError]);
+
+  useEffect(() => {
+    if (status && status !== "reading") refreshDocuments();
+  }, [status, refreshDocuments]);
 
   useEffect(() => {
     setEarlier(null);
@@ -168,163 +124,60 @@ export function App() {
     [refreshDocuments],
   );
 
-  const loadWords = useCallback((from: number, to: number, isCurrent: () => boolean) => {
-    if (outline?.status !== "ready") return;
-    void (async () => {
-      for (let at = from; at < to && at < outline.pages.length && isCurrent(); at += PAGE_BATCH) {
-        try {
-          const batch = await getPageReadings(outline.id, at, PAGE_BATCH);
-          if (!isCurrent()) return;
-          setLoaded((known) => {
-            const next = new Map(known);
-            for (const page of batch) next.set(page.index, page);
-            return next;
-          });
-        } catch (problem) {
-          if (isCurrent()) setError(problem instanceof Error ? problem.message : String(problem));
-          return;
-        }
-      }
-    })();
-  }, [outline]);
-
-  useEffect(() => {
-    let isCurrent = true;
-    loadWords(0, PAGE_BATCH, () => isCurrent);
-    return () => {
-      isCurrent = false;
-    };
-  }, [loadWords]);
-
-  useEffect(() => {
-    if (!isSettled) return undefined;
-    let isCurrent = true;
-    loadWords(PAGE_BATCH, Number.POSITIVE_INFINITY, () => isCurrent);
-    return () => {
-      isCurrent = false;
-    };
-  }, [loadWords, isSettled]);
-
-  const reading = useMemo<Reading | null>(
-    () => (outline ? { ...outline, pages: outline.pages.map((stub) => loaded.get(stub.index) ?? stub) } : null),
-    [outline, loaded],
-  );
-  const ready = reading?.status === "ready" ? reading : null;
-  const isAllRead = ready !== null && loaded.size >= ready.pages.length;
-  const readingId = ready?.id;
-  const pages = useMemo(() => (outline?.status === "ready" ? outline.pages.map(({ width, height }) => ({ width, height })) : []), [outline]);
-  const isPdf = outline?.status === "ready" && outline.kind === "pdf";
-  const drawsHere = isPdf && drawMode !== "server";
-  const mayOpenHere = drawsHere && (drawMode === "browser" || isSettled);
-  const localReady = useMemo(() => deferred<LocalPdf>(), [readingId, drawMode]);
-
-  useEffect(() => {
-    local.current = null;
-    setEngine("off");
-    if (!mayOpenHere || !readingId) return undefined;
-    let isCurrent = true;
-    let opened: LocalPdf | null = null;
-    setEngine("loading");
-    fetch(`/api/documents/${readingId}/file`)
-      .then((response) => response.arrayBuffer())
-      .then((data) => openLocalPdf(data, { wasmUrl: ENGINE_URL }))
-      .then(
-        (pdf) => {
-          if (!isCurrent) {
-            pdf.close();
-            return;
-          }
-          opened = pdf;
-          local.current = pdf;
-          localReady.resolve(pdf);
-          setEngine("ready");
-        },
-        (problem: Error) => {
-          if (!isCurrent) return;
-          setEngine("failed");
-          setError(`This browser could not draw the pages itself: ${problem.message}`);
-        },
-      );
-    return () => {
-      isCurrent = false;
-      opened?.close();
-      local.current = null;
-    };
-  }, [mayOpenHere, readingId, localReady]);
-
-  const imageUrl = useCallback(
-    (page: number, scale: number, signal: AbortSignal) => {
-      if (drawsHere && local.current) return local.current.imageUrl(page, scale, signal);
-      if (drawsHere && drawMode === "browser") return localReady.promise.then((pdf) => pdf.imageUrl(page, scale, signal));
-      return pageImageUrl(readingId ?? "", page, scale);
-    },
-    [readingId, drawsHere, drawMode, localReady],
-  );
-  const releaseImage = useCallback((url: string) => local.current?.releaseImage(url), []);
-
-  const matches = useMemo(() => (ready ? findQuote(ready.pages, query) : []), [ready, query]);
-  const marks = useMemo<ViewerMark[]>(() => matches.map((match, index) => ({ id: `match-${index}`, page: match.page, rects: match.rects })), [matches]);
-  const focused = matches.length === 0 ? -1 : Math.min(focusIndex, matches.length - 1);
-
-  useEffect(() => setFocusIndex(0), [query, readingId]);
-
-  const quotes = useMemo(
+  const isPdf = ready?.kind === "pdf";
+  const sourceOptions = useMemo<PageSourceOptions | null>(
     () =>
-      quotesText
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line !== "")
-        .map((quote) => ({ quote, matches: ready ? findQuote(ready.pages, quote) : [] })),
-    [quotesText, ready],
+      readingId
+        ? {
+            mode: isPdf ? drawMode : "server",
+            serverUrl: (page, scale) => pageImageUrl(readingId, page, scale),
+            openLocal: async () => openLocalPdf(await (await fetch(`/api/documents/${readingId}/file`)).arrayBuffer(), { wasmUrl: ENGINE_URL }),
+          }
+        : null,
+    [readingId, isPdf, drawMode],
   );
+  const { source: pageSource, engine } = usePageSource(sourceOptions);
 
+  useEffect(() => {
+    if (engine.error) setError(`This browser could not draw the pages itself: ${engine.error}`);
+  }, [engine.error]);
+
+  /** NOTE: once the pages on screen are sharp, the rest may load: the remaining words, the thumbnails, and this browser's engine. */
+  const onIdle = useCallback(() => {
+    loadRest();
+    pageSource?.startLocal();
+    setIsSettled(true);
+  }, [loadRest, pageSource]);
+
+  const searching = useQuoteSearch(words, query, readingId);
+  const hovering = useHoverLine(words, readingId);
+  const selecting = useSelection(words, readingId);
+  const boxing = useRegion(words, readingId);
+  const { matches, marks, focused } = searching;
+  const { selection, text: selectionText } = selecting;
+  const { region, read: regionRead } = boxing;
+
+  const quotes = useMemo(() => locateQuotes(words, quotesText), [words, quotesText]);
   const quoteMarks = useMemo<ViewerMark[]>(() => {
     const shown = activeQuote ? quotes[activeQuote.quote] : undefined;
-    if (!activeQuote || !shown) return NO_MARKS;
-    return shown.matches.map((match, index) => ({ id: `quote-${activeQuote.quote}-${index}`, page: match.page, rects: match.rects, tone: "quote" }));
+    return activeQuote && shown ? matchMarks(shown.matches, `${QUOTE_MARKS}-${activeQuote.quote}`, "quote") : NO_MARKS;
   }, [activeQuote, quotes]);
 
-  const hoverPage = hover && ready ? ready.pages[hover.page] : undefined;
-  const hoverLine = hover && hoverPage ? hoverPage.lines[hover.line] : undefined;
-  const hoverMarks = useMemo<ViewerMark[]>(
-    () => (hover && hoverLine ? [{ id: "hover", page: hover.page, rects: [hoverLine.box], tone: "hover" }] : NO_MARKS),
-    [hover, hoverLine],
-  );
-
-  const selectionPage = selection && ready ? ready.pages[selection.page] : undefined;
-  const selectionText = selection && selectionPage ? wordRangeText(selectionPage, selection.first, selection.last) : "";
-  const selectionMarks = useMemo<ViewerMark[]>(
-    () =>
-      selection && selectionPage
-        ? [{ id: "selection", page: selection.page, rects: wordRangeRects(selectionPage, selection.first, selection.last), tone: "selection" }]
-        : NO_MARKS,
-    [selection, selectionPage],
-  );
-
-  const regionPage = region && ready ? ready.pages[region.page] : undefined;
-  const regionRead = useMemo(() => (region && regionPage ? readRegion(regionPage, region.box) : null), [region, regionPage]);
-  const regionMarks = useMemo<ViewerMark[]>(() => {
-    if (!region) return NO_MARKS;
-    const box: ViewerMark = { id: "region", page: region.page, rects: [region.box], tone: "region" };
-    return regionRead ? [box, { id: "region-words", page: region.page, rects: regionRead.rects, tone: "selection" }] : [box];
-  }, [region, regionRead]);
-
   const layers = useMemo(
-    () => ({ quote: quoteMarks, hover: hoverMarks, selection: selectionMarks, region: regionMarks }),
-    [quoteMarks, hoverMarks, selectionMarks, regionMarks],
+    () => ({ quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
+    [quoteMarks, hovering.marks, selecting.marks, boxing.marks],
   );
 
-  const searchFocusId = focused === -1 ? null : `match-${focused}`;
-  const quoteFocusId = activeQuote ? `quote-${activeQuote.quote}-${activeQuote.occurrence}` : null;
-  const focusedMarkId = lastActed === "quote" && quoteFocusId ? quoteFocusId : searchFocusId;
+  const quoteFocusId = activeQuote ? `${QUOTE_MARKS}-${activeQuote.quote}-${activeQuote.occurrence}` : null;
+  const focusedMarkId = lastActed === "quote" && quoteFocusId ? quoteFocusId : searching.focusedMarkId;
 
+  const stepSearch = searching.step;
   const step = useCallback(
     (by: number) => {
-      if (matches.length === 0) return;
       setLastActed("search");
-      setFocusIndex((current) => (Math.min(current, matches.length - 1) + by + matches.length) % matches.length);
+      stepSearch(by);
     },
-    [matches.length],
+    [stepSearch],
   );
 
   const showQuote = useCallback((quote: number, occurrence: number) => {
@@ -342,51 +195,37 @@ export function App() {
     );
   }, []);
 
-  const onPointer = useCallback(
-    (point: PagePoint | null) => {
-      const page = point && ready ? ready.pages[point.page] : undefined;
-      const line = point && page ? lineAt(page, point.x, point.y) : null;
-      setHover((current) => {
-        if (!point || line === null) return current === null ? current : null;
-        return current && current.page === point.page && current.line === line ? current : { page: point.page, line };
-      });
-    },
-    [ready],
-  );
-
+  const { onDrag: dragSelection, clear: clearSelection } = selecting;
+  const { onDrag: dragRegion, clear: clearRegion } = boxing;
   const onDrag = useCallback(
     (drag: ViewerDrag) => {
-      const page = ready?.pages[drag.page];
-      if (!page) return;
       if (mode === "region") {
-        setSelection(null);
-        setRegion({ page: drag.page, box: boxBetween(drag.from, drag.to), isFinal: drag.phase === "end" });
-        return;
+        clearSelection();
+        dragRegion(drag);
+      } else {
+        clearRegion();
+        dragSelection(drag);
       }
-      const from = nearestWord(page, drag.from.x, drag.from.y);
-      const to = nearestWord(page, drag.to.x, drag.to.y);
-      if (from === null || to === null) return;
-      setRegion(null);
-      setSelection({ page: drag.page, first: Math.min(from, to), last: Math.max(from, to) });
     },
-    [mode, ready],
+    [mode, clearSelection, dragRegion, clearRegion, dragSelection],
   );
 
+  const focusSearch = searching.focus;
   const onPress = useCallback(
     (_point: PagePoint, ids: ReadonlyArray<string>) => {
-      setSelection(null);
-      setRegion(null);
-      const match = ids.find((id) => id.startsWith("match-"));
-      const quote = ids.find((id) => id.startsWith("quote-"));
+      clearSelection();
+      clearRegion();
+      const quote = ids.find((id) => id.startsWith(`${QUOTE_MARKS}-`));
+      const match = ids.map((id) => markOrder(id, SEARCH_MARKS)).find((order) => order !== null);
       if (quote) {
         const [, quoteIndex = "0", occurrence = "0"] = quote.split("-");
         showQuote(Number(quoteIndex), Number(occurrence));
-      } else if (match) {
+      } else if (match !== undefined && match !== null) {
         setLastActed("search");
-        setFocusIndex(Number(match.slice("match-".length)));
+        focusSearch(match);
       }
     },
-    [showQuote],
+    [clearSelection, clearRegion, showQuote, focusSearch],
   );
 
   useEffect(() => {
@@ -405,28 +244,24 @@ export function App() {
         }
       }
       if (event.key === "Escape" && !isTyping()) {
-        setSelection(null);
-        setRegion(null);
+        clearSelection();
+        clearRegion();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [copy, region, regionRead, selectionText]);
+  }, [copy, region, regionRead, selectionText, clearSelection, clearRegion]);
 
-  const tipId = marksUnder.find((id) => id.startsWith("quote-") || id.startsWith("match-"));
+  const tipId = marksUnder.find((id) => id.startsWith(`${QUOTE_MARKS}-`) || id.startsWith(`${SEARCH_MARKS}-`));
   const tipMark = tipId ? (quoteMarks.find((mark) => mark.id === tipId) ?? marks.find((mark) => mark.id === tipId)) : undefined;
   const tipRect = tipMark?.rects[0];
   const tipOrder = tipId ? Number(tipId.slice(tipId.lastIndexOf("-") + 1)) + 1 : 0;
-  const tipText = tipId?.startsWith("quote-")
+  const tipText = tipId?.startsWith(`${QUOTE_MARKS}-`)
     ? `"${activeQuote ? (quotes[activeQuote.quote]?.quote ?? "") : ""}"\nPlace ${tipOrder} of ${quoteMarks.length}`
     : `Match ${tipOrder} of ${matches.length}`;
 
   const ocrPages = ready ? ready.pages.filter((page) => page.source === "ocr").length : 0;
-  const hoverWords = hoverPage && hoverLine ? hoverPage.words.slice(hoverLine.firstWord, hoverLine.lastWord + 1) : [];
-  const leastSure = hoverWords.reduce<number | null>(
-    (least, word) => (word.confidence === undefined ? least : Math.min(least ?? 100, word.confidence)),
-    null,
-  );
+  const hoveredLine = hovering.line;
 
   return (
     <div className="app">
@@ -547,7 +382,7 @@ export function App() {
           </select>
           <select
             aria-label="Who draws the pages"
-            title={engine === "ready" ? "This browser is drawing the pages" : engine === "loading" ? "Loading the engine…" : "The server is drawing the pages"}
+            title={engine.engine === "ready" ? "This browser is drawing the pages" : engine.engine === "loading" ? "Loading the engine…" : "The server is drawing the pages"}
             value={drawMode}
             disabled={!ready}
             onChange={(event) => {
@@ -568,7 +403,7 @@ export function App() {
               Drag a box
             </button>
           </div>
-          <span className="readout">{ready ? `Page ${pageInView + 1} of ${pages.length}` : ""}</span>
+          <span className="readout">{ready ? `Page ${pageInView + 1} of ${sizes.length}` : ""}</span>
           <button type="button" onClick={() => viewer.current?.zoomOut()} disabled={!ready} aria-label="Zoom out">
             −
           </button>
@@ -581,22 +416,22 @@ export function App() {
           </button>
         </div>
 
-        {ready ? (
+        {ready && pageSource ? (
           <PagemarkViewer
             className={mode === "region" ? "viewer is-region" : "viewer"}
-            pages={pages}
-            imageUrl={imageUrl}
-            releaseImage={releaseImage}
+            pages={sizes}
+            imageUrl={pageSource.imageUrl}
+            releaseImage={pageSource.releaseImage}
             marks={marks}
             layers={layers}
             focusedMarkId={focusedMarkId}
             onZoom={setZoom}
             onPageInView={setPageInView}
-            onPointer={onPointer}
+            onPointer={hovering.onPointer}
             onDrag={onDrag}
             onPress={onPress}
             onPointerMarks={setMarksUnder}
-            onIdle={() => setIsSettled(true)}
+            onIdle={onIdle}
             onViewer={(created) => {
               viewer.current = created;
               setViewerInstance(created);
@@ -633,12 +468,12 @@ export function App() {
       <aside className="panel">
         <section>
           <h2>Under the pointer</h2>
-          {hover && hoverPage && hoverLine ? (
+          {hoveredLine ? (
             <>
-              <p className="read">{lineText(hoverPage, hover.line)}</p>
+              <p className="read">{hoveredLine.text}</p>
               <p className="meta">
-                Page {hover.page + 1} · {sourceLabel(hoverPage)}
-                {leastSure === null ? "" : ` · least sure word ${leastSure}%`}
+                Page {hoveredLine.page + 1} · {sourceLabel(hoveredLine)}
+                {hoveredLine.leastSure === null ? "" : ` · least sure word ${hoveredLine.leastSure}%`}
               </p>
             </>
           ) : (

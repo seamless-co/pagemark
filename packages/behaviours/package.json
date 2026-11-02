@@ -1,0 +1,11 @@
+{
+  "name": "pagemark-behaviours",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "pagemark-core": "workspace:*",
+    "pagemark-viewer": "workspace:*"
+  }
+}

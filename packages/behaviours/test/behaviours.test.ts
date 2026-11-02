@@ -1,0 +1,306 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { Change, PageReading, Reading } from "pagemark-core";
+
+import {
+  changeMarkId,
+  changeNote,
+  changeOf,
+  comparisonMarks,
+  createPageSource,
+  describeLine,
+  hoveredLine,
+  hoverMarks,
+  loadReading,
+  locateQuotes,
+  type LocalDrawer,
+  markOrder,
+  quoteSearch,
+  regionFromDrag,
+  regionMarks,
+  regionReading,
+  SEARCH_MARKS,
+  selectionFromDrag,
+  selectionMarks,
+  selectionText,
+  stepFocus,
+} from "../src/index.ts";
+
+const WORD_WIDTH = 40;
+const WORD_GAP = 10;
+const LINE_HEIGHT = 12;
+const LINE_GAP = 8;
+const MARGIN = 50;
+
+/** NOTE: a page laid out on a grid, so a test can say where a word is without measuring anything. */
+function page(index: number, lines: ReadonlyArray<string>, confidence?: number): PageReading {
+  const reading: PageReading = { index, width: 600, height: 800, source: confidence === undefined ? "layer" : "ocr", text: "", words: [], lines: [] };
+  lines.forEach((line, row) => {
+    const y = MARGIN + row * (LINE_HEIGHT + LINE_GAP);
+    const texts = line.split(" ");
+    const firstWord = reading.words.length;
+    if (row > 0) reading.text += "\n";
+    texts.forEach((text, column) => {
+      if (column > 0) reading.text += " ";
+      const start = reading.text.length;
+      reading.text += text;
+      reading.words.push({
+        text,
+        box: { x: MARGIN + column * (WORD_WIDTH + WORD_GAP), y, width: WORD_WIDTH, height: LINE_HEIGHT },
+        line: row,
+        start,
+        end: reading.text.length,
+        confidence,
+      });
+    });
+    reading.lines.push({
+      box: { x: MARGIN, y, width: texts.length * (WORD_WIDTH + WORD_GAP) - WORD_GAP, height: LINE_HEIGHT },
+      firstWord,
+      lastWord: reading.words.length - 1,
+    });
+  });
+  return reading;
+}
+
+function middleOf(reading: PageReading, word: number): { x: number; y: number } {
+  const box = reading.words[word]?.box;
+  assert.ok(box, `word ${word} exists`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+const PAGES = [page(0, ["Total due today", "Net thirty days"]), page(1, ["Total paid", "Thank you"], 81)];
+
+function settled(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test("a search marks every place and keeps the focus inside what was found", () => {
+  const found = quoteSearch(PAGES, "total", 0);
+  assert.equal(found.matches.length, 2);
+  assert.deepEqual(
+    found.marks.map((mark) => [mark.id, mark.page]),
+    [
+      [`${SEARCH_MARKS}-0`, 0],
+      [`${SEARCH_MARKS}-1`, 1],
+    ],
+  );
+  assert.equal(found.focusedMarkId, `${SEARCH_MARKS}-0`);
+
+  assert.equal(quoteSearch(PAGES, "total", 9).focused, 1, "a focus past the end is held at the last match");
+  const nothing = quoteSearch(PAGES, "absent", 3);
+  assert.equal(nothing.focused, -1);
+  assert.equal(nothing.focusedMarkId, null);
+
+  assert.equal(stepFocus(1, 1, 2), 0, "stepping past the last goes to the first");
+  assert.equal(stepFocus(0, -1, 2), 1, "stepping before the first goes to the last");
+  assert.equal(stepFocus(0, 1, 0), 0);
+
+  assert.equal(markOrder(`${SEARCH_MARKS}-1`, SEARCH_MARKS), 1);
+  assert.equal(markOrder("quote-1", SEARCH_MARKS), null);
+});
+
+test("a list of quotes is found line by line, and a missing one has no place", () => {
+  const located = locateQuotes(PAGES, "thank you\n\n  net THIRTY \nnot there");
+  assert.deepEqual(
+    located.map(({ quote, matches }) => [quote, matches.length]),
+    [
+      ["thank you", 1],
+      ["net THIRTY", 1],
+      ["not there", 0],
+    ],
+  );
+});
+
+test("the line under the pointer is marked and described", () => {
+  const first = PAGES[0];
+  const second = PAGES[1];
+  assert.ok(first && second);
+
+  const over = hoveredLine(PAGES, { page: 0, ...middleOf(first, 4) }, null);
+  assert.deepEqual(over, { page: 0, line: 1 });
+  assert.equal(hoveredLine(PAGES, { page: 0, ...middleOf(first, 5) }, over), over, "the same line gives the same object back");
+  assert.equal(hoveredLine(PAGES, { page: 0, x: 5, y: 700 }, over), null);
+  assert.equal(hoveredLine(PAGES, null, over), null);
+
+  assert.deepEqual(hoverMarks(PAGES, over), [{ id: "hover", page: 0, rects: [first.lines[1]?.box], tone: "hover" }]);
+  assert.deepEqual(hoverMarks(PAGES, null), []);
+
+  assert.deepEqual(describeLine(PAGES, over), { page: 0, text: "Net thirty days", source: "layer", sourceReason: undefined, leastSure: null });
+  assert.equal(describeLine(PAGES, { page: 1, line: 0 })?.leastSure, 81, "an OCR line says how sure its least sure word was");
+  assert.equal(describeLine(PAGES, { page: 7, line: 0 }), null);
+});
+
+test("a drag across words selects them in reading order, whichever way it went", () => {
+  const first = PAGES[0];
+  assert.ok(first);
+  const forwards = selectionFromDrag(PAGES, { phase: "end", page: 0, from: middleOf(first, 1), to: middleOf(first, 4) });
+  const backwards = selectionFromDrag(PAGES, { phase: "end", page: 0, from: middleOf(first, 4), to: middleOf(first, 1) });
+  assert.deepEqual(forwards, { page: 0, first: 1, last: 4 });
+  assert.deepEqual(backwards, forwards);
+  assert.equal(selectionText(PAGES, forwards), "due today\nNet thirty");
+
+  const marks = selectionMarks(PAGES, forwards);
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0]?.rects.length, 2, "one box per line the selection runs over");
+  assert.equal(selectionText(PAGES, null), "");
+  assert.deepEqual(selectionMarks(PAGES, null), []);
+  assert.equal(selectionFromDrag(PAGES, { phase: "end", page: 9, from: { x: 0, y: 0 }, to: { x: 1, y: 1 } }), null);
+});
+
+test("a dragged box reads the words inside it", () => {
+  const first = PAGES[0];
+  assert.ok(first);
+  const from = { x: MARGIN + WORD_WIDTH + WORD_GAP / 2, y: MARGIN - 2 };
+  const to = { x: 590, y: MARGIN + 2 * LINE_HEIGHT + LINE_GAP + 2 };
+  const region = regionFromDrag({ phase: "move", page: 0, from: to, to: from });
+  assert.equal(region.isFinal, false);
+  assert.deepEqual(region.box, { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y });
+  assert.equal(regionFromDrag({ phase: "end", page: 0, from, to }).isFinal, true);
+
+  const read = regionReading(PAGES, region);
+  assert.equal(read?.text, "due today\nthirty days");
+  assert.deepEqual(
+    regionMarks(region, read).map((mark) => mark.id),
+    ["region", "region-words"],
+  );
+  assert.deepEqual(regionMarks(null, null), []);
+});
+
+test("a change is marked on each side and traced back from its mark", () => {
+  const span = (word: number) => ({ page: 0, firstWord: word, lastWord: word, text: "", rects: [{ x: word, y: 0, width: 1, height: 1 }] });
+  const changes: Change[] = [
+    { kind: "changed", before: [span(1)], after: [span(1), span(2)], beforeText: "old", afterText: "new words" },
+    { kind: "added", before: [], after: [span(5)], beforeText: "", afterText: "extra" },
+  ];
+  assert.deepEqual(
+    comparisonMarks(changes, "before").map((mark) => [mark.id, mark.tone]),
+    [[changeMarkId(0), "removed"]],
+  );
+  assert.deepEqual(
+    comparisonMarks(changes, "after").map((mark) => mark.id),
+    [changeMarkId(0, 0), changeMarkId(0, 1), changeMarkId(1, 0)],
+  );
+  assert.deepEqual(changeOf(["hover", changeMarkId(1, 0)]), { change: 1, span: 0 });
+  assert.equal(changeOf(["hover"]), null);
+
+  const [changed, added] = changes;
+  assert.ok(changed && added);
+  assert.equal(changeNote(changed, "before"), "Now: new words");
+  assert.equal(changeNote(changed, "after"), "Was: old");
+  assert.equal(changeNote(added, "after"), "Added");
+});
+
+test("words arrive a run at a time, and the rest only when asked", async () => {
+  const full = Array.from({ length: 5 }, (_, index) => page(index, [`page ${index}`]));
+  const stub = (reading: PageReading): PageReading => ({ ...reading, text: "", words: [], lines: [] });
+  const summary = { id: "doc", name: "doc.pdf", kind: "pdf" as const, pageCount: 5 };
+  const outlines: Reading[] = [
+    { ...summary, status: "reading", pagesRead: 2, pages: [] },
+    { ...summary, status: "ready", pagesRead: 5, pages: full.map(stub) },
+  ];
+  const asked: Array<[number, number]> = [];
+  const loader = loadReading(
+    {
+      outline: async () => outlines.shift() ?? assert.fail("the outline was asked for after it was ready"),
+      pages: async (from, count) => {
+        asked.push([from, count]);
+        return full.slice(from, from + count);
+      },
+    },
+    { batch: 2, pollMs: 1 },
+  );
+  const seen: number[] = [];
+  loader.subscribe(() => seen.push(loader.get().pagesLoaded));
+
+  await settled();
+  assert.equal(loader.get().reading?.status, "reading");
+  assert.equal(loader.get().sizes.length, 0);
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const first = loader.get();
+  assert.equal(first.reading?.status, "ready");
+  assert.equal(first.sizes.length, 5, "every page has a size before its words arrive");
+  assert.deepEqual(asked, [[0, 2]], "only the first run is fetched until the rest is asked for");
+  assert.equal(first.pagesLoaded, 2);
+  assert.equal(first.isComplete, false);
+  assert.equal(first.reading?.pages[0]?.text, "page 0");
+  assert.equal(first.reading?.pages[4]?.text, "", "a page whose words have not arrived is there with none");
+
+  loader.loadRest();
+  loader.loadRest();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const last = loader.get();
+  assert.deepEqual(asked, [
+    [0, 2],
+    [2, 2],
+    [4, 2],
+  ]);
+  assert.equal(last.isComplete, true);
+  assert.equal(last.sizes, first.sizes, "the sizes keep one identity, so a viewer is built once");
+  assert.equal(last.reading?.pages[4]?.text, "page 4");
+  assert.ok(seen.includes(5));
+  loader.stop();
+});
+
+test("a reading that cannot be fetched says why", async () => {
+  const loader = loadReading({ outline: () => Promise.reject(new Error("offline")), pages: async () => [] });
+  await settled();
+  assert.equal(loader.get().error, "offline");
+  assert.equal(loader.get().reading, null);
+  loader.stop();
+});
+
+test("pages are drawn by whoever the mode names", async () => {
+  const signal = new AbortController().signal;
+  const serverUrl = (pageIndex: number, scale: number) => `server/${pageIndex}@${scale}`;
+  const released: string[] = [];
+  let isClosed = false;
+  const drawer: LocalDrawer = {
+    imageUrl: async (pageIndex, scale) => `local/${pageIndex}@${scale}`,
+    releaseImage: (url) => released.push(url),
+    close: () => {
+      isClosed = true;
+    },
+  };
+  let opened = 0;
+  const openLocal = async () => {
+    opened += 1;
+    return drawer;
+  };
+
+  const server = createPageSource({ mode: "server", serverUrl, openLocal });
+  server.startLocal();
+  await settled();
+  assert.equal(opened, 0, "server mode never loads the engine");
+  assert.equal(server.imageUrl(0, 1, signal), "server/0@1");
+  assert.equal(server.get().engine, "off");
+
+  const auto = createPageSource({ mode: "auto", serverUrl, openLocal });
+  assert.equal(auto.imageUrl(0, 1, signal), "server/0@1", "the server draws until the engine is asked for");
+  assert.equal(opened, 0);
+  auto.startLocal();
+  auto.startLocal();
+  assert.equal(auto.get().engine, "loading");
+  assert.equal(auto.imageUrl(1, 1, signal), "server/1@1", "the server still draws while the engine loads");
+  await settled();
+  assert.equal(opened, 1, "the engine is opened once");
+  assert.equal(auto.get().engine, "ready");
+  assert.equal(await auto.imageUrl(2, 1, signal), "local/2@1");
+  auto.releaseImage("local/2@1");
+  assert.deepEqual(released, ["local/2@1"]);
+  auto.stop();
+  assert.equal(isClosed, true);
+
+  const browser = createPageSource({ mode: "browser", serverUrl, openLocal });
+  assert.equal(browser.get().engine, "loading", "browser mode loads the engine at once");
+  assert.equal(await browser.imageUrl(3, 2, signal), "local/3@2", "and waits for it instead of asking the server");
+  browser.stop();
+
+  const broken = createPageSource({ mode: "browser", serverUrl, openLocal: () => Promise.reject(new Error("no wasm")) });
+  await settled();
+  assert.deepEqual(broken.get(), { engine: "failed", error: "no wasm" });
+
+  const without = createPageSource({ mode: "browser", serverUrl });
+  assert.equal(without.imageUrl(0, 1, signal), "server/0@1", "with nothing to draw locally, every mode draws on the server");
+});

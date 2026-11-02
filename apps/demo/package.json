@@ -7,8 +7,10 @@
     "dev": "vite"
   },
   "dependencies": {
+    "pagemark-behaviours": "workspace:*",
     "pagemark-browser": "workspace:*",
     "pagemark-core": "workspace:*",
+    "pagemark-react": "workspace:*",
     "pagemark-viewer": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

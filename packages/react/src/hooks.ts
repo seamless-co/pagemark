@@ -1,0 +1,139 @@
+import {
+  comparisonMarks,
+  createPageSource,
+  describeLine,
+  hoveredLine,
+  type HoveredLine,
+  hoverMarks,
+  type LoadedReading,
+  loadReading,
+  type PageSource,
+  type PageSourceOptions,
+  type PageSourceState,
+  quoteSearch,
+  type Readable,
+  type ReadingLoader,
+  type ReadingSource,
+  type Region,
+  regionFromDrag,
+  regionMarks,
+  regionReading,
+  selectionFromDrag,
+  selectionMarks,
+  selectionText,
+  stepFocus,
+  type WordSelection,
+} from "pagemark-behaviours";
+import { compareReadings, type PageReading, type Reading } from "pagemark-core";
+import type { PagePoint, ViewerDrag } from "pagemark-viewer";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+
+/**
+ * NOTE: every hook here only binds a behaviour from `pagemark-behaviours` to React's state. None holds logic of its
+ * own, so another framework gets the same behaviour by writing the same few lines of binding.
+ */
+
+const NO_SUBSCRIPTION = () => () => undefined;
+
+/** NOTE: follows a behaviour that changes over time, or gives `fallback` while there is none. */
+export function useReadable<T>(readable: Readable<T> | null, fallback: T): T {
+  return useSyncExternalStore(readable ? readable.subscribe : NO_SUBSCRIPTION, readable ? readable.get : () => fallback);
+}
+
+const NOT_LOADED: LoadedReading = { reading: null, sizes: [], pagesLoaded: 0, isComplete: false, error: null };
+
+/**
+ * NOTE: a document's reading, words arriving on demand. `loadRest` fetches the words past the first run of pages.
+ * CONSTRAINT: `source` must keep its identity while the same document is open, since a new one starts over.
+ */
+export function useReading(source: ReadingSource | null): LoadedReading & { loadRest: () => void } {
+  const [loader, setLoader] = useState<ReadingLoader | null>(null);
+  useEffect(() => {
+    if (!source) return undefined;
+    const created = loadReading(source);
+    setLoader(created);
+    return () => {
+      created.stop();
+      setLoader(null);
+    };
+  }, [source]);
+  const loaded = useReadable(loader, NOT_LOADED);
+  const loadRest = useCallback(() => loader?.loadRest(), [loader]);
+  return { ...loaded, loadRest };
+}
+
+const ENGINE_OFF: PageSourceState = { engine: "off", error: null };
+
+/**
+ * NOTE: who draws the pages. The source is null for the first moment after `options` change, so a viewer is shown only
+ * once there is one.
+ * CONSTRAINT: `options` must keep its identity while nothing about the document or the mode changes.
+ */
+export function usePageSource(options: PageSourceOptions | null): { source: PageSource | null; engine: PageSourceState } {
+  const [source, setSource] = useState<PageSource | null>(null);
+  useEffect(() => {
+    if (!options) return undefined;
+    const created = createPageSource(options);
+    setSource(created);
+    return () => {
+      created.stop();
+      setSource(null);
+    };
+  }, [options]);
+  return { source, engine: useReadable(source, ENGINE_OFF) };
+}
+
+/** NOTE: every place a quote occurs, the one in focus, and stepping between them. `resetKey` starts over, as for a new document. */
+export function useQuoteSearch(pages: ReadonlyArray<PageReading>, quote: string, resetKey?: unknown) {
+  const [focusIndex, setFocusIndex] = useState(0);
+  useEffect(() => setFocusIndex(0), [quote, resetKey]);
+  const search = useMemo(() => quoteSearch(pages, quote, focusIndex), [pages, quote, focusIndex]);
+  const count = search.matches.length;
+  const step = useCallback((by: number) => setFocusIndex((current) => stepFocus(current, by, count)), [count]);
+  return { ...search, step, focus: setFocusIndex };
+}
+
+/** NOTE: the line under the pointer. Hand `onPointer` to the viewer. */
+export function useHoverLine(pages: ReadonlyArray<PageReading>, resetKey?: unknown) {
+  const [hovered, setHovered] = useState<HoveredLine | null>(null);
+  useEffect(() => setHovered(null), [resetKey]);
+  const onPointer = useCallback((point: PagePoint | null) => setHovered((current) => hoveredLine(pages, point, current)), [pages]);
+  const marks = useMemo(() => hoverMarks(pages, hovered), [pages, hovered]);
+  const line = useMemo(() => describeLine(pages, hovered), [pages, hovered]);
+  return { hovered, marks, line, onPointer };
+}
+
+/** NOTE: words selected by dragging across them. Hand `onDrag` to the viewer while selecting is what a drag means. */
+export function useSelection(pages: ReadonlyArray<PageReading>, resetKey?: unknown) {
+  const [selection, setSelection] = useState<WordSelection | null>(null);
+  useEffect(() => setSelection(null), [resetKey]);
+  const onDrag = useCallback(
+    (drag: ViewerDrag) => {
+      const next = selectionFromDrag(pages, drag);
+      if (next) setSelection(next);
+    },
+    [pages],
+  );
+  const clear = useCallback(() => setSelection(null), []);
+  const marks = useMemo(() => selectionMarks(pages, selection), [pages, selection]);
+  return { selection, text: selectionText(pages, selection), marks, onDrag, clear };
+}
+
+/** NOTE: a box dragged on a page and the words inside it. Hand `onDrag` to the viewer while a drag means a box. */
+export function useRegion(pages: ReadonlyArray<PageReading>, resetKey?: unknown) {
+  const [region, setRegion] = useState<Region | null>(null);
+  useEffect(() => setRegion(null), [resetKey]);
+  const onDrag = useCallback((drag: ViewerDrag) => setRegion(regionFromDrag(drag)), []);
+  const clear = useCallback(() => setRegion(null), []);
+  const read = useMemo(() => regionReading(pages, region), [pages, region]);
+  const marks = useMemo(() => regionMarks(region, read), [region, read]);
+  return { region, read, marks, onDrag, clear };
+}
+
+/** NOTE: what changed between two versions of a document, and each side's marks. */
+export function useComparison(before: Reading | null, after: Reading | null) {
+  const changes = useMemo(() => (before && after ? compareReadings(before.pages, after.pages) : []), [before, after]);
+  const marksBefore = useMemo(() => comparisonMarks(changes, "before"), [changes]);
+  const marksAfter = useMemo(() => comparisonMarks(changes, "after"), [changes]);
+  return { changes, marksBefore, marksAfter };
+}

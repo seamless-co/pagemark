@@ -2,8 +2,7 @@ import type { Box } from "pagemark-core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import type { Placement, Viewer, ViewerMark, ViewerOptions } from "./types.ts";
-import { createViewer } from "./viewer.ts";
+import { createViewer, type Placement, type Viewer, type ViewerMark, type ViewerOptions } from "pagemark-viewer";
 
 export type PagemarkViewerProps = ViewerOptions & {
   marks?: ReadonlyArray<ViewerMark>;

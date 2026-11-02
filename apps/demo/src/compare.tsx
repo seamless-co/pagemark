@@ -1,39 +1,15 @@
-import { type Change, compareReadings, type Reading } from "pagemark-core";
-import type { Viewer, ViewerMark } from "pagemark-viewer";
-import { PagemarkAttachment, PagemarkViewer } from "pagemark-viewer/react";
+import { changeMarkId, changeNote, changeOf, changeSummary, type Side } from "pagemark-behaviours";
+import type { Reading } from "pagemark-core";
+import { PagemarkAttachment, PagemarkViewer, useComparison } from "pagemark-react";
+import type { Viewer } from "pagemark-viewer";
 import { useCallback, useMemo, useState } from "react";
 
 import { pageImageUrl } from "./api.ts";
 
-type Side = "before" | "after";
 type Under = { side: Side; change: number; span: number };
 
-function sideMarks(changes: ReadonlyArray<Change>, side: Side): ViewerMark[] {
-  return changes.flatMap((change, index) =>
-    change[side].map((span, order) => ({
-      id: `change-${index}-${order}`,
-      page: span.page,
-      rects: span.rects,
-      tone: side === "before" ? "removed" : "added",
-    })),
-  );
-}
-
-function underOf(side: Side, ids: ReadonlyArray<string>): Under | null {
-  const id = ids.find((entry) => entry.startsWith("change-"));
-  if (!id) return null;
-  const [, change = "0", span = "0"] = id.split("-");
-  return { side, change: Number(change), span: Number(span) };
-}
-
-function summaryOf(change: Change): string {
-  if (change.kind === "added") return `+ ${change.afterText}`;
-  if (change.kind === "removed") return `− ${change.beforeText}`;
-  return `${change.beforeText} → ${change.afterText}`;
-}
-
 export function CompareView({ before, after, onClose }: { before: Reading; after: Reading; onClose: () => void }) {
-  const changes = useMemo(() => compareReadings(before.pages, after.pages), [before, after]);
+  const { changes, marksBefore: beforeMarks, marksAfter: afterMarks } = useComparison(before, after);
   const [active, setActive] = useState(0);
   const [under, setUnder] = useState<Under | null>(null);
   const [viewers, setViewers] = useState<{ before: Viewer | null; after: Viewer | null }>({ before: null, after: null });
@@ -42,20 +18,18 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
   const afterPages = useMemo(() => after.pages.map(({ width, height }) => ({ width, height })), [after]);
   const beforeUrl = useCallback((page: number, scale: number) => pageImageUrl(before.id, page, scale), [before.id]);
   const afterUrl = useCallback((page: number, scale: number) => pageImageUrl(after.id, page, scale), [after.id]);
-  const beforeMarks = useMemo(() => sideMarks(changes, "before"), [changes]);
-  const afterMarks = useMemo(() => sideMarks(changes, "after"), [changes]);
 
   const current = changes[active];
   const step = (by: number) => setActive((index) => (changes.length === 0 ? 0 : (index + by + changes.length) % changes.length));
-  const press = (side: Side) => (_point: unknown, ids: ReadonlyArray<string>) => {
-    const pressed = underOf(side, ids);
+  const press = (_point: unknown, ids: ReadonlyArray<string>) => {
+    const pressed = changeOf(ids);
     if (pressed) setActive(pressed.change);
   };
 
   const hovered = under ? changes[under.change] : undefined;
   const hoveredSpan = under && hovered ? hovered[under.side][under.span] : undefined;
   const hoveredRect = hoveredSpan?.rects[0];
-  const note = !under || !hovered ? "" : under.side === "before" ? (hovered.afterText ? `Now: ${hovered.afterText}` : "Removed") : hovered.beforeText ? `Was: ${hovered.beforeText}` : "Added";
+  const note = under && hovered ? changeNote(hovered, under.side) : "";
 
   const pane = (side: Side) => (
     <div className="pane">
@@ -67,9 +41,12 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
         pages={side === "before" ? beforePages : afterPages}
         imageUrl={side === "before" ? beforeUrl : afterUrl}
         marks={side === "before" ? beforeMarks : afterMarks}
-        focusedMarkId={current && current[side].length > 0 ? `change-${active}-0` : null}
-        onPointerMarks={(ids) => setUnder(underOf(side, ids))}
-        onPress={press(side)}
+        focusedMarkId={current && current[side].length > 0 ? changeMarkId(active) : null}
+        onPointerMarks={(ids) => {
+          const found = changeOf(ids);
+          setUnder(found ? { side, ...found } : null);
+        }}
+        onPress={press}
         onViewer={(created) => setViewers((known) => ({ ...known, [side]: created }))}
       />
     </div>
@@ -112,7 +89,7 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
               <li key={`${index}-${change.kind}`}>
                 <button type="button" aria-current={index === active} className={`is-${change.kind}`} onClick={() => setActive(index)}>
                   <span className="meta">{change.kind}</span>
-                  <span className="text">{summaryOf(change)}</span>
+                  <span className="text">{changeSummary(change)}</span>
                 </button>
               </li>
             ))}
