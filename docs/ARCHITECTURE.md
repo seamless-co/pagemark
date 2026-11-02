@@ -7,52 +7,73 @@ The diagram is generated: edit `docs/architecture.py` and run it to rewrite `arc
 ## The rules
 
 1. **Dependencies point down only.** A part may use what is below it in the diagram, never what is above or beside it.
+   `test/layers.test.ts` lists what each package may import and fails on anything else, so a new package has to be
+   given its place there.
 2. **Core owns the format and the logic.** Nothing in core knows about PDFs, OCR, the network or the screen.
 3. **Anything heavy, replaceable or opinionated sits behind a seam**, as its own package: PDF engine, OCR, converter,
-   storage. The reader is handed an implementation; it never imports one.
+   storage. The reader owns each seam's shape and is handed an implementation; it never imports one. An implementation
+   imports the shape and nothing else of the reader.
 4. **The viewer draws only pictures, marks and attachments.** Features such as compare or notes are behaviours built
    on top of it.
 5. **A behaviour is written once without a framework.** A React hook, or any other binding, only wraps it.
+
+## The packages
+
+| Layer | Package | Holds |
+|---|---|---|
+| Bindings | `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and one hook per behaviour |
+| Behaviours | `pagemark-behaviours` | Search, hover, selection, read a box, quote list, comparison marks, words on demand, picture source |
+| Viewer | `pagemark-viewer` | Viewport, pictures, layers and pointer, composed by `createViewer` |
+| Delivery | `pagemark-server` | The HTTP API, and `createDocuments`, which reads on upload and keeps readings and pictures in a store |
+| Delivery | `pagemark-browser` | A worker that draws a PDF's pages, and reads its text layer, in the reader's own browser |
+| Reader | `pagemark-reader` | The seams' shapes, text layer to words, the trust check, and `readDocument` |
+| Seams | `pagemark-engine` | PDFium behind the `PdfEngine` shape, for Node and for a worker |
+| Seams | `pagemark-ocr-tesseract` | Tesseract behind the `OcrEngine` shape |
+| Core | `pagemark-core` | The reading format, find a quote, locate, compare |
+
+Only an application chooses implementations: `packages/server/src/main.ts` is the one place that names PDFium,
+Tesseract and the folder store.
 
 ## What is embedded and what is separate
 
 | Concern | Decision | Why |
 |---|---|---|
 | Reading format, find, locate, compare | Embedded, in core | Small, pure, and the one thing every caller shares |
-| PDF engine (PDFium) | Embedded as the default, behind the `OpenPdf` shape | The library is about PDFs, and one engine on both sides keeps boxes and pictures aligned |
+| PDF engine (PDFium) | Its own package behind the `PdfEngine` shape, and the default an application wires in | The library is about PDFs, and one engine on both sides keeps boxes and pictures aligned |
 | Trust check | Embedded, in the reader | It is the policy for when OCR runs, and does not depend on which OCR is used |
 | OCR | Separate package behind `OcrEngine`; Tesseract is the default one an app wires in | Replaceable, sized in megabytes, and a caller may already have its own |
-| Converter (Word and others to PDF) | Separate package behind a `Converter` shape; none ships by default | It needs a system install, differs from the original where fonts differ, and callers often have one already |
+| Converter (Word and others to PDF) | A `Converter` shape the reader calls first when handed one; none ships | It needs a system install, differs from the original where fonts differ, and callers often have one already |
 | Storage | Separate behind a `Store` shape; a local folder is the default | Every deployment keeps files somewhere different |
 
-## What is tangled today
+## The viewer's parts
 
-Two files do too much, and both work:
+`createViewer` composes four parts over one stage and is the only place that knows all of them:
 
-- **`packages/viewer/src/viewer.ts`** holds zoom, picture loading, marks, attachments and pointer handling in one
-  function. It splits into four parts that `createViewer` composes:
+| Part | Owns | Others may ask it |
+|---|---|---|
+| Viewport | page layout, zoom, fit, scroll position | where a place is on screen, which page a point is on, bring a place into view |
+| Pictures | which picture each page shows, small then sharp, unloading | nothing; it listens to the viewport |
+| Layers | marks by named layer, attachments over or beside a place | which marks are under a point |
+| Pointer | hover, press and drag, reported in page units | nothing; it uses the viewport and layers |
 
-  | Part | Owns | Others may ask it |
-  |---|---|---|
-  | Viewport | page layout, zoom, fit, scroll position | where a place is on screen, which page a point is on, bring a place into view |
-  | Pictures | which picture each page shows, small then sharp, unloading | nothing; it listens to the viewport |
-  | Layers | marks by named layer, attachments over or beside a place | which marks are under a point |
-  | Pointer | hover, press and drag, reported in page units | nothing; it uses the viewport and layers |
+## The behaviours
 
-- **`apps/demo/src/app.tsx`** holds every behaviour as ad hoc state. Each becomes a framework-free behaviour in a
-  package of its own, with a React hook that only wraps it:
+Each is plain functions, or a value that can be read and listened to, in `pagemark-behaviours`. They run without a
+browser, which is how `packages/behaviours/test` checks them. `pagemark-react` wraps each in a hook.
 
-  | Behaviour | Takes | Gives | React hook |
-  |---|---|---|---|
-  | Words on demand | a document's address | the outline at once, then words page by page | `useReading` |
-  | Picture source | a document and a mode | `imageUrl` and `releaseImage` for server, browser or both | `usePageSource` |
-  | Search and step | a reading and a quote | matches, the one in focus, next and previous, marks | `useQuoteSearch` |
-  | Hover a line | viewer and reading | the line under the pointer and its mark | `useHoverLine` |
-  | Select and copy | viewer and reading | the selected words, their mark, copy | `useSelection` |
-  | Read a box | viewer and reading | the box, the words inside it, their marks | `useRegion` |
-  | Compare | two readings | the changes and each side's marks | `useComparison` |
+| Behaviour | Takes | Gives | React hook |
+|---|---|---|---|
+| Words on demand | where a document's outline and pages come from | the pages' sizes at once, then words a run of pages at a time | `useReading` |
+| Picture source | a mode, a server address, a way to open the file locally | `imageUrl` and `releaseImage` for server, browser or both | `usePageSource` |
+| Search and step | a reading and a quote | matches, the one in focus, next and previous, marks | `useQuoteSearch` |
+| Hover a line | a reading and the pointer's place | the line under the pointer, its mark and what was read there | `useHoverLine` |
+| Select and copy | a reading and a drag | the selected words, their text and their mark | `useSelection` |
+| Read a box | a reading and a drag | the box, the words inside it, their marks | `useRegion` |
+| Compare | two readings | the changes and each side's marks | `useComparison` |
+| Quote list | a reading and quotes, one per line | every place each quote occurs | none; `locateQuotes` is one call |
 
-  Notes and pins need no behaviour: they are attachments a caller renders itself.
+Notes and pins need no behaviour: they are attachments a caller renders itself. A comparison screen is not shipped
+either; `apps/demo/src/compare.tsx` builds one from two viewers, `useComparison` and an attachment.
 
 ## Where a new feature attaches
 

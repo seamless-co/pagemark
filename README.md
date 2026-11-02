@@ -10,7 +10,8 @@ pages as images, and the browser shows those pages and marks any quote on them. 
 pnpm install
 pnpm fixtures   # writes made-up PDFs and a picture to fixtures/out
 pnpm dev        # server on http://localhost:8787, demo on http://localhost:5183
-pnpm test       # reads every made-up file and checks the words and boxes
+pnpm test       # the layers, the behaviours, and every made-up file's words and boxes
+pnpm check:browser   # with `pnpm dev` running: drives the demo in a browser and checks what a reader would see
 ```
 
 Open the demo and drop a PDF, PNG or JPEG on the upload box.
@@ -42,27 +43,57 @@ Words and their boxes come from the server's reading in every mode, so marks lan
 |---|---|---|
 | HTTP API | any backend or agent | upload, the reading, page images, `POST /api/documents/:id/find` (quotes to boxes), `GET /api/compare?before=&after=` |
 | `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
-| `pagemark-viewer` | a UI | marks in named layers, focus and scroll-to, zoom, and pointer, drag, press and marks-under-pointer events |
+| `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom, and pointer, drag, press and marks-under-pointer events |
+| `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, comparison marks, words on demand, who draws the pages |
+| `pagemark-react` | a React UI | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour |
 
 The viewer draws nothing of its own beyond marks. `viewer.attach(element, place, { placement })` holds any element the
 caller supplies at a place on a page, either covering it or beside it, through zoom and scroll; `PagemarkAttachment`
 does the same for React children. `viewer.toScreen` and `viewer.toPage` convert between page units and the screen for
 a caller that positions things itself. The demo's notes and pins are built this way, in `apps/demo`.
 
+A screen in React is the hooks handed to the viewer:
+
+```tsx
+const { reading, sizes, loadRest } = useReading(source);
+const pages = reading?.pages ?? [];
+const search = useQuoteSearch(pages, quote);
+const hover = useHoverLine(pages);
+
+<PagemarkViewer
+  pages={sizes}
+  imageUrl={(page, scale) => `/api/documents/${id}/pages/${page}/image?scale=${scale}`}
+  marks={search.marks}
+  focusedMarkId={search.focusedMarkId}
+  layers={{ hover: hover.marks }}
+  onPointer={hover.onPointer}
+  onIdle={loadRest}
+/>;
+```
+
+Another framework wraps the same functions from `pagemark-behaviours`; none of them knows React.
+
 ## Layout
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) draws how these fit and states the rules they keep.
 
 | Path | Holds |
 |---|---|
-| `packages/core` | Shared types, quote matching and locating helpers; runs in the browser and on the server |
-| `packages/engine` | PDFium: opens a PDF, reads its text layer into words and lines, judges whether to trust it, draws pages; runs in Node and in a browser worker |
-| `packages/server` | Reading (the engine plus Tesseract OCR), page images, storage under `.data/`, the HTTP API |
+| `packages/core` | The reading format, quote matching, locating and comparing; no dependencies |
+| `packages/reader` | Turns a file into a reading: text layer to words, the trust check, OCR when needed; owns the shapes of the PDF engine, OCR and converter it is handed |
+| `packages/engine` | PDFium behind the reader's `PdfEngine` shape: reads a page's characters and draws pages, in Node and in a browser worker |
+| `packages/ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape |
+| `packages/server` | The HTTP API, documents kept in a store (a folder under `.data/` by default), and the one file that chooses the engines |
 | `packages/browser` | Opens a PDF in the browser itself: a background worker draws its pages and reads its text layer |
-| `packages/viewer` | The framework-free viewer, with a React wrapper at `pagemark-viewer/react` |
-| `apps/demo` | A Vite and React app that uses all three |
+| `packages/viewer` | The framework-free viewer: viewport, pictures, layers and pointer |
+| `packages/behaviours` | Framework-free behaviours built on the viewer and core |
+| `packages/react` | The React component, attachment and hooks |
+| `apps/demo` | A Vite and React app built from the hooks |
 | `fixtures/out` | The made-up test files, written by `packages/server/scripts/fixtures.ts` |
 
-`readDocument(bytes, { ocr })` in `packages/server/src/read.ts` reads a file into pages of words with boxes without the
-HTTP API or storage. Another OCR can replace Tesseract by implementing `OcrEngine` and passing it to `useOcrEngine`.
+`readDocument(bytes, { openPdf, ocr })` from `pagemark-reader/pipeline` reads a file into pages of words with boxes
+without the HTTP API or storage. Another OCR replaces Tesseract by implementing `OcrEngine` and being passed as `ocr`;
+a `converter` passed the same way lets the reader take files it cannot open itself.
 
 ## Checking by hand
 
@@ -130,4 +161,5 @@ Not made yet: a scan that carries an older OCR layer, and a digital page with wo
 - A browser must fetch the engine before it can draw anything itself, about 40 seconds on a slow 3G first visit.
 - Every thumbnail of a long document is fetched in the background, about 5 KB each.
 - Page images are fetched by the browser as pictures, so the viewer cannot cancel one that is no longer needed.
-- OCR reads English only.
+- OCR reads one language: English, unless `PAGEMARK_OCR_LANGUAGE` names another whose data is installed. Only English
+  has been tried.
