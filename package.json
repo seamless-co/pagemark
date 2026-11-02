@@ -7,7 +7,7 @@
     "dev": "pnpm -r --parallel run dev",
     "fixtures": "node packages/server/scripts/fixtures.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node packages/server/scripts/fixtures.ts && node --test packages/behaviours/test/ packages/server/test/",
+    "test": "node packages/server/scripts/fixtures.ts && node --test test/ packages/behaviours/test/ packages/server/test/",
     "check:browser": "node scripts/browser-check.ts"
   },
   "devDependencies": {

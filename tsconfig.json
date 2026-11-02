@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/*/scripts", "packages/*/test", "apps/*/src", "apps/*/vite.config.ts", "scripts"]
+  "include": ["packages/*/src", "packages/*/scripts", "packages/*/test", "apps/*/src", "apps/*/vite.config.ts", "scripts", "test"]
 }
