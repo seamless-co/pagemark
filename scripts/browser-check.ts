@@ -1,0 +1,313 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { type Browser, chromium, type Locator, type Page } from "playwright";
+
+import { type Box, findQuote, lineText, type Reading, wordRangeText } from "../packages/core/src/index.ts";
+
+/**
+ * NOTE: asserts what the demo does in a real browser, against the running server and demo (`pnpm dev`). It is the
+ * regression gate for the viewer and the demo: run it before and after changing either.
+ */
+const DEMO = process.env.PAGEMARK_DEMO ?? "http://localhost:5183";
+const API = process.env.PAGEMARK_API ?? "http://localhost:8787";
+const FIXTURES = path.resolve(import.meta.dirname, "../fixtures/out");
+
+type Summary = { id: string; name: string; status: string };
+
+async function documents(): Promise<Summary[]> {
+  return (await (await fetch(`${API}/api/documents`)).json()) as Summary[];
+}
+
+/** NOTE: uploads every made-up file the server has not read yet, and waits until all of them are read. */
+async function ensureFixtures(): Promise<Map<string, string>> {
+  const known = new Set((await documents()).map((entry) => entry.name));
+  for (const name of await readdir(FIXTURES)) {
+    if (known.has(name)) continue;
+    await fetch(`${API}/api/documents?name=${encodeURIComponent(name)}`, { method: "POST", body: await readFile(path.join(FIXTURES, name)) });
+  }
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    const all = await documents();
+    if (all.every((entry) => entry.status !== "reading")) return new Map(all.map((entry) => [entry.name, entry.id]));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error("The made-up files were not read in time.");
+}
+
+async function reading(id: string): Promise<Reading> {
+  return (await (await fetch(`${API}/api/documents/${id}/reading`)).json()) as Reading;
+}
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const bounds = await locator.boundingBox();
+  assert.ok(bounds, "the element is on screen");
+  return bounds;
+}
+
+/** NOTE: where a place on the first page should be on screen, from the page element's own box. */
+async function onScreen(page: Page, pageIndex: number, pageWidth: number, place: Box): Promise<Box> {
+  const bounds = await boxOf(page.locator(`.pm-page[data-page="${pageIndex}"]`));
+  const zoom = bounds.width / pageWidth;
+  return { x: bounds.x + place.x * zoom, y: bounds.y + place.y * zoom, width: place.width * zoom, height: place.height * zoom };
+}
+
+async function isInPane(page: Page, locator: Locator): Promise<boolean> {
+  const pane = await boxOf(page.locator(".pm-scroll").first());
+  const box = await boxOf(locator);
+  return box.x < pane.x + pane.width && box.x + box.width > pane.x && box.y < pane.y + pane.height && box.y + box.height > pane.y;
+}
+
+async function panel(page: Page, heading: string): Promise<string> {
+  return squash(await page.locator(".panel section", { has: page.locator("h2", { hasText: heading }) }).innerText());
+}
+
+async function waitForCount(page: Page, wanted: string): Promise<void> {
+  await page.waitForFunction((text) => document.querySelector(".count")?.textContent?.trim() === text, wanted, { timeout: 15_000 });
+}
+
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+}
+
+const failures: string[] = [];
+let browser: Browser;
+let ids: Map<string, string>;
+
+async function check(name: string, run: (page: Page) => Promise<void>): Promise<void> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().includes("favicon")) problems.push(message.text());
+  });
+  try {
+    await run(page);
+    assert.deepEqual(problems.filter((text) => !text.includes("404")), [], "the page reported no errors");
+    console.log(`✔ ${name}`);
+  } catch (error) {
+    failures.push(name);
+    console.log(`✖ ${name}\n    ${error instanceof Error ? error.message.split("\n").slice(0, 6).join("\n    ") : String(error)}`);
+  } finally {
+    await context.close();
+  }
+}
+
+async function open(page: Page, name: string, draw = "server"): Promise<string> {
+  const id = ids.get(name);
+  assert.ok(id, `${name} is uploaded`);
+  await page.goto(`${DEMO}/?draw=${draw}#${id}`);
+  await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
+  return id;
+}
+
+async function assertMarkOnWords(page: Page, id: string, quote: string): Promise<void> {
+  const read = await reading(id);
+  const [match] = findQuote(read.pages, quote);
+  const rect = match?.rects[0];
+  const first = read.pages[match?.page ?? 0];
+  assert.ok(match && rect && first, `"${quote}" is in the reading`);
+  const wanted = await onScreen(page, match.page, first.width, rect);
+  const drawn = await boxOf(page.locator('[data-mark-id="match-0"]').first());
+  for (const [label, a, b] of [["left", drawn.x, wanted.x], ["top", drawn.y, wanted.y], ["right", drawn.x + drawn.width, wanted.x + wanted.width], ["bottom", drawn.y + drawn.height, wanted.y + wanted.height]] as const) {
+    assert.ok(Math.abs(a - b) <= 4, `the mark's ${label} edge is ${Math.round(a)}, the words' is ${Math.round(b)}`);
+  }
+}
+
+ids = await ensureFixtures();
+browser = await chromium.launch({ channel: "chromium" });
+
+await check("a document opens, and nothing spills past the window", async (page) => {
+  await open(page, "agreement-digital.pdf");
+  assert.equal(await page.locator(".pm-page").count(), 4);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+});
+
+await check("search marks every place, steps through them and brings each into view", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  assert.equal(await page.locator('[data-mark-id^="match-"]').count(), 3);
+  await assertMarkOnWords(page, id, "hourly rate");
+  await page.press('input[type="search"]', "Enter");
+  await waitForCount(page, "2 of 3");
+  await page.waitForTimeout(900);
+  assert.match(squash(await page.locator(".readout").first().innerText()), /Page 2 of 4/);
+  assert.ok(await isInPane(page, page.locator(".pm-mark-focused").first()), "the focused mark is in view");
+});
+
+await check("zooming keeps the place, sharpens the picture and keeps the mark on its words", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  await page.waitForTimeout(900);
+  const before = Number(await page.locator('.pm-page[data-page="0"] .pm-image').getAttribute("data-scale"));
+  const zoomBefore = squash(await page.locator(".readout.zoom").innerText());
+  await page.click('button[aria-label="Zoom in"]');
+  await page.click('button[aria-label="Zoom in"]');
+  await page.waitForFunction((least) => Number(document.querySelector('.pm-page[data-page="0"] .pm-image')?.getAttribute("data-scale")) > least, before, { timeout: 15_000 });
+  assert.notEqual(squash(await page.locator(".readout.zoom").innerText()), zoomBefore);
+  assert.ok(await isInPane(page, page.locator(".pm-mark-focused").first()), "the focused mark stayed in view");
+  await assertMarkOnWords(page, id, "hourly rate");
+  await page.click("text=Fit width");
+  await page.waitForTimeout(300);
+  assert.equal(squash(await page.locator(".readout.zoom").innerText()), zoomBefore);
+});
+
+await check("hovering a line of a scanned page shows what OCR read there", async (page) => {
+  const id = await open(page, "agreement-scan.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const line = first?.lines[4];
+  assert.ok(first && line);
+  await page.waitForTimeout(600);
+  const at = await onScreen(page, 0, first.width, line.box);
+  await page.mouse.move(at.x + at.width / 3, at.y + at.height / 2);
+  await page.waitForTimeout(400);
+  const shown = await panel(page, "Under the pointer");
+  assert.ok(shown.includes(squash(lineText(first, 4))), `the panel shows the line: ${shown}`);
+  assert.match(shown, /OCR \(no text layer\)/);
+  assert.equal(await page.locator(".pm-mark-hover").count(), 1);
+});
+
+await check("pasted quotes are counted, and a missing one says so", async (page) => {
+  await open(page, "agreement-scan.pdf");
+  await page.waitForTimeout(600);
+  await page.fill(".panel textarea", "twelve months\nmonthly retainer\nnot in this file");
+  await page.hover(".quotes li:nth-child(1) button");
+  await page.waitForTimeout(700);
+  const items = (await page.locator(".quotes li").allInnerTexts()).map(squash);
+  assert.match(items[0] ?? "", /1 of 4/);
+  assert.match(items[1] ?? "", /3 places/);
+  assert.match(items[2] ?? "", /Not found/);
+  assert.equal(await page.locator(".pm-mark-quote").count(), 4);
+});
+
+await check("a caller's note and pins sit at their marks and follow a zoom", async (page) => {
+  await open(page, "agreement-scan.pdf");
+  await page.waitForTimeout(600);
+  await page.fill(".panel textarea", "twelve months");
+  await page.hover(".quotes li:nth-child(1) button");
+  await page.waitForTimeout(900);
+  const mark = await boxOf(page.locator(".pm-mark-quote").first());
+  await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  await page.waitForTimeout(400);
+  const note = squash(await page.locator(".tip").first().innerText());
+  assert.match(note, /twelve months/);
+  assert.match(note, /Place 1 of 4/);
+  const tip = await boxOf(page.locator(".tip").first());
+  assert.ok(tip.y + tip.height <= mark.y + 2, "the note sits above its mark");
+  assert.equal(await page.locator(".pin").count(), 4);
+  await page.click('button[aria-label="Zoom in"]');
+  await page.waitForTimeout(700);
+  const pin = await boxOf(page.locator(".pin").first());
+  const moved = await boxOf(page.locator(".pm-mark-quote").first());
+  const gap = moved.x - (pin.x + pin.width);
+  assert.ok(gap >= 0 && gap <= 12, `the pin is ${Math.round(gap)} px left of its mark after the zoom`);
+});
+
+await check("dragging a box reads the words inside it", async (page) => {
+  const id = await open(page, "agreement-scan.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const top = first?.lines[2];
+  const middle = first?.lines[3];
+  const bottom = first?.lines[5];
+  assert.ok(first && top && middle && bottom);
+  await page.waitForTimeout(600);
+  await page.click("text=Drag a box");
+  const from = await onScreen(page, 0, first.width, top.box);
+  const to = await onScreen(page, 0, first.width, bottom.box);
+  await drag(page, { x: from.x - 6, y: from.y - 4 }, { x: to.x + to.width + 6, y: to.y + to.height + 4 });
+  const shown = await panel(page, "Box");
+  assert.ok(shown.includes(squash(lineText(first, 3))), `the panel holds the middle line: ${shown}`);
+  assert.equal(await page.locator(".pm-mark-region").count(), 1);
+});
+
+await check("dragging across words selects exactly those words", async (page) => {
+  const id = await open(page, "agreement-scan.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const startIndex = first?.lines[3]?.firstWord ?? 0;
+  const endIndex = (first?.lines[4]?.firstWord ?? 0) + 3;
+  const start = first?.words[startIndex];
+  const end = first?.words[endIndex];
+  assert.ok(first && start && end);
+  await page.waitForTimeout(600);
+  const a = await onScreen(page, 0, first.width, start.box);
+  const b = await onScreen(page, 0, first.width, end.box);
+  await drag(page, { x: a.x + 1, y: a.y + a.height / 2 }, { x: b.x + b.width - 1, y: b.y + b.height / 2 });
+  const shown = await panel(page, "Selection");
+  assert.ok(shown.includes(squash(wordRangeText(first, startIndex, endIndex))), `the panel holds the selection: ${shown}`);
+});
+
+await check("two versions are compared, and a change says what it replaced", async (page) => {
+  await open(page, "resume-after.pdf");
+  await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "resume-before.pdf" });
+  await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator(".changes li").count(), 6);
+  await page.click(".changes li:nth-child(2) button");
+  await page.waitForTimeout(600);
+  const mark = await boxOf(page.locator(".pane:nth-child(2) .pm-mark-focused").first());
+  await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  await page.waitForTimeout(400);
+  assert.equal(squash(await page.locator(".tip").first().innerText()), "Was: 5");
+  assert.ok((await page.locator(".pane:nth-child(1) .pm-mark-removed").count()) > 0, "the earlier version marks what was removed");
+});
+
+await check("pages drawn by this browser carry the same marks", async (page) => {
+  const id = await open(page, "agreement-digital.pdf", "browser");
+  assert.ok((await page.locator(".pm-page .pm-image[data-scale]").first().getAttribute("src"))?.startsWith("blob:"), "the picture was made here");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  await assertMarkOnWords(page, id, "hourly rate");
+});
+
+await check("server first, then this browser: the first picture is the server's, later ones are local", async (page) => {
+  await open(page, "agreement-digital.pdf", "auto");
+  assert.ok(!(await page.locator(".pm-page .pm-image[data-scale]").first().getAttribute("src"))?.startsWith("blob:"), "the first picture came from the server");
+  await page.waitForFunction(() => document.querySelector('select[aria-label="Who draws the pages"]')?.getAttribute("title") === "This browser is drawing the pages", undefined, { timeout: 30_000 });
+  await page.click('button[aria-label="Zoom in"]');
+  await page.click('button[aria-label="Zoom in"]');
+  await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".pm-page .pm-image[data-scale]")].some((image) => image.src.startsWith("blob:")), undefined, { timeout: 15_000 });
+});
+
+await check("pages far from view give their pictures back, and get them again on return", async (page) => {
+  await open(page, "agreement-long.pdf");
+  await page.evaluate(() => {
+    const scroll = document.querySelector(".pm-scroll");
+    scroll?.scrollTo({ top: scroll.scrollHeight });
+  });
+  await page.waitForFunction(() => document.querySelector('.pm-page[data-page="119"] .pm-image[data-scale]') !== null, undefined, { timeout: 15_000 });
+  await page.waitForTimeout(500);
+  assert.ok((await page.locator(".pm-page .pm-image[data-scale]").count()) <= 8, "only pages near the end hold a picture");
+  assert.equal(await page.locator('.pm-page[data-page="0"] .pm-image[data-scale]').count(), 0);
+  await page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTo({ top: 0 }));
+  await page.waitForSelector('.pm-page[data-page="0"] .pm-image[data-scale]', { timeout: 15_000 });
+});
+
+await check("a caller without a browser can find quotes, compare and fetch words by page", async () => {
+  const scan = ids.get("agreement-scan.pdf");
+  const found = (await (await fetch(`${API}/api/documents/${scan}/find`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quotes: ["hourly rate", "not in this file"] }) })).json()) as Array<{ matches: unknown[] }>;
+  assert.deepEqual(found.map((entry) => entry.matches.length), [3, 0]);
+  const changes = (await (await fetch(`${API}/api/compare?before=${ids.get("resume-before.pdf")}&after=${ids.get("resume-after.pdf")}`)).json()) as unknown[];
+  assert.equal(changes.length, 6);
+  const outline = (await (await fetch(`${API}/api/documents/${scan}`)).json()) as Reading;
+  assert.ok(outline.pages.length === 4 && outline.pages.every((entry) => entry.words.length === 0), "the outline carries sizes only");
+  const words = (await (await fetch(`${API}/api/documents/${scan}/pages?from=1&count=2`)).json()) as Reading["pages"];
+  assert.deepEqual(words.map((entry) => entry.index), [1, 2]);
+  assert.ok(words.every((entry) => entry.words.length > 100));
+});
+
+await browser.close();
+console.log(failures.length === 0 ? "\nall browser checks passed" : `\n${failures.length} browser check(s) failed`);
+process.exit(failures.length === 0 ? 0 : 1);
