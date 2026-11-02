@@ -1,0 +1,239 @@
+import type { Stage } from "./stage.ts";
+import type { ViewerOptions } from "./types.ts";
+import type { Viewport } from "./viewport.ts";
+
+const DEFAULT_SCALES = [0.5, 1, 1.5, 2, 2.5, 3, 4, 6];
+/** NOTE: an image this share of the screen's own sharpness is drawn rather than the next size up, which costs far more bytes for a difference few can see. */
+const SHARPNESS_TOLERANCE = 0.9;
+/** NOTE: a page next to the ones on screen is fetched no sharper than this until it comes into view. */
+const NEIGHBOUR_MAX_SCALE = 2;
+const MAX_SHARP_LOADS = 2;
+const MAX_LOAD_FAILURES = 2;
+/** NOTE: sharp images wait until scrolling has rested this long, so a page that only flies past costs one small preview. */
+const SCROLL_REST_MS = 160;
+const SHARPEN_DELAY_MS = 140;
+
+type Fetched = { image: HTMLImageElement; url: string };
+
+type Picture = {
+  image: HTMLImageElement;
+  loadedScale: number;
+  requestedScale: number;
+  hasAskedPreview: boolean;
+  failures: number;
+  loads: AbortController;
+  sharpLoad: AbortController | null;
+  url: string | null;
+};
+
+/**
+ * NOTE: owns which picture each page shows: a small one at once, a sharp one for pages on screen and then their
+ * neighbours, and none for pages far away. It asks the caller's `imageUrl` for every picture and never draws one itself.
+ */
+export type Pictures = {
+  sharpen(): void;
+  sharpenSoon(): void;
+  destroy(): void;
+};
+
+type PictureOptions = Pick<ViewerOptions, "imageUrl" | "releaseImage" | "scales" | "onIdle">;
+
+export function createPictures(stage: Stage, viewport: Viewport, options: PictureOptions): Pictures {
+  const { imageUrl } = options;
+  const scales = [...(options.scales ?? DEFAULT_SCALES)].sort((a, b) => a - b);
+  const pictures = stage.pages.map((page): Picture => {
+    const image = document.createElement("img");
+    image.className = "pm-image";
+    image.alt = `Page ${page.index + 1}`;
+    image.draggable = false;
+    page.node.prepend(image);
+    return { image, loadedScale: 0, requestedScale: 0, hasAskedPreview: false, failures: 0, loads: new AbortController(), sharpLoad: null, url: null };
+  });
+
+  const near = new Set<number>();
+  const visible = new Set<number>();
+  const kept = new Set<number>();
+  let sharpenTimer: ReturnType<typeof setTimeout> | undefined;
+  let sharpLoads = 0;
+  let isBusy = true;
+  let knowsWhatIsOnScreen = false;
+
+  const wantedScale = () => {
+    const needed = viewport.zoom * (window.devicePixelRatio || 1) * SHARPNESS_TOLERANCE;
+    return scales.find((scale) => scale >= needed - 0.01) ?? scales[scales.length - 1] ?? 1;
+  };
+
+  const targetScale = (index: number) => {
+    const wanted = wantedScale();
+    if (visible.has(index) || wanted <= NEIGHBOUR_MAX_SCALE) return wanted;
+    return [...scales].reverse().find((scale) => scale <= NEIGHBOUR_MAX_SCALE) ?? wanted;
+  };
+
+  const isHeld = (index: number) => near.has(index) || kept.has(index);
+
+  /**
+   * NOTE: the fetched image itself takes the page's place, so nothing is downloaded a second time even where the
+   * browser's cache is off, and it is decoded before it is shown, so swapping it in never stalls the page.
+   * TRADEOFF: drawing into a canvas the viewer owns was tried, to give memory back explicitly on unload; in Chromium it
+   * held about twice the memory of image elements after reading through a long document, so images stay.
+   */
+  const fetchImage = async (index: number, scale: number, signal: AbortSignal): Promise<Fetched> => {
+    const url = await imageUrl(index, scale, signal);
+    const image = new Image();
+    image.src = url;
+    try {
+      await image.decode();
+    } catch (error) {
+      options.releaseImage?.(url);
+      throw error;
+    }
+    return { image, url };
+  };
+
+  const show = (picture: Picture, fetched: Fetched, scale: number) => {
+    fetched.image.className = "pm-image";
+    fetched.image.alt = picture.image.alt;
+    fetched.image.draggable = false;
+    fetched.image.dataset.scale = String(scale);
+    picture.image.replaceWith(fetched.image);
+    picture.image = fetched.image;
+    if (picture.url !== null) options.releaseImage?.(picture.url);
+    picture.url = fetched.url;
+    picture.loadedScale = scale;
+  };
+
+  /** NOTE: a small image shown at once, so a page is never blank while its sharp image travels. */
+  const askPreview = (index: number) => {
+    const picture = pictures[index];
+    const scale = scales[0];
+    if (!picture || scale === undefined || picture.loadedScale > 0 || picture.hasAskedPreview) return;
+    picture.hasAskedPreview = true;
+    fetchImage(index, scale, picture.loads.signal).then(
+      (fetched) => {
+        if (picture.loadedScale === 0 && isHeld(index)) show(picture, fetched, scale);
+        else options.releaseImage?.(fetched.url);
+      },
+      () => undefined,
+    );
+  };
+
+  const isSharp = (index: number) => {
+    const picture = pictures[index];
+    return !picture || picture.failures >= MAX_LOAD_FAILURES || picture.loadedScale >= targetScale(index);
+  };
+
+  /** NOTE: a neighbour waits until every page on screen is sharp, so it never shares the connection with one being read. */
+  const nextToSharpen = (): number | null => {
+    const needs = (index: number) => {
+      const picture = pictures[index];
+      return picture !== undefined && !isSharp(index) && picture.requestedScale < targetScale(index);
+    };
+    const inOrder = (pages: Set<number>) => [...pages].sort((first, second) => first - second);
+    if (!knowsWhatIsOnScreen) return null;
+    const onScreen = inOrder(visible).find(needs);
+    if (onScreen !== undefined) return onScreen;
+    if (![...visible].every(isSharp)) return null;
+    return inOrder(near).find(needs) ?? null;
+  };
+
+  const reportIdle = () => {
+    const isIdle = visible.size > 0 && [...visible].every(isSharp);
+    if (isIdle && isBusy) options.onIdle?.();
+    isBusy = !isIdle;
+  };
+
+  /**
+   * NOTE: pages on screen are sharpened before their neighbours, a few at a time, so a slow connection serves what is
+   * being read first. Asking a page for a sharper picture drops its earlier request, so zooming through several steps
+   * draws the last one only.
+   */
+  const sharpen = () => {
+    for (const index of visible) askPreview(index);
+    if (performance.now() - viewport.lastScrollAt < SCROLL_REST_MS) {
+      clearTimeout(sharpenTimer);
+      sharpenTimer = setTimeout(sharpen, SCROLL_REST_MS);
+      return;
+    }
+    if ([...visible].every(isSharp)) for (const index of near) askPreview(index);
+    while (sharpLoads < MAX_SHARP_LOADS) {
+      const index = nextToSharpen();
+      const picture = index === null ? undefined : pictures[index];
+      if (index === null || !picture) break;
+      const scale = targetScale(index);
+      picture.requestedScale = scale;
+      sharpLoads += 1;
+      picture.sharpLoad?.abort();
+      const load = new AbortController();
+      picture.sharpLoad = load;
+      fetchImage(index, scale, load.signal).then(
+        (fetched) => {
+          if (isHeld(index) && picture.loadedScale < scale) show(picture, fetched, scale);
+          else options.releaseImage?.(fetched.url);
+          sharpLoads -= 1;
+          sharpen();
+        },
+        () => {
+          if (picture.sharpLoad === load) picture.requestedScale = picture.loadedScale;
+          if (!load.signal.aborted) picture.failures += 1;
+          sharpLoads -= 1;
+          sharpen();
+        },
+      );
+    }
+    reportIdle();
+  };
+
+  /** NOTE: a page far from view gives its image back, so memory stays bounded however long the document is. */
+  const unload = (index: number) => {
+    const picture = pictures[index];
+    if (!picture) return;
+    picture.loads.abort();
+    picture.loads = new AbortController();
+    picture.sharpLoad?.abort();
+    picture.sharpLoad = null;
+    if (picture.url !== null) options.releaseImage?.(picture.url);
+    picture.url = null;
+    picture.image.removeAttribute("src");
+    delete picture.image.dataset.scale;
+    picture.loadedScale = 0;
+    picture.requestedScale = 0;
+    picture.hasAskedPreview = false;
+  };
+
+  const watch = (pages: Set<number>, rootMargin: string, onLeave?: (index: number) => void) => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (pages === visible) knowsWhatIsOnScreen = true;
+        for (const entry of entries) {
+          const index = Number((entry.target as HTMLElement).dataset.page);
+          if (entry.isIntersecting) pages.add(index);
+          else if (pages.delete(index)) onLeave?.(index);
+        }
+        sharpen();
+      },
+      { root: stage.scroll, rootMargin },
+    );
+    for (const page of stage.pages) observer.observe(page.node);
+    return observer;
+  };
+  const observers = [watch(visible, "0px"), watch(near, "100% 0px"), watch(kept, "300% 0px", unload)];
+
+  return {
+    sharpen,
+
+    sharpenSoon() {
+      clearTimeout(sharpenTimer);
+      sharpenTimer = setTimeout(sharpen, SHARPEN_DELAY_MS);
+    },
+
+    destroy() {
+      clearTimeout(sharpenTimer);
+      for (const observer of observers) observer.disconnect();
+      for (const picture of pictures) {
+        picture.loads.abort();
+        picture.sharpLoad?.abort();
+        if (picture.url !== null) options.releaseImage?.(picture.url);
+      }
+    },
+  };
+}

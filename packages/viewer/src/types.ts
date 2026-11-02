@@ -1,0 +1,83 @@
+import type { Box } from "pagemark-core";
+
+export type ViewerPage = { width: number; height: number };
+
+export type ViewerMark = {
+  id: string;
+  page: number;
+  rects: ReadonlyArray<Box>;
+  /** NOTE: names the mark's look; it becomes the class `pm-mark-<tone>`. */
+  tone?: string;
+};
+
+/** NOTE: a place on a page, in page units from the page's top-left corner. */
+export type PagePoint = { page: number; x: number; y: number };
+
+export type ViewerDrag = {
+  phase: "start" | "move" | "end";
+  page: number;
+  from: { x: number; y: number };
+  /** NOTE: held inside the page the drag started on. */
+  to: { x: number; y: number };
+};
+
+/** NOTE: `over` covers the place and scales with the page; the others sit beside it at the element's own size. */
+export type Placement = "over" | "above" | "below" | "left" | "right";
+
+export type Place = { page: number; box: Box };
+
+/** NOTE: an element of the caller's own, held at a place on a page through zoom and scroll. */
+export type Attachment = {
+  move(place: Place): void;
+  remove(): void;
+};
+
+export type ScreenBox = { left: number; top: number; width: number; height: number };
+
+export type ViewerOptions = {
+  pages: ReadonlyArray<ViewerPage>;
+  /**
+   * NOTE: the address of a page's image drawn at `scale` pixels per page unit. It may be a plain address a server
+   * answers, or a promise of one for a source that draws the page itself and hands back an object address. `signal`
+   * aborts once the page is no longer wanted.
+   */
+  imageUrl: (page: number, scale: number, signal: AbortSignal) => string | Promise<string>;
+  /** NOTE: called when the viewer stops using an address `imageUrl` gave, so a source can free what it made for it. */
+  releaseImage?: (url: string) => void;
+  scales?: ReadonlyArray<number>;
+  onZoom?: (zoom: number) => void;
+  onPageInView?: (page: number) => void;
+  /** NOTE: the point under the pointer while no button is held, or null once it leaves the pages. */
+  onPointer?: (point: PagePoint | null) => void;
+  onDrag?: (drag: ViewerDrag) => void;
+  /** NOTE: a press that did not become a drag, with the marks under it. */
+  onPress?: (point: PagePoint, markIds: ReadonlyArray<string>) => void;
+  /** NOTE: called whenever the set of marks under the pointer changes; empty once it is over none. */
+  onPointerMarks?: (markIds: ReadonlyArray<string>, point: PagePoint | null) => void;
+  /** NOTE: called after a zoom, scroll or resize, for a caller that places its own drawings with `toScreen`. */
+  onViewChange?: () => void;
+  /** NOTE: called each time every page on screen has become as sharp as it needs to be, a good moment for a caller to start its own background downloads. */
+  onIdle?: () => void;
+};
+
+export type Viewer = {
+  /** NOTE: screen pixels per page unit. */
+  readonly zoom: number;
+  /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
+  setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
+  setMarks(marks: ReadonlyArray<ViewerMark>): void;
+  focusMark(id: string | null, options?: { reveal?: boolean }): void;
+  revealRect(page: number, rect: Box): void;
+  /** NOTE: puts the caller's element at a place on a page and keeps it there; the element's content and behaviour stay the caller's. */
+  attach(element: HTMLElement, place: Place, options?: { placement?: Placement; gap?: number }): Attachment;
+  /** NOTE: where a place on a page is on the screen right now, in the window's coordinates. */
+  toScreen(page: number, box: Box): ScreenBox | null;
+  /** NOTE: the point of a page under a screen position, or null when it is over no page. */
+  toPage(clientX: number, clientY: number): PagePoint | null;
+  goToPage(page: number): void;
+  zoomIn(): void;
+  zoomOut(): void;
+  zoomTo(zoom: number, anchor?: { x: number; y: number }): void;
+  fitWidth(): void;
+  destroy(): void;
+};
