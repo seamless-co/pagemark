@@ -1,0 +1,84 @@
+# pagemark Glossary
+
+pagemark links what was read from a document to the place on the page where it sits, in both directions, for any
+application that shows documents beside data taken from them.
+
+## Language
+
+### Reading a document
+
+**Reading**:
+What the library knows about a document after reading it: every page's words, their boxes and how they were obtained.
+_Avoid_: Extraction, parse, text layer
+
+**Text layer**:
+The text a PDF file itself carries for a page, which may be absent or wrong.
+_Avoid_: Embedded text, hidden text
+
+**Source**:
+Where a page's words came from: the file's own text layer, or OCR of the page image.
+_Avoid_: Origin, method, engine
+
+**Trust check**:
+The decision, made page by page, whether a text layer can be used or the page must be read by OCR instead.
+_Avoid_: Validation, quality gate, garbled check
+
+**Word**:
+The smallest piece of a reading that has a box: a run of characters with no space inside it.
+_Avoid_: Token, span, run
+
+**Line**:
+The words that sit side by side on one row of a page.
+_Avoid_: Row, sentence, block
+
+**Box**:
+A rectangle on one page, measured from the top-left corner of the page as a reader sees it.
+_Avoid_: Rect, bbox, region, coordinates
+
+**Engine**:
+The program that opens a PDF, reads its text layer and draws its pages; the same one wherever it runs.
+_Avoid_: Renderer, parser, PDF library
+
+**Page image**:
+A page drawn as a picture at a given sharpness, which is what a reader is shown.
+_Avoid_: Render, raster, thumbnail, preview
+
+### Locating
+
+**Quote**:
+Text someone wants found on the pages, typed or supplied by the calling application.
+_Avoid_: Query, search term, snippet, value
+
+**Folded match**:
+A comparison that ignores case, accents, punctuation, spacing and line breaks, and never accepts a different letter.
+_Avoid_: Fuzzy match, loose match, normalised match
+
+**Match**:
+One place where a quote occurs in a reading.
+_Avoid_: Hit, result, occurrence, anchor
+
+**Mark**:
+A match or a region drawn over the page for a reader to see.
+_Avoid_: Highlight, annotation, overlay
+
+**Region**:
+A rectangle a reader drags on a page to ask what was read inside it.
+_Avoid_: Selection, area, crop
+
+### Building on a page
+
+**Place**:
+A box on one page, the address everything on a page is positioned by.
+_Avoid_: Location, position, coordinates, anchor
+
+**Attachment**:
+Something the calling application supplies and the viewer keeps at a place, such as a note, a pin or a button.
+_Avoid_: Tooltip, popover, overlay, widget
+
+**Comparison**:
+The list of changes between two versions of the same document.
+_Avoid_: Diff, delta, redline
+
+**Change**:
+One difference in a comparison: words added, words removed, or words replaced by others.
+_Avoid_: Edit, hunk, revision

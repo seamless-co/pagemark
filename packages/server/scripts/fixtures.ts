@@ -1,0 +1,320 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import { degrees, PDFDict, PDFDocument, type PDFFont, PDFName, type PDFPage, rgb, StandardFonts } from "pdf-lib";
+import sharp, { type Sharp } from "sharp";
+
+import { openPdf } from "pagemark-engine";
+
+const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
+const LETTER: [number, number] = [612, 792];
+const INK = rgb(0.1, 0.1, 0.12);
+
+function wrap(font: PDFFont, text: string, size: number, width: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && font.widthOfTextAtSize(next, size) > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function paragraph(page: PDFPage, font: PDFFont, text: string, at: { x: number; y: number; width: number; size: number }): number {
+  let y = at.y;
+  for (const line of wrap(font, text, at.size, at.width)) {
+    page.drawText(line, { x: at.x, y, size: at.size, font, color: INK });
+    y -= at.size * 1.45;
+  }
+  return y;
+}
+
+/**
+ * NOTE: text for a page stored turned a quarter turn clockwise, placed by where a reader sees it: `left` and `top` are
+ * measured from the top-left corner of the page as displayed.
+ */
+function landscapeText(page: PDFPage, font: PDFFont, text: string, at: { left: number; top: number; size: number }): void {
+  page.drawText(text, { x: at.top, y: at.left, size: at.size, font, color: INK, rotate: degrees(90) });
+}
+
+async function invoice(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const page = pdf.addPage(LETTER);
+  page.drawText("Juniper Ledger LLC", { x: 56, y: 730, size: 22, font: bold, color: INK });
+  page.drawText("48 Tidewater Row, Suite 3 · Port Example, OR 97000", { x: 56, y: 710, size: 10, font: regular, color: INK });
+  page.drawText("INVOICE", { x: 450, y: 730, size: 18, font: bold, color: rgb(0.2, 0.35, 0.6) });
+  page.drawText("Invoice number: INV-2041", { x: 400, y: 706, size: 10, font: regular, color: INK });
+  page.drawText("Issued: 3 March 2031", { x: 400, y: 692, size: 10, font: regular, color: INK });
+  page.drawText("Due: 2 April 2031", { x: 400, y: 678, size: 10, font: regular, color: INK });
+  page.drawText("Bill to", { x: 56, y: 660, size: 10, font: bold, color: INK });
+  page.drawText("Riley Sample", { x: 56, y: 645, size: 11, font: regular, color: INK });
+  page.drawText("Harbor & Pine Supply Co.", { x: 56, y: 631, size: 11, font: regular, color: INK });
+  page.drawText("riley.sample@example.com", { x: 56, y: 617, size: 11, font: regular, color: INK });
+
+  const rows: Array<[string, string, string, string]> = [
+    ["Description", "Qty", "Unit price", "Amount"],
+    ["Quarterly bookkeeping review", "1", "$1,200.00", "$1,200.00"],
+    ["Payroll reconciliation, January to March", "3", "$310.00", "$930.00"],
+    ["Sales tax filing (state and county)", "2", "$145.50", "$291.00"],
+    ["Onboarding of new chart of accounts", "1", "$480.00", "$480.00"],
+  ];
+  let y = 570;
+  rows.forEach((row, index) => {
+    const font = index === 0 ? bold : regular;
+    page.drawText(row[0], { x: 56, y, size: 10.5, font, color: INK });
+    page.drawText(row[1], { x: 350, y, size: 10.5, font, color: INK });
+    page.drawText(row[2], { x: 410, y, size: 10.5, font, color: INK });
+    page.drawText(row[3], { x: 500, y, size: 10.5, font, color: INK });
+    page.drawLine({ start: { x: 56, y: y - 7 }, end: { x: 556, y: y - 7 }, thickness: 0.5, color: rgb(0.8, 0.8, 0.8) });
+    y -= 26;
+  });
+  page.drawText("Subtotal", { x: 410, y: y - 6, size: 10.5, font: regular, color: INK });
+  page.drawText("$2,901.00", { x: 500, y: y - 6, size: 10.5, font: regular, color: INK });
+  page.drawText("Tax (0%)", { x: 410, y: y - 26, size: 10.5, font: regular, color: INK });
+  page.drawText("$0.00", { x: 500, y: y - 26, size: 10.5, font: regular, color: INK });
+  page.drawText("Total due", { x: 410, y: y - 50, size: 12, font: bold, color: INK });
+  page.drawText("$2,901.00", { x: 500, y: y - 50, size: 12, font: bold, color: INK });
+  paragraph(
+    page,
+    regular,
+    "Payment terms: net 30 days. Please reference the invoice number INV-2041 with your transfer. Late balances accrue interest at 1.5% per month. Questions about this invoice can be sent to billing@example.com.",
+    { x: 56, y: 300, width: 500, size: 10 },
+  );
+  page.drawText("PAID IN PART", { x: 380, y: 250, size: 26, font: bold, color: rgb(0.75, 0.2, 0.2), rotate: degrees(18), opacity: 0.5 });
+  return pdf.save();
+}
+
+const CLAUSES = [
+  ["1. Services", "The Provider will deliver the bookkeeping, payroll reconciliation and reporting services described in Schedule A. The Client will supply bank statements and ledgers by the fifth business day of each month so the Provider can complete the monthly close."],
+  ["2. Term", "This Agreement begins on the Effective Date and continues for twelve months. It renews for successive twelve-month terms unless either party gives sixty days written notice before the end of the current term."],
+  ["3. Fees", "The Client will pay the monthly retainer set out in Schedule B. Work outside the agreed scope is billed at the hourly rate in Schedule B and requires written approval before it starts."],
+  ["4. Confidentiality", "Each party will keep the other party's confidential information secret and use it only to perform this Agreement. This duty survives termination for five years, and indefinitely for trade secrets."],
+  ["5. Data protection", "The Provider will store Client records in encrypted form, restrict access to staff who need it, and notify the Client within seventy-two hours of discovering any unauthorised access to those records."],
+  ["6. Liability", "Neither party is liable for indirect or consequential loss. The Provider's total liability under this Agreement is limited to the fees paid by the Client in the twelve months before the claim arose."],
+  ["7. Termination", "Either party may terminate this Agreement at once if the other commits a material breach and fails to remedy it within thirty days of written notice. Fees for work performed before termination remain payable."],
+  ["8. Governing law", "This Agreement is governed by the laws of the State of Oregon. The parties submit to the exclusive jurisdiction of the courts located in Multnomah County."],
+  ["9. Notices", "Notices must be in writing and sent to the addresses on the signature page, or by email to legal@example.com for the Provider and to the Client's nominated contact."],
+  ["10. Entire agreement", "This Agreement and its Schedules are the whole agreement between the parties and replace every earlier discussion, proposal and understanding about its subject matter."],
+] as const;
+
+async function agreement(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const serif = await pdf.embedFont(StandardFonts.TimesRoman);
+  const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
+  let page = pdf.addPage(LETTER);
+  page.drawText("Services Agreement", { x: 72, y: 700, size: 24, font: serifBold, color: INK });
+  let y = paragraph(
+    page,
+    serif,
+    "This Services Agreement is made between Juniper Ledger LLC (the Provider) and Harbor & Pine Supply Co. (the Client) and takes effect on 3 March 2031 (the Effective Date).",
+    { x: 72, y: 664, width: 468, size: 12 },
+  );
+  y -= 14;
+  for (const [title, body] of [...CLAUSES, ...CLAUSES.map(([title, body]) => [`Schedule note — ${title}`, body] as const)]) {
+    if (y < 150) {
+      page = pdf.addPage(LETTER);
+      y = 720;
+    }
+    page.drawText(title, { x: 72, y, size: 13, font: serifBold, color: INK });
+    y = paragraph(page, serif, body, { x: 72, y: y - 20, width: 468, size: 12 }) - 14;
+  }
+  const landscape = pdf.addPage(LETTER);
+  landscape.setRotation(degrees(90));
+  landscapeText(landscape, serifBold, "Schedule B — Fees (landscape page)", { left: 72, top: 90, size: 18 });
+  const note =
+    "Monthly retainer: $1,850.00. Hourly rate for out-of-scope work: $140.00. Travel is billed at cost with receipts. This page is stored turned a quarter turn, so its boxes only land on the words when the reader's rotation is honoured.";
+  wrap(serif, note, 12, 640).forEach((line, index) => {
+    landscapeText(landscape, serif, line, { left: 72, top: 130 + index * 18, size: 12 });
+  });
+  return pdf.save();
+}
+
+async function longAgreement(pageCount: number): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const serif = await pdf.embedFont(StandardFonts.TimesRoman);
+  const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
+  for (let number = 1; number <= pageCount; number += 1) {
+    const page = pdf.addPage(LETTER);
+    page.drawText(`Annex ${number}`, { x: 72, y: 720, size: 16, font: serifBold, color: INK });
+    let y = 688;
+    for (const [title, body] of CLAUSES) {
+      if (y < 130) break;
+      page.drawText(title, { x: 72, y, size: 13, font: serifBold, color: INK });
+      y = paragraph(page, serif, body, { x: 72, y: y - 20, width: 468, size: 12 }) - 14;
+    }
+  }
+  return pdf.save();
+}
+
+type ResumeVersion = {
+  summary: string;
+  bullets: string[];
+  skills: string;
+};
+
+const RESUME_BEFORE: ResumeVersion = {
+  summary: "Backend engineer with 8 years building payment systems for small and mid-sized merchants.",
+  bullets: [
+    "Led a team of 5 engineers to rebuild the billing service.",
+    "Cut settlement time from two days to four hours by batching ledger writes.",
+    "Maintained legacy cron jobs.",
+    "Mentored four engineers through promotion to senior.",
+  ],
+  skills: "Go, PostgreSQL, Kafka, Terraform",
+};
+
+const RESUME_AFTER: ResumeVersion = {
+  summary: "Backend engineer with 8 years building payment and ledger systems for small and mid-sized merchants.",
+  bullets: [
+    "Led a team of 8 engineers to rebuild the billing service, cutting invoice errors by 40%.",
+    "Cut settlement time from two days to four hours by batching ledger writes.",
+    "Mentored four engineers through promotion to senior.",
+    "Introduced contract tests across 12 services.",
+  ],
+  skills: "Go, TypeScript, PostgreSQL, Kafka, Terraform",
+};
+
+async function resume(version: ResumeVersion): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const page = pdf.addPage(LETTER);
+  const heading = (text: string, y: number) => {
+    page.drawText(text, { x: 56, y, size: 11, font: bold, color: rgb(0.2, 0.35, 0.6) });
+    page.drawLine({ start: { x: 56, y: y - 5 }, end: { x: 556, y: y - 5 }, thickness: 0.5, color: rgb(0.75, 0.75, 0.78) });
+    return y - 24;
+  };
+  page.drawText("Riley Sample", { x: 56, y: 724, size: 24, font: bold, color: INK });
+  page.drawText("Senior Software Engineer · riley.sample@example.com · Port Example, OR", { x: 56, y: 704, size: 10, font: regular, color: INK });
+  let y = heading("SUMMARY", 668);
+  y = paragraph(page, regular, version.summary, { x: 56, y, width: 500, size: 10.5 }) - 12;
+  y = heading("EXPERIENCE", y);
+  page.drawText("Juniper Ledger LLC, Staff Engineer", { x: 56, y, size: 10.5, font: bold, color: INK });
+  page.drawText("2027 to 2031", { x: 490, y, size: 10.5, font: regular, color: INK });
+  y -= 18;
+  for (const bullet of version.bullets) {
+    page.drawText("\u2022", { x: 62, y, size: 10.5, font: regular, color: INK });
+    y = paragraph(page, regular, bullet, { x: 74, y, width: 470, size: 10.5 }) - 3;
+  }
+  y = heading("SKILLS", y - 10);
+  y = paragraph(page, regular, version.skills, { x: 56, y, width: 500, size: 10.5 }) - 12;
+  y = heading("EDUCATION", y);
+  page.drawText("B.S. Computer Science, Example State University, 2023", { x: 56, y, size: 10.5, font: regular, color: INK });
+  return pdf.save();
+}
+
+async function twoColumns(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const serif = await pdf.embedFont(StandardFonts.TimesRoman);
+  const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
+  const page = pdf.addPage(LETTER);
+  page.drawText("Juniper Ledger Quarterly", { x: 56, y: 720, size: 22, font: serifBold, color: INK });
+  const columns = [
+    { x: 56, clauses: CLAUSES.slice(0, 5) },
+    { x: 326, clauses: CLAUSES.slice(5) },
+  ];
+  for (const column of columns) {
+    let y = 680;
+    for (const [title, body] of column.clauses) {
+      page.drawText(title, { x: column.x, y, size: 11, font: serifBold, color: INK });
+      y = paragraph(page, serif, body, { x: column.x, y: y - 16, width: 230, size: 10 }) - 10;
+    }
+  }
+  return pdf.save();
+}
+
+/** NOTE: the letters a lying font map prints as symbols, so "Harbor" extracts as "Ha<bo<" while the page still draws it right. */
+const LYING_LETTERS: Record<string, string> = { r: "<", d: "=" };
+
+function lyingUnicodeMap(): string {
+  const rows: string[] = [];
+  for (let code = 0x20; code <= 0x7e; code += 1) {
+    const shown = LYING_LETTERS[String.fromCharCode(code)] ?? String.fromCharCode(code);
+    rows.push(`<${code.toString(16).padStart(2, "0")}> <${shown.charCodeAt(0).toString(16).padStart(4, "0")}>`);
+  }
+  return [
+    "/CIDInit /ProcSet findresource begin",
+    "12 dict begin",
+    "begincmap",
+    "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+    "/CMapName /Adobe-Identity-UCS def",
+    "/CMapType 2 def",
+    "1 begincodespacerange",
+    "<00> <FF>",
+    "endcodespacerange",
+    `${rows.length} beginbfchar`,
+    ...rows,
+    "endbfchar",
+    "endcmap",
+    "CMapName currentdict /CMap defineresource pop",
+    "end",
+    "end",
+  ].join("\n");
+}
+
+async function garbled(source: Uint8Array): Promise<Uint8Array> {
+  const pdf = await PDFDocument.load(source);
+  const map = pdf.context.register(pdf.context.stream(lyingUnicodeMap()));
+  for (const [, object] of pdf.context.enumerateIndirectObjects()) {
+    if (object instanceof PDFDict && object.get(PDFName.of("Type")) === PDFName.of("Font")) object.set(PDFName.of("ToUnicode"), map);
+  }
+  return pdf.save();
+}
+
+const SCAN_SCALE = 200 / 72;
+
+async function pagePictures(source: Uint8Array): Promise<Array<{ width: number; height: number; picture: Sharp }>> {
+  const pdf = await openPdf(source);
+  const pictures = [];
+  for (let index = 0; index < pdf.pageCount; index += 1) {
+    const size = pdf.pageSize(index);
+    const raster = pdf.drawPage(index, SCAN_SCALE);
+    pictures.push({ ...size, picture: sharp(raster.rgba, { raw: { width: raster.width, height: raster.height, channels: 4 } }) });
+  }
+  pdf.close();
+  return pictures;
+}
+
+async function scan(source: Uint8Array): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  for (const { width, height, picture } of await pagePictures(source)) {
+    const jpeg = await picture.flatten({ background: "#fff" }).greyscale().blur(0.5).jpeg({ quality: 78 }).toBuffer();
+    pdf.addPage([width, height]).drawImage(await pdf.embedJpg(jpeg), { x: 0, y: 0, width, height });
+  }
+  return pdf.save();
+}
+
+async function photo(source: Uint8Array): Promise<Buffer> {
+  const [first] = await pagePictures(source);
+  if (!first) throw new Error("The source has no pages.");
+  return first.picture
+    .flatten({ background: "#fff" })
+    .rotate(1.6, { background: "#5c6068" })
+    .extend({ top: 60, bottom: 90, left: 70, right: 50, background: "#5c6068" })
+    .modulate({ brightness: 0.94 })
+    .blur(0.7)
+    .jpeg({ quality: 72 })
+    .toBuffer();
+}
+
+await mkdir(OUT, { recursive: true });
+const invoiceBytes = await invoice();
+const agreementBytes = await agreement();
+await writeFile(path.join(OUT, "invoice-digital.pdf"), invoiceBytes);
+await writeFile(path.join(OUT, "agreement-digital.pdf"), agreementBytes);
+await writeFile(path.join(OUT, "invoice-garbled.pdf"), await garbled(invoiceBytes));
+await writeFile(path.join(OUT, "agreement-scan.pdf"), await scan(agreementBytes));
+await writeFile(path.join(OUT, "invoice-photo.jpg"), await photo(invoiceBytes));
+await writeFile(path.join(OUT, "newsletter-two-columns.pdf"), await twoColumns());
+await writeFile(path.join(OUT, "agreement-long.pdf"), await longAgreement(120));
+await writeFile(path.join(OUT, "resume-before.pdf"), await resume(RESUME_BEFORE));
+await writeFile(path.join(OUT, "resume-after.pdf"), await resume(RESUME_AFTER));
+console.log(`wrote fixtures to ${OUT}`);

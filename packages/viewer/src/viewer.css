@@ -1,0 +1,135 @@
+.pm-viewer {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.pm-scroll {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  outline: none;
+  user-select: none;
+  background: var(--pm-backdrop, #e8e9ed);
+}
+
+.pm-column {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  min-width: 100%;
+  padding: 24px;
+}
+
+.pm-page {
+  position: relative;
+  flex: none;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.18),
+    0 0 0 1px rgb(0 0 0 / 0.06);
+}
+
+.pm-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pm-image:not([data-scale]) {
+  visibility: hidden;
+}
+
+.pm-marks,
+.pm-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pm-mark {
+  position: absolute;
+  box-sizing: content-box;
+  padding: 1px 2px;
+  transform: translate(-2px, -1px);
+  border-radius: 2px;
+  background: var(--pm-mark, rgb(255 214 10 / 0.45));
+  mix-blend-mode: multiply;
+}
+
+.pm-mark-focused {
+  background: var(--pm-mark-focused, rgb(255 138 0 / 0.6));
+  box-shadow: 0 0 0 2px var(--pm-mark-focused-ring, rgb(214 98 0 / 0.9));
+}
+
+.pm-mark-hover {
+  background: var(--pm-hover, rgb(47 95 208 / 0.1));
+  box-shadow: 0 0 0 1px var(--pm-hover-ring, rgb(47 95 208 / 0.55));
+  mix-blend-mode: normal;
+}
+
+.pm-mark-selection {
+  padding: 0;
+  transform: none;
+  border-radius: 0;
+  background: var(--pm-selection, rgb(64 132 255 / 0.32));
+}
+
+.pm-mark-region {
+  padding: 0;
+  transform: none;
+  border-radius: 2px;
+  background: var(--pm-region, rgb(20 150 110 / 0.08));
+  box-shadow: 0 0 0 1.5px var(--pm-region-ring, rgb(20 150 110 / 0.9));
+  mix-blend-mode: normal;
+}
+
+.pm-mark-quote {
+  background: var(--pm-quote, rgb(120 220 150 / 0.45));
+}
+
+.pm-attached-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pm-attached {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.pm-floats {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+}
+
+.pm-float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 320px;
+  pointer-events: auto;
+  user-select: text;
+}
+
+.pm-mark-added {
+  background: var(--pm-added, rgb(100 210 135 / 0.5));
+}
+
+.pm-mark-removed {
+  background: var(--pm-removed, rgb(255 125 125 / 0.45));
+}

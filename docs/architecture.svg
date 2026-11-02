@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1010" width="1280" height="1010" font-family="-apple-system, system-ui, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6a6d78"/></marker></defs>
+<rect width="1280" height="1010" fill="#ffffff"/>
+<text x="40" y="46" font-size="22" font-weight="700" fill="#1c1d22" text-anchor="start" >pagemark: where each line is drawn</text>
+<rect x="760" y="28" width="26" height="18" rx="4" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="794" y="42" font-size="12.5" font-weight="400" fill="#1c1d22" text-anchor="start" >built</text>
+<rect x="846" y="28" width="26" height="18" rx="4" fill="#ffffff" stroke="#8a8fa0" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="880" y="42" font-size="12.5" font-weight="400" fill="#1c1d22" text-anchor="start" >proposed</text>
+<rect x="958" y="28" width="26" height="18" rx="4" fill="#fff6e3" stroke="#dfa63a" stroke-width="1.2"/>
+<text x="992" y="42" font-size="12.5" font-weight="400" fill="#1c1d22" text-anchor="start" >works, but tangled in one file today</text>
+<rect x="40" y="70" width="1200" height="86" rx="10" fill="#f1f1f4" stroke="#cfd2da" stroke-width="1.4"/>
+<text x="56" y="92" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">APPLICATIONS</text>
+<rect x="56.0" y="100" width="381.3333333333333" height="44" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="246.66666666666666" y="119.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Demo app</text>
+<text x="246.66666666666666" y="135.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >browser and server</text>
+<rect x="449.3333333333333" y="100" width="381.3333333333333" height="44" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="640.0" y="119.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >A product</text>
+<text x="640.0" y="135.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >its own web app and API</text>
+<rect x="842.6666666666666" y="100" width="381.3333333333333" height="44" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1033.3333333333333" y="119.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >An agent or script</text>
+<text x="1033.3333333333333" y="135.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >HTTP only</text>
+<text x="40" y="186" font-size="12" font-weight="700" fill="#6a6d78" text-anchor="start" letter-spacing="1">SHOWING: IN THE BROWSER</text>
+<text x="690" y="186" font-size="12" font-weight="700" fill="#6a6d78" text-anchor="start" letter-spacing="1">READING AND DRAWING</text>
+<rect x="40" y="198" width="590" height="100" rx="10" fill="#f6f7f9" stroke="#d3d6df" stroke-width="1.4"/>
+<text x="56" y="220" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">BINDINGS</text>
+<text x="614" y="220" font-size="11.5" font-weight="600" fill="#6a6d78" text-anchor="end" >thin wrappers, no logic of their own</text>
+<rect x="56.0" y="232" width="275.0" height="54" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="193.5" y="249.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >React</text>
+<text x="193.5" y="265.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >viewer and attachment built;</text>
+<text x="193.5" y="280.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >hooks proposed</text>
+<rect x="339.0" y="232" width="275.0" height="54" rx="6" fill="#ffffff" stroke="#8a8fa0" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="476.5" y="256.5" font-size="13" font-weight="600" fill="#5b6070" text-anchor="middle" >Vue, Angular, plain pages</text>
+<text x="476.5" y="272.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >wrap the same behaviours</text>
+<rect x="40" y="322" width="590" height="150" rx="10" fill="#fff6e3" stroke="#dfa63a" stroke-width="1.4"/>
+<text x="56" y="344" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">BEHAVIOURS</text>
+<text x="614" y="344" font-size="11.5" font-weight="600" fill="#9a6200" text-anchor="end" >inside the demo app today (726 lines)</text>
+<rect x="56.0" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="122.75" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Search and step</text>
+<rect x="197.5" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="264.25" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Hover a line</text>
+<rect x="339.0" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="405.75" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Select and copy</text>
+<rect x="480.5" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="547.25" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Read a box</text>
+<rect x="56.0" y="410" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="122.75" y="438.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Compare</text>
+<rect x="197.5" y="410" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="264.25" y="438.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Words on demand</text>
+<rect x="339.0" y="410" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="405.75" y="438.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Picture source</text>
+<rect x="480.5" y="410" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="547.25" y="438.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Notes and pins</text>
+<rect x="40" y="496" width="590" height="130" rx="10" fill="#fff6e3" stroke="#dfa63a" stroke-width="1.4"/>
+<text x="56" y="518" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">VIEWER</text>
+<text x="614" y="518" font-size="11.5" font-weight="600" fill="#9a6200" text-anchor="end" >one file today (758 lines)</text>
+<rect x="56.0" y="530" width="133.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="122.75" y="561.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Viewport</text>
+<text x="122.75" y="577.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >zoom, scroll, fit,</text>
+<text x="122.75" y="592.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >page to screen</text>
+<rect x="197.5" y="530" width="133.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="264.25" y="561.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Pictures</text>
+<text x="264.25" y="577.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >small, then sharp;</text>
+<text x="264.25" y="592.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >far pages unload</text>
+<rect x="339.0" y="530" width="133.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="405.75" y="561.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Layers</text>
+<text x="405.75" y="577.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >marks and</text>
+<text x="405.75" y="592.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >attachments</text>
+<rect x="480.5" y="530" width="133.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="547.25" y="561.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Pointer</text>
+<text x="547.25" y="577.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >hover, press,</text>
+<text x="547.25" y="592.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >drag</text>
+<rect x="690" y="198" width="550" height="100" rx="10" fill="#f6f7f9" stroke="#d3d6df" stroke-width="1.4"/>
+<text x="706" y="220" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">DELIVERY</text>
+<rect x="706.0" y="232" width="255.0" height="54" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="833.5" y="249.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >HTTP API</text>
+<text x="833.5" y="265.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >documents, words, pictures,</text>
+<text x="833.5" y="280.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >find, compare</text>
+<rect x="969.0" y="232" width="255.0" height="54" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1096.5" y="249.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Browser worker</text>
+<text x="1096.5" y="265.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >draws pages on the</text>
+<text x="1096.5" y="280.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >reader's own machine</text>
+<rect x="690" y="322" width="550" height="150" rx="10" fill="#f6f7f9" stroke="#d3d6df" stroke-width="1.4"/>
+<text x="706" y="344" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">READER</text>
+<text x="1224" y="344" font-size="11.5" font-weight="600" fill="#6a6d78" text-anchor="end" >turns a file into a reading</text>
+<rect x="706.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#8a8fa0" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="742.5" y="376.5" font-size="13" font-weight="600" fill="#5b6070" text-anchor="middle" >convert</text>
+<text x="742.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >to PDF</text>
+<line x1="781.0" y1="379" x2="793.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="795.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="831.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >open</text>
+<text x="831.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >the file</text>
+<line x1="870.0" y1="379" x2="882.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="884.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="920.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >text</text>
+<text x="920.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >layer</text>
+<line x1="959.0" y1="379" x2="971.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="973.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1009.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >trust</text>
+<text x="1009.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >check</text>
+<line x1="1048.0" y1="379" x2="1060.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="1062.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1098.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >OCR</text>
+<text x="1098.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >if needed</text>
+<line x1="1137.0" y1="379" x2="1149.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="1151.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1187.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >reading</text>
+<text x="1187.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >saved</text>
+<rect x="706.0" y="410" width="518.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="965.0" y="430.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Store</text>
+<text x="965.0" y="446.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >keeps each reading and the pictures already drawn</text>
+<rect x="690" y="496" width="550" height="130" rx="10" fill="#f6f7f9" stroke="#d3d6df" stroke-width="1.4"/>
+<text x="706" y="518" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">SEAMS</text>
+<text x="1224" y="518" font-size="11.5" font-weight="600" fill="#6a6d78" text-anchor="end" >handed to the reader, never imported by it; today only OCR is</text>
+<rect x="706.0" y="530" width="123.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="767.75" y="568.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >PDF engine</text>
+<text x="767.75" y="584.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >● PDFium</text>
+<rect x="837.5" y="530" width="123.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="899.25" y="561.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >OCR</text>
+<text x="899.25" y="577.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >● Tesseract</text>
+<text x="899.25" y="592.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >○ a cloud OCR</text>
+<rect x="969.0" y="530" width="123.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1030.75" y="561.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Converter</text>
+<text x="1030.75" y="577.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >○ LibreOffice</text>
+<text x="1030.75" y="592.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >○ a caller's own</text>
+<rect x="1100.5" y="530" width="123.5" height="82" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1162.25" y="561.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Storage</text>
+<text x="1162.25" y="577.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >● local folder</text>
+<text x="1162.25" y="592.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >○ a bucket</text>
+<rect x="40" y="660" width="1200" height="108" rx="10" fill="#eaf1ff" stroke="#7f9fe0" stroke-width="1.4"/>
+<text x="56" y="682" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">CORE</text>
+<text x="1224" y="682" font-size="11.5" font-weight="600" fill="#6a6d78" text-anchor="end" >no dependencies; the same code runs in the browser, on the server and in the worker</text>
+<rect x="56.0" y="694" width="283.0" height="60" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="197.5" y="714.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Reading format</text>
+<text x="197.5" y="730.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >pages, words, boxes,</text>
+<text x="197.5" y="745.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >where each page's words came from</text>
+<rect x="351.0" y="694" width="283.0" height="60" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="492.5" y="714.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Find a quote</text>
+<text x="492.5" y="730.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >folded match,</text>
+<text x="492.5" y="745.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >every place it occurs</text>
+<rect x="646.0" y="694" width="283.0" height="60" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="787.5" y="714.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Locate</text>
+<text x="787.5" y="730.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >the line under a point,</text>
+<text x="787.5" y="745.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >the words inside a box</text>
+<rect x="941.0" y="694" width="283.0" height="60" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1082.5" y="714.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Compare</text>
+<text x="1082.5" y="730.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >what changed between</text>
+<text x="1082.5" y="745.0" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >two readings</text>
+<line x1="335.0" y1="156" x2="335.0" y2="196" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<line x1="335.0" y1="298" x2="335.0" y2="320" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<line x1="335.0" y1="472" x2="335.0" y2="494" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<line x1="335.0" y1="626" x2="335.0" y2="658" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<line x1="965.0" y1="156" x2="965.0" y2="196" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<line x1="965.0" y1="298" x2="965.0" y2="320" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<line x1="965.0" y1="472" x2="965.0" y2="494" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<line x1="965.0" y1="626" x2="965.0" y2="658" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<path d="M 630 433 L 660 433 L 660 259 L 688 259" fill="none" stroke="#6a6d78" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#tip)"/>
+<text x="652" y="350" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" transform="rotate(-90 652 350)">asks for pictures and words</text>
+<text x="40" y="806" font-size="15" font-weight="700" fill="#1c1d22" text-anchor="start" >The rules</text>
+<text x="40" y="832" font-size="13.5" font-weight="400" fill="#1c1d22" text-anchor="start" >1. Arrows point down only. A part may use what is below it, never what is above it or beside it.</text>
+<text x="40" y="854" font-size="13.5" font-weight="400" fill="#1c1d22" text-anchor="start" >2. Core owns the format and the logic. Nothing in core knows about PDFs, OCR, the network or the screen.</text>
+<text x="40" y="876" font-size="13.5" font-weight="400" fill="#1c1d22" text-anchor="start" >3. Anything heavy, replaceable or opinionated sits behind a seam as its own package: PDF engine, OCR, converter, storage.</text>
+<text x="40" y="898" font-size="13.5" font-weight="400" fill="#1c1d22" text-anchor="start" >4. The viewer draws only pictures, marks and attachments. Features such as compare or notes are behaviours built on top of it.</text>
+<text x="40" y="920" font-size="13.5" font-weight="400" fill="#1c1d22" text-anchor="start" >5. A behaviour is written once without a framework; a React hook, or any other binding, only wraps it.</text>
+<text x="40" y="962" font-size="12" font-weight="400" fill="#6a6d78" text-anchor="start" >● built   ○ proposed</text>
+</svg>

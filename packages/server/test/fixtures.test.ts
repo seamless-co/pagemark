@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { after, test } from "node:test";
+
+import { type Box, compareReadings, findQuote, fold, lineAt, type Match, type PageReading, readRegion } from "pagemark-core";
+
+import { tesseractEngine } from "../src/ocr.ts";
+import { readDocument } from "../src/read.ts";
+
+const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
+/** NOTE: how far, in page units, an OCR box may sit from the same words' box in the digital original. */
+const OCR_TOLERANCE = 4;
+
+const ocr = tesseractEngine();
+after(() => ocr.close());
+
+const cache = new Map<string, Promise<PageReading[]>>();
+function read(name: string): Promise<PageReading[]> {
+  let pages = cache.get(name);
+  if (!pages) {
+    pages = readFile(path.join(OUT, name)).then(async (bytes) => (await readDocument(bytes, { ocr })).pages);
+    cache.set(name, pages);
+  }
+  return pages;
+}
+
+function middle(box: Box): { x: number; y: number } {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+function assertSamePlaces(actual: Match[], expected: Match[], quote: string): void {
+  assert.equal(actual.length, expected.length, `"${quote}" occurs as often`);
+  actual.forEach((match, index) => {
+    const wanted = expected[index];
+    assert.ok(wanted, `"${quote}" has occurrence ${index}`);
+    assert.equal(match.page, wanted.page, `"${quote}" is on the same page`);
+    const [a, b] = [match.rects[0], wanted.rects[0]];
+    assert.ok(a && b);
+    const [at, want] = [middle(a), middle(b)];
+    assert.ok(Math.abs(at.x - want.x) <= OCR_TOLERANCE && Math.abs(at.y - want.y) <= OCR_TOLERANCE, `"${quote}" #${index} sits at ${JSON.stringify(at)}, wanted ${JSON.stringify(want)}`);
+  });
+}
+
+test("folding ignores case, accents, punctuation and spacing but keeps every letter", () => {
+  assert.equal(fold("Registered—\nNURSE"), "registerednurse");
+  assert.equal(fold("São  Paulo, n.º 12"), "saopaulono12");
+  assert.notEqual(fold("Lakeside"), fold("Lakesicle"));
+});
+
+test("a digital page is read from its text layer", async () => {
+  const pages = await read("invoice-digital.pdf");
+  assert.equal(pages[0]?.source, "layer");
+  assert.equal(findQuote(pages, "invoice number: INV-2041").length, 2);
+  assert.equal(findQuote(pages, "harbor & pine supply co").length, 1);
+  assert.equal(findQuote(pages, "not on this page").length, 0);
+});
+
+test("a page stored turned is boxed as a reader sees it", async () => {
+  const page = (await read("agreement-digital.pdf"))[3];
+  assert.ok(page);
+  assert.deepEqual([page.width, page.height], [792, 612]);
+  const [match] = findQuote([page], "hourly rate");
+  const rect = match?.rects[0];
+  assert.ok(rect && rect.width > rect.height, "the words run left to right");
+  assert.ok(rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= page.width && rect.y + rect.height <= page.height);
+});
+
+test("a garbled text layer is caught and the page is read by OCR in the same places", async () => {
+  const garbled = await read("invoice-garbled.pdf");
+  const digital = await read("invoice-digital.pdf");
+  assert.equal(garbled[0]?.source, "ocr");
+  assert.equal(garbled[0]?.sourceReason, "garbled text layer");
+  for (const quote of ["Harbor & Pine Supply", "Quarterly bookkeeping review", "Riley Sample"]) {
+    assertSamePlaces(findQuote(garbled, quote), findQuote(digital, quote), quote);
+  }
+});
+
+test("a scan is read by OCR in the same places as its digital original", async () => {
+  const scan = await read("agreement-scan.pdf");
+  const digital = await read("agreement-digital.pdf");
+  assert.deepEqual(
+    scan.map((page) => [page.source, page.sourceReason]),
+    digital.map(() => ["ocr", "no text layer"]),
+  );
+  for (const quote of ["hourly rate", "twelve months", "Schedule B", "seventy-two hours"]) {
+    assertSamePlaces(findQuote(scan, quote), findQuote(digital, quote), quote);
+  }
+});
+
+test("a photographed page is read by OCR", async () => {
+  const pages = await read("invoice-photo.jpg");
+  assert.equal(pages.length, 1);
+  assert.equal(pages[0]?.source, "ocr");
+  assert.equal(findQuote(pages, "Payroll reconciliation").length, 1);
+  assert.equal(findQuote(pages, "INV-2041").length, 2);
+});
+
+test("lines stay inside their column, and a quote is found across a line break", async () => {
+  const page = (await read("newsletter-two-columns.pdf"))[0];
+  assert.ok(page);
+  const gutter = 306;
+  const body = page.lines.slice(1);
+  assert.ok(body.length > 20);
+  for (const line of body) {
+    const isLeft = line.box.x + line.box.width < gutter;
+    const isRight = line.box.x > gutter;
+    assert.ok(isLeft || isRight, `line at y ${line.box.y} crosses the gutter`);
+  }
+  const upper = body[3];
+  const lower = body[4];
+  assert.ok(upper && lower);
+  const quote = `${page.words[upper.lastWord]?.text} ${page.words[lower.firstWord]?.text} ${page.words[lower.firstWord + 1]?.text}`;
+  const wrapped = findQuote([page], quote).find((match) => match.rects.length === 2);
+  assert.ok(wrapped, `"${quote}" is found over two lines`);
+});
+
+test("a point finds its line and a box reads the words inside it", async () => {
+  const page = (await read("invoice-digital.pdf"))[0];
+  assert.ok(page);
+  const [match] = findQuote([page], "Riley Sample");
+  const rect = match?.rects[0];
+  assert.ok(rect);
+  const at = middle(rect);
+  const line = lineAt(page, at.x, at.y);
+  assert.ok(line !== null);
+  assert.equal(page.words.slice(page.lines[line]?.firstWord, (page.lines[line]?.lastWord ?? 0) + 1).map((word) => word.text).join(" "), "Riley Sample");
+  const region = readRegion(page, { x: rect.x - 2, y: rect.y - 2, width: 200, height: 46 });
+  assert.equal(region.text, "Riley Sample\nHarbor & Pine Supply Co.\nriley.sample@example.com");
+});
+
+test("two versions of a resume differ only where they were edited", async () => {
+  const before = await read("resume-before.pdf");
+  const after = await read("resume-after.pdf");
+  const changes = compareReadings(before, after);
+  const has = (kind: string, beforeText: string, afterText: string) =>
+    changes.some((change) => change.kind === kind && change.beforeText.includes(beforeText) && change.afterText.includes(afterText));
+  assert.ok(has("added", "", "and ledger"), "the summary gained two words");
+  assert.ok(has("changed", "5", "8"), "the team size changed");
+  assert.ok(has("changed", "service.", "cutting invoice errors by 40%."), "the first bullet gained a result");
+  assert.ok(has("removed", "Maintained legacy cron jobs.", ""), "a bullet was removed");
+  assert.ok(has("added", "", "Introduced contract tests across 12 services."), "a bullet was added");
+  assert.ok(has("added", "", "TypeScript,"), "a skill was added");
+  assert.ok(changes.length <= 8, `${changes.length} changes for six edits`);
+  for (const change of changes) {
+    assert.ok(!`${change.beforeText} ${change.afterText}`.includes("Riley Sample"), "an untouched line is never reported");
+    for (const span of [...change.before, ...change.after]) assert.ok(span.rects.length > 0, "every change can be drawn");
+  }
+  assert.deepEqual(compareReadings(before, before), []);
+});

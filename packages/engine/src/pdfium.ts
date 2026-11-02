@@ -1,0 +1,196 @@
+import { PDFiumModule } from "@hyzyla/pdfium";
+
+type Raw = {
+  HEAPU8: Uint8Array;
+  _malloc(size: number): number;
+  _free(pointer: number): void;
+  _FPDF_InitLibrary(): void;
+  _FPDF_LoadMemDocument(data: number, size: number, password: number): number;
+  _FPDF_CloseDocument(document: number): void;
+  _FPDF_GetLastError(): number;
+  _FPDF_GetPageCount(document: number): number;
+  _FPDF_LoadPage(document: number, index: number): number;
+  _FPDF_ClosePage(page: number): void;
+  _FPDF_GetPageWidthF(page: number): number;
+  _FPDF_GetPageHeightF(page: number): number;
+  _FPDF_PageToDevice(
+    page: number,
+    startX: number,
+    startY: number,
+    sizeX: number,
+    sizeY: number,
+    rotate: number,
+    pageX: number,
+    pageY: number,
+    deviceX: number,
+    deviceY: number,
+  ): number;
+  _FPDFText_LoadPage(page: number): number;
+  _FPDFText_ClosePage(textPage: number): void;
+  _FPDFText_CountChars(textPage: number): number;
+  _FPDFText_GetUnicode(textPage: number, index: number): number;
+  _FPDFText_GetCharBox(textPage: number, index: number, left: number, right: number, bottom: number, top: number): number;
+  _FPDFText_HasUnicodeMapError(textPage: number, index: number): number;
+  _FPDFBitmap_CreateEx(width: number, height: number, format: number, firstScan: number, stride: number): number;
+  _FPDFBitmap_FillRect(bitmap: number, left: number, top: number, width: number, height: number, color: number): void;
+  _FPDF_RenderPageBitmap(
+    bitmap: number,
+    page: number,
+    startX: number,
+    startY: number,
+    sizeX: number,
+    sizeY: number,
+    rotate: number,
+    flags: number,
+  ): void;
+  _FPDFBitmap_GetBuffer(bitmap: number): number;
+  _FPDFBitmap_GetStride(bitmap: number): number;
+  _FPDFBitmap_Destroy(bitmap: number): void;
+};
+
+const FPDFBITMAP_BGRA = 4;
+const FPDF_ANNOT = 0x01;
+const FPDF_REVERSE_BYTE_ORDER = 0x10;
+const OPAQUE_WHITE = 0xffffffff;
+/** NOTE: PDFium reports display positions as whole device pixels, so positions are asked for on a device this many times the page's size. */
+const POSITION_PRECISION = 100;
+const SCRATCH_BYTES = 64;
+
+export type OpenPdfOptions = {
+  /** NOTE: the engine's WebAssembly file, which a browser has to fetch and pass in; Node finds it in the package. */
+  wasmBinary?: ArrayBuffer;
+};
+
+let loading: Promise<Raw> | null = null;
+
+function pdfium(options: OpenPdfOptions): Promise<Raw> {
+  loading ??= (PDFiumModule(options.wasmBinary ? { wasmBinary: options.wasmBinary } : {}) as Promise<unknown>).then((module) => {
+    const raw = module as Raw;
+    raw._FPDF_InitLibrary();
+    return raw;
+  });
+  return loading;
+}
+
+/** NOTE: one character of a page's text layer, boxed in page units from the top-left of the upright page. */
+export type PdfChar = {
+  code: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  hasMapError: boolean;
+};
+
+export type PdfPageText = { width: number; height: number; chars: PdfChar[] };
+
+export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
+
+export type OpenPdf = {
+  pageCount: number;
+  pageSize(index: number): { width: number; height: number };
+  readPage(index: number): PdfPageText;
+  drawPage(index: number, scale: number): PdfRaster;
+  close(): void;
+};
+
+export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): Promise<OpenPdf> {
+  const raw = await pdfium(options);
+  const source = raw._malloc(Math.max(1, data.byteLength));
+  const scratch = raw._malloc(SCRATCH_BYTES);
+  raw.HEAPU8.set(data, source);
+  const document = raw._FPDF_LoadMemDocument(source, data.byteLength, 0);
+  if (!document) {
+    const code = raw._FPDF_GetLastError();
+    raw._free(source);
+    raw._free(scratch);
+    throw new Error(code === 4 ? "This PDF needs a password." : `PDFium could not open the file (error ${code}).`);
+  }
+
+  const withPage = <T>(index: number, use: (page: number) => T): T => {
+    const page = raw._FPDF_LoadPage(document, index);
+    if (!page) throw new Error(`PDFium could not load page ${index + 1}.`);
+    try {
+      return use(page);
+    } finally {
+      raw._FPDF_ClosePage(page);
+    }
+  };
+
+  const sizeOf = (page: number) => ({ width: raw._FPDF_GetPageWidthF(page), height: raw._FPDF_GetPageHeightF(page) });
+
+  return {
+    pageCount: raw._FPDF_GetPageCount(document),
+
+    pageSize: (index) => withPage(index, sizeOf),
+
+    readPage: (index) =>
+      withPage(index, (page) => {
+        const { width, height } = sizeOf(page);
+        const deviceWidth = Math.round(width * POSITION_PRECISION);
+        const deviceHeight = Math.round(height * POSITION_PRECISION);
+        const toDisplay = (x: number, y: number): [number, number] => {
+          raw._FPDF_PageToDevice(page, 0, 0, deviceWidth, deviceHeight, 0, x, y, scratch + 32, scratch + 36);
+          const view = new DataView(raw.HEAPU8.buffer);
+          return [view.getInt32(scratch + 32, true) / POSITION_PRECISION, view.getInt32(scratch + 36, true) / POSITION_PRECISION];
+        };
+        const chars: PdfChar[] = [];
+        const textPage = raw._FPDFText_LoadPage(page);
+        if (!textPage) return { width, height, chars };
+        try {
+          const count = raw._FPDFText_CountChars(textPage);
+          for (let index = 0; index < count; index += 1) {
+            const code = raw._FPDFText_GetUnicode(textPage, index) >>> 0;
+            const hasBox = raw._FPDFText_GetCharBox(textPage, index, scratch, scratch + 8, scratch + 16, scratch + 24);
+            const view = new DataView(raw.HEAPU8.buffer);
+            const left = hasBox ? view.getFloat64(scratch, true) : 0;
+            const right = hasBox ? view.getFloat64(scratch + 8, true) : 0;
+            const bottom = hasBox ? view.getFloat64(scratch + 16, true) : 0;
+            const top = hasBox ? view.getFloat64(scratch + 24, true) : 0;
+            const [x0, y0] = toDisplay(left, top);
+            const [x1, y1] = toDisplay(right, bottom);
+            chars.push({
+              code,
+              left: Math.min(x0, x1),
+              top: Math.min(y0, y1),
+              right: Math.max(x0, x1),
+              bottom: Math.max(y0, y1),
+              hasMapError: raw._FPDFText_HasUnicodeMapError(textPage, index) === 1,
+            });
+          }
+        } finally {
+          raw._FPDFText_ClosePage(textPage);
+        }
+        return { width, height, chars };
+      }),
+
+    drawPage: (index, scale) =>
+      withPage(index, (page) => {
+        const size = sizeOf(page);
+        const width = Math.max(1, Math.ceil(size.width * scale));
+        const height = Math.max(1, Math.ceil(size.height * scale));
+        const bitmap = raw._FPDFBitmap_CreateEx(width, height, FPDFBITMAP_BGRA, 0, 0);
+        if (!bitmap) throw new Error(`PDFium could not allocate a ${width}x${height} page image.`);
+        try {
+          raw._FPDFBitmap_FillRect(bitmap, 0, 0, width, height, OPAQUE_WHITE);
+          raw._FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+          const buffer = raw._FPDFBitmap_GetBuffer(bitmap);
+          const stride = raw._FPDFBitmap_GetStride(bitmap);
+          const rgba = new Uint8Array(width * height * 4);
+          for (let row = 0; row < height; row += 1) {
+            const from = buffer + row * stride;
+            rgba.set(raw.HEAPU8.subarray(from, from + width * 4), row * width * 4);
+          }
+          return { rgba, width, height };
+        } finally {
+          raw._FPDFBitmap_Destroy(bitmap);
+        }
+      }),
+
+    close: () => {
+      raw._FPDF_CloseDocument(document);
+      raw._free(source);
+      raw._free(scratch);
+    },
+  };
+}

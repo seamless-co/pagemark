@@ -1,0 +1,18 @@
+{
+  "name": "pagemark",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "fixtures": "node packages/server/scripts/fixtures.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node packages/server/scripts/fixtures.ts && node --test packages/server/test/"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "pdf-lib": "^1.17.1",
+    "playwright": "1.61.1",
+    "typescript": "^7.0.2"
+  }
+}

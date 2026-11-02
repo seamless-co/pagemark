@@ -1,0 +1,6 @@
+export type { Box, DocumentSummary, Line, Match, PageReading, PageSource, Reading, ReadingStatus, Word } from "./types.ts";
+export { findQuote, findQuoteOnPage, fold, MIN_FOLDED_QUOTE } from "./find.ts";
+export { lineAt, lineText, nearestWord, rangeRects, readRegion, wordRangeRects, wordRangeText } from "./locate.ts";
+export type { RegionReading } from "./locate.ts";
+export { compareReadings } from "./compare.ts";
+export type { Change, Span } from "./compare.ts";
