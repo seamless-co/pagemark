@@ -97,6 +97,11 @@ test("a photographed page is read by OCR", async () => {
   assert.equal(pages[0]?.source, "ocr");
   assert.equal(findQuote(pages, "Payroll reconciliation").length, 1);
   assert.equal(findQuote(pages, "INV-2041").length, 2);
+  for (const match of findQuote(pages, "INV-2041")) {
+    const word = pages[match.page]?.words[match.firstWord];
+    const [rect] = match.rects;
+    assert.ok(word && rect && rect.height <= word.box.height * 1.5, `a mark on a sloping line is as tall as its word: ${rect?.height} against ${word?.box.height}`);
+  }
 });
 
 test("lines stay inside their column, and a quote is found across a line break", async () => {

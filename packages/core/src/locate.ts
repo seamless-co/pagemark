@@ -10,12 +10,20 @@ function charRight(word: Word, char: number): number {
   return word.edges?.[char + 1] ?? word.box.x + word.box.width;
 }
 
-/** NOTE: a line that slopes, as on a photographed page, has a box far taller than its words, so its words' own heights are used instead. */
+/**
+ * NOTE: a line that slopes, as on a photographed page, has a box far taller than its words, so its words' own heights
+ * are used instead. A word more than twice as tall as the line's middle word, such as a stamp OCR read into the line,
+ * is left out of the comparison: counted, it would make the line look level and every mark on it as tall as the stamp.
+ */
 function isLevelLine(page: PageReading, lineIndex: number): boolean {
   const line = page.lines[lineIndex];
   if (!line) return false;
-  let tallest = 0;
-  for (let index = line.firstWord; index <= line.lastWord; index += 1) tallest = Math.max(tallest, page.words[index]?.box.height ?? 0);
+  const heights = page.words
+    .slice(line.firstWord, line.lastWord + 1)
+    .map((word) => word.box.height)
+    .sort((a, b) => a - b);
+  const middle = heights[Math.floor(heights.length / 2)] ?? 0;
+  const tallest = Math.max(0, ...heights.filter((height) => height <= middle * 2));
   return line.box.height <= tallest * 1.5;
 }
 

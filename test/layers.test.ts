@@ -26,7 +26,8 @@ const MAY_USE: Record<string, ReadonlyArray<string>> = {
 const FRAMEWORK_FREE = ["pagemark-core", "pagemark-reader", "pagemark-viewer", "pagemark-behaviours", "pagemark-browser"];
 const FRAMEWORKS = ["react", "react-dom", "vue", "@angular/core", "svelte", "solid-js"];
 
-type Package = { name: string; dir: string; declared: string[]; imported: Map<string, string> };
+/** NOTE: `imported` is every package named anywhere in the package; `shipped` only what its `src` names, which is what a caller receives. */
+type Package = { name: string; dir: string; declared: string[]; imported: Map<string, string>; shipped: Map<string, string> };
 
 async function sourceFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true }).catch(() => []);
@@ -46,11 +47,13 @@ async function readPackage(dir: string): Promise<Package> {
     peerDependencies?: Record<string, string>;
   };
   const imported = new Map<string, string>();
+  const shipped = new Map<string, string>();
   for (const folder of ["src", "scripts", "test"]) {
     for (const file of await sourceFiles(path.join(dir, folder))) {
       const source = await readFile(file, "utf8");
       for (const [, specifier = ""] of source.matchAll(/(?:from|import)\s+"([^".][^"]*)"/g)) {
         imported.set(packageOf(specifier), path.relative(ROOT, file));
+        if (folder === "src") shipped.set(packageOf(specifier), path.relative(ROOT, file));
       }
     }
   }
@@ -59,6 +62,7 @@ async function readPackage(dir: string): Promise<Package> {
     dir: path.relative(ROOT, dir),
     declared: Object.keys({ ...manifest.dependencies, ...manifest.devDependencies, ...manifest.peerDependencies }),
     imported,
+    shipped,
   };
 }
 
@@ -94,7 +98,11 @@ test("core depends on nothing", () => {
   const core = all.find((entry) => entry.name === "pagemark-core");
   assert.ok(core);
   assert.deepEqual(core.declared, []);
-  assert.deepEqual([...core.imported.keys()], []);
+  assert.deepEqual([...core.shipped.keys()], [], "not even something built into Node, since core also runs in a browser");
+  assert.deepEqual(
+    [...core.imported.keys()].filter((used) => !used.startsWith("node:")),
+    [],
+  );
 });
 
 test("nothing below the bindings knows a framework", () => {
