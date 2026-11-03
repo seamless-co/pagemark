@@ -8,6 +8,8 @@ import { openPdf } from "pagemark-engine";
 
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 const LETTER: [number, number] = [612, 792];
+/** CONSTRAINT: a file's id is the hash of its bytes, so a made-up file must come out the same on every run; the date pdf-lib would stamp into it is left out. */
+const SAME_EVERY_TIME = { updateMetadata: false };
 const INK = rgb(0.1, 0.1, 0.12);
 
 function wrap(font: PDFFont, text: string, size: number, width: number): string[] {
@@ -44,7 +46,7 @@ function landscapeText(page: PDFPage, font: PDFFont, text: string, at: { left: n
 }
 
 async function invoice(): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const page = pdf.addPage(LETTER);
@@ -106,7 +108,7 @@ const CLAUSES = [
 ] as const;
 
 async function agreement(): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   const serif = await pdf.embedFont(StandardFonts.TimesRoman);
   const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
   let page = pdf.addPage(LETTER);
@@ -138,7 +140,7 @@ async function agreement(): Promise<Uint8Array> {
 }
 
 async function longAgreement(pageCount: number): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   const serif = await pdf.embedFont(StandardFonts.TimesRoman);
   const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
   for (let number = 1; number <= pageCount; number += 1) {
@@ -183,7 +185,7 @@ const RESUME_AFTER: ResumeVersion = {
 };
 
 async function resume(version: ResumeVersion): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const page = pdf.addPage(LETTER);
@@ -212,7 +214,7 @@ async function resume(version: ResumeVersion): Promise<Uint8Array> {
 }
 
 async function twoColumns(): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   const serif = await pdf.embedFont(StandardFonts.TimesRoman);
   const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
   const page = pdf.addPage(LETTER);
@@ -261,7 +263,7 @@ function lyingUnicodeMap(): string {
 }
 
 async function garbled(source: Uint8Array): Promise<Uint8Array> {
-  const pdf = await PDFDocument.load(source);
+  const pdf = await PDFDocument.load(source, SAME_EVERY_TIME);
   const map = pdf.context.register(pdf.context.stream(lyingUnicodeMap()));
   for (const [, object] of pdf.context.enumerateIndirectObjects()) {
     if (object instanceof PDFDict && object.get(PDFName.of("Type")) === PDFName.of("Font")) object.set(PDFName.of("ToUnicode"), map);
@@ -284,7 +286,7 @@ async function pagePictures(source: Uint8Array): Promise<Array<{ width: number; 
 }
 
 async function scan(source: Uint8Array): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   for (const { width, height, picture } of await pagePictures(source)) {
     const jpeg = await picture.flatten({ background: "#fff" }).greyscale().blur(0.5).jpeg({ quality: 78 }).toBuffer();
     pdf.addPage([width, height]).drawImage(await pdf.embedJpg(jpeg), { x: 0, y: 0, width, height });

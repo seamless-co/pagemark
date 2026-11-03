@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { after, test } from "node:test";
 
@@ -49,6 +49,14 @@ test("folding ignores case, accents, punctuation and spacing but keeps every let
   assert.equal(fold("Registered—\nNURSE"), "registerednurse");
   assert.equal(fold("São  Paulo, n.º 12"), "saopaulono12");
   assert.notEqual(fold("Lakeside"), fold("Lakesicle"));
+});
+
+test("a made-up file carries no date, so it is the same file on every run", async () => {
+  for (const name of await readdir(OUT)) {
+    if (!name.endsWith(".pdf")) continue;
+    const text = (await readFile(path.join(OUT, name))).toString("latin1");
+    assert.ok(!/\/(CreationDate|ModDate)\b/.test(text), `${name} has a date stamped into it`);
+  }
 });
 
 test("a digital page is read from its text layer", async () => {
