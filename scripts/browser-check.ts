@@ -47,11 +47,30 @@ async function boxOf(locator: Locator): Promise<Box> {
   return bounds;
 }
 
-/** NOTE: where a place on the first page should be on screen, from the page element's own box. */
-async function onScreen(page: Page, pageIndex: number, pageWidth: number, place: Box): Promise<Box> {
-  const bounds = await boxOf(page.locator(`.pm-page[data-page="${pageIndex}"]`));
+/** NOTE: read in one step, so a scroll or a zoom that is still settling cannot move one element between two readings. */
+async function boxesOf(page: Page, selectors: ReadonlyArray<string>): Promise<Box[]> {
+  const found = await page.evaluate(
+    (wanted) =>
+      wanted.map((selector) => {
+        const bounds = document.querySelector(selector)?.getBoundingClientRect();
+        return bounds ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : null;
+      }),
+    [...selectors],
+  );
+  return found.map((box, index) => {
+    assert.ok(box, `${selectors[index]} is on screen`);
+    return box;
+  });
+}
+
+function placeOnScreen(bounds: Box, pageWidth: number, place: Box): Box {
   const zoom = bounds.width / pageWidth;
   return { x: bounds.x + place.x * zoom, y: bounds.y + place.y * zoom, width: place.width * zoom, height: place.height * zoom };
+}
+
+/** NOTE: where a place on a page should be on screen, from the page element's own box. */
+async function onScreen(page: Page, pageIndex: number, pageWidth: number, place: Box): Promise<Box> {
+  return placeOnScreen(await boxOf(page.locator(`.pm-page[data-page="${pageIndex}"]`)), pageWidth, place);
 }
 
 async function isInPane(page: Page, locator: Locator): Promise<boolean> {
@@ -115,8 +134,9 @@ async function assertMarkOnWords(page: Page, id: string, quote: string): Promise
   const rect = match?.rects[0];
   const first = read.pages[match?.page ?? 0];
   assert.ok(match && rect && first, `"${quote}" is in the reading`);
-  const wanted = await onScreen(page, match.page, first.width, rect);
-  const drawn = await boxOf(page.locator('[data-mark-id="match-0"]').first());
+  const [bounds, drawn] = await boxesOf(page, [`.pm-page[data-page="${match.page}"]`, '[data-mark-id="match-0"]']);
+  assert.ok(bounds && drawn);
+  const wanted = placeOnScreen(bounds, first.width, rect);
   for (const [label, a, b] of [["left", drawn.x, wanted.x], ["top", drawn.y, wanted.y], ["right", drawn.x + drawn.width, wanted.x + wanted.width], ["bottom", drawn.y + drawn.height, wanted.y + wanted.height]] as const) {
     assert.ok(Math.abs(a - b) <= 4, `the mark's ${label} edge is ${Math.round(a)}, the words' is ${Math.round(b)}`);
   }
@@ -203,13 +223,13 @@ await check("a caller's note and pins sit at their marks and follow a zoom", asy
   const note = squash(await page.locator(".tip").first().innerText());
   assert.match(note, /twelve months/);
   assert.match(note, /Place 1 of 4/);
-  const tip = await boxOf(page.locator(".tip").first());
-  assert.ok(tip.y + tip.height <= mark.y + 2, "the note sits above its mark");
+  const [tip, noted] = await boxesOf(page, [".tip", ".pm-mark-quote"]);
+  assert.ok(tip && noted && tip.y + tip.height <= noted.y + 2, "the note sits above its mark");
   assert.equal(await page.locator(".pin").count(), 4);
   await page.click('button[aria-label="Zoom in"]');
   await page.waitForTimeout(700);
-  const pin = await boxOf(page.locator(".pin").first());
-  const moved = await boxOf(page.locator(".pm-mark-quote").first());
+  const [pin, moved] = await boxesOf(page, [".pin", ".pm-mark-quote"]);
+  assert.ok(pin && moved);
   const gap = moved.x - (pin.x + pin.width);
   assert.ok(gap >= 0 && gap <= 12, `the pin is ${Math.round(gap)} px left of its mark after the zoom`);
 });
