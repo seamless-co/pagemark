@@ -108,6 +108,21 @@ A marked page image is for a caller that looks at pictures, such as a model chec
 - A request that makes no sense is answered with 400 and the reason; a page or document that is not there with 404.
   One picture takes at most 500 marks, 5,000 boxes and 200 quotes.
 
+## Limits
+
+Each has a default, so a server that sets none of them is still limited.
+
+| Limit | Default | Set with | Past it |
+|---|---|---|---|
+| Size of an uploaded file | 50 MB | `PAGEMARK_MAX_UPLOAD_MB`, or `createApp(documents, { maxUploadBytes })` | Refused with 413 as it arrives; nothing is kept |
+| Size of any other request | 1 MB | fixed | Refused with 413 |
+| Pages in a PDF | 2,000 | `PAGEMARK_MAX_PAGES`, or `limits.maxPages` | The document fails with the reason; none of it is read |
+| Pixels in a picture | 50 megapixels | `PAGEMARK_MAX_PICTURE_MEGAPIXELS`, or `limits.maxPicturePixels` | The document fails with the reason, before the picture is unpacked |
+| Documents read at the same moment | 2 | `PAGEMARK_MAX_READINGS`, or `limits.maxReadingsAtOnce` | Later uploads wait their turn, shown as being read |
+| Marks, boxes and quotes in one request | 500, 5,000 and 200 | fixed | Refused with 400 and the reason |
+
+`readDocument` takes the page and pixel limits as `limits` and has none unless given.
+
 ## Layout
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) draws how these fit and states the rules they keep.
@@ -188,7 +203,8 @@ Not made yet: a scan that carries an older OCR layer, and a digital page with wo
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
 - A selection or a quote cannot run from one page onto the next.
 - The trust check's thresholds are first guesses, not yet tuned against real files.
-- PDFium runs inside the server process with no limit on time or memory, so a hostile or huge file can stall it.
+- PDFium runs inside the server process with no limit on time, so a file built to be slow to draw can stall every
+  other request. On the made-up files the longest stall is about 20 ms.
 - Pages are sharp up to the largest image the server will draw (24 megapixels); there is no tiling beyond that.
 - Zooming far in loads one large image per page on screen, so memory grows with zoom; tiling would bound it. A page
   drawn in the browser is held to 10 megapixels and turns soft past that.

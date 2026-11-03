@@ -16,9 +16,17 @@ export type DocumentKind = "pdf" | "image";
 
 export class UnreadableFile extends Error {}
 
+/** NOTE: how much of a file the reader will take on; a file past a limit is refused whole, with the reason, before any of it is read. */
+export type ReadLimits = {
+  maxPages?: number;
+  /** NOTE: counted before the picture is unpacked, since a small file can unpack into gigabytes. */
+  maxPicturePixels?: number;
+};
+
 export type ReadOptions = {
   openPdf: PdfEngine;
   ocr: OcrEngine;
+  limits?: ReadLimits;
   /** NOTE: asked only for a file that is neither a PDF nor a picture. */
   converter?: Converter;
   /** NOTE: the file's name, which a converter may need to tell what kind of file it is. */
@@ -67,7 +75,16 @@ async function readPdfPage(pdf: OpenPdf, index: number, ocr: OcrEngine): Promise
   return { ...size, source: "ocr", sourceReason: trust.reason, ...(await ocrWords(ocr, picture, 1 / scale)) };
 }
 
-async function readPicture(bytes: Uint8Array, ocr: OcrEngine): Promise<PageReading> {
+function count(value: number): string {
+  return value.toLocaleString("en");
+}
+
+async function readPicture(bytes: Uint8Array, ocr: OcrEngine, limits: ReadLimits): Promise<PageReading> {
+  const declared = await sharp(bytes).metadata();
+  const megapixels = (declared.width * declared.height) / 1_000_000;
+  if (limits.maxPicturePixels !== undefined && megapixels * 1_000_000 > limits.maxPicturePixels) {
+    throw new UnreadableFile(`This picture has ${count(Math.round(megapixels))} megapixels; at most ${count(Math.floor(limits.maxPicturePixels / 1_000_000))} can be read.`);
+  }
   const upright = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true });
   const { width, height } = upright.info;
   const shrink = Math.min(1, OCR_MAX_SIDE / Math.max(width, height));
@@ -99,14 +116,18 @@ export async function readDocument(bytes: Uint8Array, options: ReadOptions): Pro
     kind = "pdf";
   }
   const pages: PageReading[] = [];
+  const limits = options.limits ?? {};
   if (kind === "image") {
-    const page = await readPicture(source, options.ocr);
+    const page = await readPicture(source, options.ocr, limits);
     pages.push(page);
     options.onPage?.(page, 1);
     return { kind, pages };
   }
   const pdf = await options.openPdf(source);
   try {
+    if (limits.maxPages !== undefined && pdf.pageCount > limits.maxPages) {
+      throw new UnreadableFile(`This PDF has ${count(pdf.pageCount)} pages; at most ${count(limits.maxPages)} can be read.`);
+    }
     for (let index = 0; index < pdf.pageCount; index += 1) {
       const page = await readPdfPage(pdf, index, options.ocr);
       pages.push(page);

@@ -8,15 +8,26 @@ import { createDocuments } from "./documents.ts";
 import { createApp } from "./http.ts";
 import { folderStore } from "./store.ts";
 
-/** NOTE: the one place that chooses the engines and the storage; everything else is handed them. */
+/** NOTE: a limit from the environment, or undefined so the library's own default applies. */
+function limit(name: string, unit = 1): number | undefined {
+  const value = Number(process.env[name]);
+  return process.env[name] !== undefined && Number.isFinite(value) && value > 0 ? value * unit : undefined;
+}
+
+/** NOTE: the one place that chooses the engines, the storage and the limits; everything else is handed them. */
 const port = Number(process.env.PAGEMARK_PORT ?? 8787);
 const documents = createDocuments({
   store: folderStore(process.env.PAGEMARK_DATA ?? path.resolve(import.meta.dirname, "../../../.data")),
   openPdf,
   ocr: tesseractEngine(process.env.PAGEMARK_OCR_LANGUAGE ?? "eng"),
+  limits: {
+    maxPages: limit("PAGEMARK_MAX_PAGES"),
+    maxPicturePixels: limit("PAGEMARK_MAX_PICTURE_MEGAPIXELS", 1_000_000),
+    maxReadingsAtOnce: limit("PAGEMARK_MAX_READINGS"),
+  },
 });
 
 await documents.load();
-serve({ fetch: createApp(documents).fetch, port }, () => {
+serve({ fetch: createApp(documents, { maxUploadBytes: limit("PAGEMARK_MAX_UPLOAD_MB", 1_000_000) }).fetch, port }, () => {
   console.log(`pagemark server on http://localhost:${port}`);
 });

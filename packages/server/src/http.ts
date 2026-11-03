@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { type Box, compareReadings, findQuote, findQuoteOnPage, type PageReading, readRegion } from "pagemark-core";
 
@@ -10,6 +11,21 @@ import { drawMarks, parsePictureMarks, type PictureMark } from "./picture-marks.
 
 const KEEP_FOREVER = "public, max-age=31536000, immutable";
 const MAX_QUOTES = 200;
+const DEFAULT_MAX_UPLOAD_BYTES = 50_000_000;
+const MAX_QUESTION_BYTES = 1_000_000;
+
+export type AppOptions = {
+  /** NOTE: a larger file is refused as it arrives, so it is never held in memory whole. */
+  maxUploadBytes?: number;
+};
+
+function sizeOf(bytes: number): string {
+  return bytes >= 1_000_000 ? `${Math.round(bytes / 1_000_000)} MB` : `${Math.round(bytes / 1000)} KB`;
+}
+
+function atMost(bytes: number, what: string) {
+  return bodyLimit({ maxSize: bytes, onError: (context) => context.json({ error: `${what} can be at most ${sizeOf(bytes)}.` }, 413) });
+}
 /** NOTE: a marked page image is made to be looked at, so it is drawn at twice the page's size unless asked otherwise. */
 const MARKED_SCALE = 2;
 
@@ -46,8 +62,10 @@ function scaleFrom(context: Context, otherwise: number): number {
 }
 
 /** NOTE: the HTTP face of a set of documents; it holds no state of its own. */
-export function createApp(documents: Documents): Hono {
+export function createApp(documents: Documents, options: AppOptions = {}): Hono {
   const app = new Hono();
+  const file = atMost(options.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES, "A file");
+  const question = atMost(MAX_QUESTION_BYTES, "A request");
 
   app.use("/api/*", compress());
 
@@ -87,7 +105,7 @@ export function createApp(documents: Documents): Hono {
 
   app.get("/api/documents", (context) => context.json(documents.list()));
 
-  app.post("/api/documents", async (context) => {
+  app.post("/api/documents", file, async (context) => {
     const name = context.req.query("name") ?? "document.pdf";
     const bytes = new Uint8Array(await context.req.arrayBuffer());
     return context.json(await documents.add(name, bytes, { reread: context.req.query("reread") === "1" }), 201);
@@ -113,7 +131,7 @@ export function createApp(documents: Documents): Hono {
   );
 
   /** NOTE: for a caller that is not a browser: where each quote occurs, as boxes in page units. */
-  app.post("/api/documents/:id/find", async (context) => {
+  app.post("/api/documents/:id/find", question, async (context) => {
     const quotes = quotesFrom((await bodyOf(context)).quotes);
     const { pages } = documents.reading(context.req.param("id"));
     return context.json(quotes.map((quote) => ({ quote, matches: findQuote(pages, quote) })));
@@ -138,7 +156,7 @@ export function createApp(documents: Documents): Hono {
    */
   app.get("/api/documents/:id/pages/:page/marked", (context) => marked(context, quotesFrom(context.req.queries("quote") ?? []), []));
 
-  app.post("/api/documents/:id/pages/:page/marked", async (context) => {
+  app.post("/api/documents/:id/pages/:page/marked", question, async (context) => {
     const body = await bodyOf(context);
     return marked(context, body.quotes === undefined ? [] : quotesFrom(body.quotes), parsePictureMarks(body.marks));
   });

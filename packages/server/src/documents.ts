@@ -22,12 +22,23 @@ export class UnsupportedFile extends Error {}
 export class NotFound extends Error {}
 export class BadRequest extends Error {}
 
+/** NOTE: what keeps one caller from using up the machine. Each has a default, so leaving them out is not the same as having none. */
+export type DocumentLimits = {
+  maxPages?: number;
+  maxPicturePixels?: number;
+  /** NOTE: uploads past this many wait their turn, shown as being read, so a burst of scans cannot hold every page picture in memory at once. */
+  maxReadingsAtOnce?: number;
+};
+
+const DEFAULT_LIMITS: Required<DocumentLimits> = { maxPages: 2000, maxPicturePixels: 50_000_000, maxReadingsAtOnce: 2 };
+
 /** NOTE: what the server is handed; it imports none of these itself. */
 export type DocumentsOptions = {
   store: Store;
   openPdf: PdfEngine;
   ocr: OcrEngine;
   converter?: Converter;
+  limits?: DocumentLimits;
 };
 
 export type Documents = {
@@ -58,8 +69,24 @@ function allowedScale(requested: number, page: { width: number; height: number }
   return allowed[allowed.length - 1] ?? SCALES[0] ?? 1;
 }
 
-export function createDocuments({ store, openPdf, ocr, converter }: DocumentsOptions): Documents {
+export function createDocuments({ store, openPdf, ocr, converter, limits: asked }: DocumentsOptions): Documents {
+  const limits = { ...DEFAULT_LIMITS, ...asked };
   const readings = new Map<string, Reading>();
+  const waiting: Array<() => void> = [];
+  let readingNow = 0;
+
+  /** INVARIANT: a finished reading hands its place straight to the one that waited longest, so the count never passes the limit in between. */
+  const inTurn = async (work: () => Promise<void>): Promise<void> => {
+    if (readingNow >= limits.maxReadingsAtOnce) await new Promise<void>((resolve) => waiting.push(resolve));
+    else readingNow += 1;
+    try {
+      await work();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else readingNow -= 1;
+    }
+  };
   const openPdfs = new Map<string, { pdf: Promise<OpenPdf>; idle: NodeJS.Timeout | null }>();
   const drawing = new Map<string, Promise<Uint8Array>>();
 
@@ -81,6 +108,7 @@ export function createDocuments({ store, openPdf, ocr, converter }: DocumentsOpt
         openPdf,
         ocr,
         converter,
+        limits: { maxPages: limits.maxPages, maxPicturePixels: limits.maxPicturePixels },
         name: entry.name,
         onPage: (page, pageCount) => {
           entry.pageCount = pageCount;
@@ -167,7 +195,7 @@ export function createDocuments({ store, openPdf, ocr, converter }: DocumentsOpt
       if (known && known.status !== "failed" && !(options.reread && known.status === "ready")) return summary(known);
       const entry: Reading = { id, name, kind: "pdf", status: "reading", pageCount: 0, pagesRead: 0, pages: [] };
       readings.set(id, entry);
-      void readInto(entry, bytes);
+      void inTurn(() => readInto(entry, bytes));
       return summary(entry);
     },
 
