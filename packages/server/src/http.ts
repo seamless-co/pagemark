@@ -1,13 +1,49 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
-import { compareReadings, findQuote } from "pagemark-core";
+import { type Box, compareReadings, findQuote, findQuoteOnPage, type PageReading, readRegion } from "pagemark-core";
 
-import { type Documents, NotFound, UnsupportedFile } from "./documents.ts";
+import { BadRequest, type Documents, NotFound, UnsupportedFile } from "./documents.ts";
+import { drawMarks, parsePictureMarks, type PictureMark } from "./picture-marks.ts";
 
 const KEEP_FOREVER = "public, max-age=31536000, immutable";
+const MAX_QUOTES = 200;
+/** NOTE: a marked page image is made to be looked at, so it is drawn at twice the page's size unless asked otherwise. */
+const MARKED_SCALE = 2;
+
+function quotesFrom(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every((quote) => typeof quote === "string")) throw new BadRequest("`quotes` must be a list of text.");
+  if (value.length > MAX_QUOTES) throw new BadRequest(`At most ${MAX_QUOTES} quotes can be asked for at once.`);
+  return value;
+}
+
+async function bodyOf(context: Context): Promise<Record<string, unknown>> {
+  const body: unknown = await context.req.json().catch(() => undefined);
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new BadRequest("The body must be a JSON object.");
+  return body as Record<string, unknown>;
+}
+
+function boxFrom(context: Context): Box {
+  const side = (name: string) => {
+    const text = context.req.query(name);
+    return text === undefined || text.trim() === "" ? Number.NaN : Number(text);
+  };
+  const box = { x: side("x"), y: side("y"), width: side("width"), height: side("height") };
+  if (!Object.values(box).every(Number.isFinite) || box.width <= 0 || box.height <= 0) {
+    throw new BadRequest("A box needs numbers for x, y, width and height, in page units, with a width and a height above 0.");
+  }
+  return box;
+}
+
+function scaleFrom(context: Context, otherwise: number): number {
+  const text = context.req.query("scale");
+  if (text === undefined) return otherwise;
+  const scale = Number(text);
+  if (text.trim() === "" || !Number.isFinite(scale) || scale <= 0) throw new BadRequest("`scale` must be a number above 0.");
+  return scale;
+}
 
 /** NOTE: the HTTP face of a set of documents; it holds no state of its own. */
 export function createApp(documents: Documents): Hono {
@@ -15,7 +51,34 @@ export function createApp(documents: Documents): Hono {
 
   app.use("/api/*", compress());
 
+  const pageOf = (context: Context): PageReading => {
+    const index = Number(context.req.param("page"));
+    const page = Number.isInteger(index) ? documents.reading(context.req.param("id") ?? "").pages[index] : undefined;
+    if (!page) throw new NotFound(`No page ${context.req.param("page")}.`);
+    return page;
+  };
+
+  const marked = async (context: Context, quotes: ReadonlyArray<string>, own: ReadonlyArray<PictureMark>) => {
+    const page = pageOf(context);
+    const scale = scaleFrom(context, MARKED_SCALE);
+    const found = quotes.flatMap((quote, order) => findQuoteOnPage(page, quote).map((match): PictureMark => ({ rects: match.rects, label: order + 1 })));
+    const marks = [...own, ...found];
+    const plain = await documents.pageImage(context.req.param("id") ?? "", page.index, scale);
+    const drawn = await drawMarks(
+      plain,
+      page,
+      marks,
+      page.words.map((word) => word.box),
+    );
+    return context.body(new Uint8Array(drawn.image), 200, {
+      "Content-Type": "image/webp",
+      "Pagemark-Scale": String(drawn.scale),
+      "Pagemark-Marks": String(marks.length),
+    });
+  };
+
   app.onError((error, context) => {
+    if (error instanceof BadRequest) return context.json({ error: error.message }, 400);
     if (error instanceof NotFound) return context.json({ error: error.message }, 404);
     if (error instanceof UnsupportedFile) return context.json({ error: error.message }, 415);
     console.error(error);
@@ -51,7 +114,7 @@ export function createApp(documents: Documents): Hono {
 
   /** NOTE: for a caller that is not a browser: where each quote occurs, as boxes in page units. */
   app.post("/api/documents/:id/find", async (context) => {
-    const { quotes } = (await context.req.json()) as { quotes: string[] };
+    const quotes = quotesFrom((await bodyOf(context)).quotes);
     const { pages } = documents.reading(context.req.param("id"));
     return context.json(quotes.map((quote) => ({ quote, matches: findQuote(pages, quote) })));
   });
@@ -60,6 +123,24 @@ export function createApp(documents: Documents): Hono {
     const before = documents.reading(context.req.query("before") ?? "");
     const after = documents.reading(context.req.query("after") ?? "");
     return context.json(compareReadings(before.pages, after.pages));
+  });
+
+  /** NOTE: for a caller that is not a browser: what was read inside a box on a page. */
+  app.get("/api/documents/:id/pages/:page/region", (context) => {
+    const page = pageOf(context);
+    const box = boxFrom(context);
+    return context.json({ page: page.index, box, ...readRegion(page, box) });
+  });
+
+  /**
+   * NOTE: for a caller that looks at pictures: the page with marks drawn in. `GET` marks every place each `quote`
+   * occurs and numbers it by the quote's order; `POST` also takes the caller's own marks.
+   */
+  app.get("/api/documents/:id/pages/:page/marked", (context) => marked(context, quotesFrom(context.req.queries("quote") ?? []), []));
+
+  app.post("/api/documents/:id/pages/:page/marked", async (context) => {
+    const body = await bodyOf(context);
+    return marked(context, body.quotes === undefined ? [] : quotesFrom(body.quotes), parsePictureMarks(body.marks));
   });
 
   app.get("/api/documents/:id/pages/:page/image", async (context) => {

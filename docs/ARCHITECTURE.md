@@ -24,7 +24,7 @@ The diagram is generated: edit `docs/architecture.py` and run it to rewrite `arc
 | Bindings | `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and one hook per behaviour |
 | Behaviours | `pagemark-behaviours` | Search, hover, selection, read a box, quote list, comparison marks, words on demand, picture source |
 | Viewer | `pagemark-viewer` | Viewport, pictures, layers and pointer, composed by `createViewer` |
-| Delivery | `pagemark-server` | The HTTP API, and `createDocuments`, which reads on upload and keeps readings and pictures in a store |
+| Delivery | `pagemark-server` | The HTTP API, `createDocuments`, which reads on upload and keeps readings and pictures in a store, and page images with marks drawn in for callers with no viewer |
 | Delivery | `pagemark-browser` | A worker that draws a PDF's pages, and reads its text layer, in the reader's own browser |
 | Reader | `pagemark-reader` | The seams' shapes, text layer to words, the trust check, and `readDocument` |
 | Seams | `pagemark-engine` | PDFium behind the `PdfEngine` shape, for Node and for a worker |
@@ -81,7 +81,6 @@ either; `apps/demo/src/compare.tsx` builds one from two viewers, `useComparison`
 |---|---|
 | Word files as input | A converter package, and the reader's first step |
 | Another OCR, or more languages | An OCR package; nothing else changes |
-| A page picture with marks drawn in, for agents | Delivery, using core to find the marks and the engine to draw |
 | Masking sensitive regions | A step in the reader that runs before any picture is drawn or stored |
 | Drawing only the part on screen at deep zoom | The Pictures part and the picture source |
 | Touch gestures | The Pointer part |

@@ -41,7 +41,7 @@ Words and their boxes come from the server's reading in every mode, so marks lan
 
 | Layer | For | Offers |
 |---|---|---|
-| HTTP API | any backend or agent | upload, the reading, page images, `POST /api/documents/:id/find` (quotes to boxes), `GET /api/compare?before=&after=` |
+| HTTP API | any backend or agent | upload, the reading, page images, quotes to boxes, what was read inside a box, a page image with marks drawn in, a comparison of two documents |
 | `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
 | `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom, and pointer, drag, press and marks-under-pointer events |
 | `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, comparison marks, words on demand, who draws the pages |
@@ -73,6 +73,41 @@ const hover = useHoverLine(pages);
 
 Another framework wraps the same functions from `pagemark-behaviours`; none of them knows React.
 
+## For a caller with no browser
+
+An agent, a script or another backend works over HTTP alone. `$ID` is the `id` an upload answers with.
+
+```sh
+# where each quote occurs: its page and one box per line, in page units
+curl -s -X POST localhost:8787/api/documents/$ID/find \
+  -H 'Content-Type: application/json' -d '{"quotes":["hourly rate","Schedule B"]}'
+
+# what was read inside a box on page 0
+curl -s "localhost:8787/api/documents/$ID/pages/0/region?x=72&y=100&width=200&height=40"
+
+# page 0 as a picture, with every place each quote occurs marked and numbered by the quote's order
+curl -s "localhost:8787/api/documents/$ID/pages/0/marked?quote=hourly%20rate&quote=Schedule%20B" -o page.webp
+
+# the same picture with the caller's own marks, here what a comparison said was removed
+curl -s -X POST "localhost:8787/api/documents/$ID/pages/0/marked" -H 'Content-Type: application/json' \
+  -d '{"marks":[{"rects":[{"x":72,"y":100,"width":200,"height":14}],"tone":"removed","label":1}]}' -o page.webp
+
+# what changed between two documents, with the boxes of each change on both
+curl -s "localhost:8787/api/compare?before=$EARLIER&after=$ID"
+```
+
+A marked page image is for a caller that looks at pictures, such as a model checking where its edit landed:
+
+- A mark is `rects` (boxes in page units), and optionally a `tone` (`focused`, `quote`, `added`, `removed`,
+  `selection`, `region`, `hover`; the viewer's default looks), a `color` as `#rrggbb` instead of a tone, and a `label`,
+  a whole number from 0 to 999 drawn beside the mark where it covers no word if there is room.
+- `POST` takes `marks`, `quotes`, or both. `GET` takes `quote` as often as needed.
+- `scale` is how many pixels one page unit takes, 2 unless given. The answer's `Pagemark-Scale` header says what was
+  used, so a position in the picture divided by it is a place on the page; `Pagemark-Marks` says how many marks were
+  drawn, which is 0 when no quote was found on that page.
+- A request that makes no sense is answered with 400 and the reason; a page or document that is not there with 404.
+  One picture takes at most 500 marks, 5,000 boxes and 200 quotes.
+
 ## Layout
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) draws how these fit and states the rules they keep.
@@ -83,7 +118,7 @@ Another framework wraps the same functions from `pagemark-behaviours`; none of t
 | `packages/reader` | Turns a file into a reading: text layer to words, the trust check, OCR when needed; owns the shapes of the PDF engine, OCR and converter it is handed |
 | `packages/engine` | PDFium behind the reader's `PdfEngine` shape: reads a page's characters and draws pages, in Node and in a browser worker |
 | `packages/ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape |
-| `packages/server` | The HTTP API, documents kept in a store (a folder under `.data/` by default), and the one file that chooses the engines |
+| `packages/server` | The HTTP API, documents kept in a store (a folder under `.data/` by default), page images with marks drawn in, and the one file that chooses the engines |
 | `packages/browser` | Opens a PDF in the browser itself: a background worker draws its pages and reads its text layer |
 | `packages/viewer` | The framework-free viewer: viewport, pictures, layers and pointer |
 | `packages/behaviours` | Framework-free behaviours built on the viewer and core |
@@ -161,5 +196,8 @@ Not made yet: a scan that carries an older OCR layer, and a digital page with wo
 - A browser must fetch the engine before it can draw anything itself, about 40 seconds on a slow 3G first visit.
 - Every thumbnail of a long document is fetched in the background, about 5 KB each.
 - Page images are fetched by the browser as pictures, so the viewer cannot cancel one that is no longer needed.
+- Inside a word read by OCR the letter boundaries are Tesseract's estimates, so a mark that ends inside a word, such
+  as `months` in `months.`, can stop a letter short.
+- A marked page image is compressed a second time, so it is very slightly softer than the plain page image.
 - OCR reads one language: English, unless `PAGEMARK_OCR_LANGUAGE` names another whose data is installed. Only English
   has been tried.

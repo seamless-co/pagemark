@@ -20,6 +20,7 @@ const ORIGINAL = "original";
 
 export class UnsupportedFile extends Error {}
 export class NotFound extends Error {}
+export class BadRequest extends Error {}
 
 /** NOTE: what the server is handed; it imports none of these itself. */
 export type DocumentsOptions = {
