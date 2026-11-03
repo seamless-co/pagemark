@@ -6,6 +6,8 @@ import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { type Box, compareReadings, findQuote, findQuoteOnPage, type PageReading, readRegion } from "pagemark-core";
 
+import { EngineStopped } from "pagemark-reader";
+
 import { BadRequest, type Documents, NotFound, UnsupportedFile } from "./documents.ts";
 import { drawMarks, parsePictureMarks, type PictureMark } from "./picture-marks.ts";
 
@@ -99,6 +101,7 @@ export function createApp(documents: Documents, options: AppOptions = {}): Hono 
     if (error instanceof BadRequest) return context.json({ error: error.message }, 400);
     if (error instanceof NotFound) return context.json({ error: error.message }, 404);
     if (error instanceof UnsupportedFile) return context.json({ error: error.message }, 415);
+    if (error instanceof EngineStopped) return context.json({ error: error.message }, 504);
     console.error(error);
     return context.json({ error: error.message }, 500);
   });

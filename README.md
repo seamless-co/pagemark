@@ -118,10 +118,17 @@ Each has a default, so a server that sets none of them is still limited.
 | Size of any other request | 1 MB | fixed | Refused with 413 |
 | Pages in a PDF | 2,000 | `PAGEMARK_MAX_PAGES`, or `limits.maxPages` | The document fails with the reason; none of it is read |
 | Pixels in a picture | 50 megapixels | `PAGEMARK_MAX_PICTURE_MEGAPIXELS`, or `limits.maxPicturePixels` | The document fails with the reason, before the picture is unpacked |
+| Time the engine may take to open a file, or to read or draw one page | 30 seconds | `PAGEMARK_ENGINE_SECONDS`, or `isolatedEngine({ timeoutMs })` | The engine's thread is ended. While reading, the document fails with the reason; for a page image, the answer is 504 with the reason |
 | Documents read at the same moment | 2 | `PAGEMARK_MAX_READINGS`, or `limits.maxReadingsAtOnce` | Later uploads wait their turn, shown as being read |
 | Marks, boxes and quotes in one request | 500, 5,000 and 200 | fixed | Refused with 400 and the reason |
 
 `readDocument` takes the page and pixel limits as `limits` and has none unless given.
+
+PDFium's calls block until they finish and cannot be interrupted, so the server runs it in a thread of its own for each
+open file (`isolatedEngine` from `pagemark-engine/isolated`). A page that never finishes then stops only that thread.
+`node packages/server/scripts/stall.ts` measures what this costs against the engine in the caller's thread: on this
+machine, reading 120 pages takes about 230 ms instead of 150 ms, opening a file about 30 ms instead of 5 ms, drawing a
+page the same, and the server's own thread never pauses longer than 4 ms where it paused up to 24 ms.
 
 ## Layout
 
@@ -131,7 +138,7 @@ Each has a default, so a server that sets none of them is still limited.
 |---|---|
 | `packages/core` | The reading format, quote matching, locating and comparing; no dependencies |
 | `packages/reader` | Turns a file into a reading: text layer to words, the trust check, OCR when needed; owns the shapes of the PDF engine, OCR and converter it is handed |
-| `packages/engine` | PDFium behind the reader's `PdfEngine` shape: reads a page's characters and draws pages, in Node and in a browser worker |
+| `packages/engine` | PDFium behind the reader's `PdfEngine` shape: reads a page's characters and draws pages, in Node and in a browser worker; `pagemark-engine/isolated` runs it in a thread of its own with a time limit |
 | `packages/ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape |
 | `packages/server` | The HTTP API, documents kept in a store (a folder under `.data/` by default), page images with marks drawn in, and the one file that chooses the engines |
 | `packages/browser` | Opens a PDF in the browser itself: a background worker draws its pages and reads its text layer |
@@ -203,8 +210,10 @@ Not made yet: a scan that carries an older OCR layer, and a digital page with wo
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
 - A selection or a quote cannot run from one page onto the next.
 - The trust check's thresholds are first guesses, not yet tuned against real files.
-- PDFium runs inside the server process with no limit on time, so a file built to be slow to draw can stall every
-  other request. On the made-up files the longest stall is about 20 ms.
+- The engine's time limit is proven with stand-ins that hang or die, not with a real PDF built to be slow.
+- The engine's memory is bounded only by WebAssembly's own ceiling, so the time limit stops a slow page but not a file
+  built to use up memory.
+- Every open file has an engine thread of its own, which is simple and wasteful when many documents are open at once.
 - Pages are sharp up to the largest image the server will draw (24 megapixels); there is no tiling beyond that.
 - Zooming far in loads one large image per page on screen, so memory grows with zoom; tiling would bound it. A page
   drawn in the browser is held to 10 megapixels and turns soft past that.

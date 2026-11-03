@@ -64,13 +64,13 @@ async function ocrWords(ocr: OcrEngine, picture: Sharp, unitsPerPixel: number): 
 }
 
 async function readPdfPage(pdf: OpenPdf, index: number, ocr: OcrEngine): Promise<PageReading> {
-  const page = pdf.readPage(index);
+  const page = await pdf.readPage(index);
   const size = { index, width: round(page.width), height: round(page.height) };
   const layer = layerWords(page);
   const trust = trustLayer(page, layer.words);
   if (trust.isTrusted) return { ...size, source: "layer", ...layer };
   const scale = Math.min(OCR_PDF_SCALE, OCR_MAX_SIDE / Math.max(page.width, page.height));
-  const raster = pdf.drawPage(index, scale);
+  const raster = await pdf.drawPage(index, scale);
   const picture = sharp(raster.rgba, { raw: { width: raster.width, height: raster.height, channels: 4 } });
   return { ...size, source: "ocr", sourceReason: trust.reason, ...(await ocrWords(ocr, picture, 1 / scale)) };
 }
@@ -135,7 +135,7 @@ export async function readDocument(bytes: Uint8Array, options: ReadOptions): Pro
       await new Promise((resolve) => setImmediate(resolve));
     }
   } finally {
-    pdf.close();
+    await pdf.close();
   }
   return { kind, pages, rendition };
 }

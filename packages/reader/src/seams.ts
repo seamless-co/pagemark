@@ -20,13 +20,17 @@ export type PdfPageText = { width: number; height: number; chars: PdfChar[] };
 
 export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
 
+/** NOTE: each may answer at once or later, so an engine can run in the caller's thread or in one of its own. */
 export type OpenPdf = {
   pageCount: number;
-  pageSize(index: number): { width: number; height: number };
-  readPage(index: number): PdfPageText;
-  drawPage(index: number, scale: number): PdfRaster;
-  close(): void;
+  pageSize(index: number): { width: number; height: number } | Promise<{ width: number; height: number }>;
+  readPage(index: number): PdfPageText | Promise<PdfPageText>;
+  drawPage(index: number, scale: number): PdfRaster | Promise<PdfRaster>;
+  close(): void | Promise<void>;
 };
+
+/** NOTE: thrown by an engine that was stopped, or that stopped by itself, before it answered. Its message says why in words a reader can be shown. */
+export class EngineStopped extends Error {}
 
 /** NOTE: opens a PDF's bytes; it throws when they cannot be opened, as with a password it was not given. */
 export type PdfEngine = (data: Uint8Array) => Promise<OpenPdf>;

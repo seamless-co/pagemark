@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { serve } from "@hono/node-server";
-import { openPdf } from "pagemark-engine";
+import { isolatedEngine } from "pagemark-engine/isolated";
 import { tesseractEngine } from "pagemark-ocr-tesseract";
 
 import { createDocuments } from "./documents.ts";
@@ -18,7 +18,7 @@ function limit(name: string, unit = 1): number | undefined {
 const port = Number(process.env.PAGEMARK_PORT ?? 8787);
 const documents = createDocuments({
   store: folderStore(process.env.PAGEMARK_DATA ?? path.resolve(import.meta.dirname, "../../../.data")),
-  openPdf,
+  openPdf: isolatedEngine({ timeoutMs: limit("PAGEMARK_ENGINE_SECONDS", 1000) }),
   ocr: tesseractEngine(process.env.PAGEMARK_OCR_LANGUAGE ?? "eng"),
   limits: {
     maxPages: limit("PAGEMARK_MAX_PAGES"),

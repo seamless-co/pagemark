@@ -27,7 +27,7 @@ for (const scale of [1, 3]) {
   let encodeMs = 0;
   let bytes = 0;
   for (let index = 0; index < 10; index += 1) {
-    const [raster, draw] = await timed(async () => pdf.drawPage(index, scale));
+    const [raster, draw] = await timed(async () => await pdf.drawPage(index, scale));
     const [image, encode] = await timed(() => sharp(raster.rgba, { raw: { width: raster.width, height: raster.height, channels: 4 } }).webp({ quality: 90, effort: 2 }).toBuffer());
     drawMs += draw;
     encodeMs += encode;
@@ -35,7 +35,7 @@ for (const scale of [1, 3]) {
   }
   console.log(`page image at ${scale}x: draw ${(drawMs / 10).toFixed(0)} ms + encode ${(encodeMs / 10).toFixed(0)} ms, ${Math.round(bytes / 10 / 1000)} KB per page`);
 }
-pdf.close();
+await pdf.close();
 
 const scan = await readFile(path.join(OUT, "agreement-scan.pdf"));
 await readDocument(await readFile(path.join(OUT, "invoice-garbled.pdf")), { openPdf, ocr });

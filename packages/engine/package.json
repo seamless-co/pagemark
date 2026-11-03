@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./isolated": "./src/isolated.ts"
   },
   "dependencies": {
     "@hyzyla/pdfium": "3.0.0",

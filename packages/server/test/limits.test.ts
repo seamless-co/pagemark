@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import type { Reading } from "pagemark-core";
 import { openPdf } from "pagemark-engine";
-import type { OcrEngine } from "pagemark-reader";
+import { EngineStopped, type OcrEngine, type PdfEngine } from "pagemark-reader";
 
 import { createApp, createDocuments, type DocumentsOptions, type Store } from "../src/index.ts";
 
@@ -146,4 +146,37 @@ test("only so many documents are read at the same moment, and the rest wait thei
     );
     assert.equal(ocr.mostAtOnce, expected, `with ${atOnce} at once`);
   }
+});
+
+test("a page the engine gives up on fails the document with the reason", async () => {
+  const givesUpOnPageTwo: PdfEngine = async (data) => {
+    const pdf = await openPdf(data);
+    return { ...pdf, readPage: async (index) => (index === 1 ? Promise.reject(new EngineStopped("The PDF engine took longer than 30 seconds on page 2 and was stopped.")) : pdf.readPage(index)) };
+  };
+  const { app } = server({ openPdf: givesUpOnPageTwo });
+  const agreement = await upload(app, "agreement-digital.pdf");
+  assert.equal(agreement.status, "failed");
+  assert.match(agreement.error ?? "", /longer than 30 seconds on page 2/);
+  assert.equal((await app.request("/api/documents")).status, 200, "and the server goes on answering");
+});
+
+test("a picture the engine gives up on is answered with the reason, and the next request starts afresh", async () => {
+  let opened = 0;
+  const givesUpDrawing: PdfEngine = async (data) => {
+    opened += 1;
+    const pdf = await openPdf(data);
+    return { ...pdf, drawPage: () => Promise.reject(new EngineStopped("The PDF engine took longer than 30 seconds on page 1 and was stopped.")) };
+  };
+  const { app } = server({ openPdf: givesUpDrawing });
+  const invoice = await upload(app, "invoice-digital.pdf");
+  assert.equal(invoice.status, "ready");
+  const openedToRead = opened;
+
+  const first = await app.request(`/api/documents/${invoice.id}/pages/0/image`);
+  assert.equal(first.status, 504);
+  assert.match(((await first.json()) as { error: string }).error, /longer than 30 seconds/);
+  assert.equal(opened, openedToRead + 1);
+
+  assert.equal((await app.request(`/api/documents/${invoice.id}/pages/0/image`)).status, 504);
+  assert.equal(opened, openedToRead + 2, "a stopped engine is not kept for the next request");
 });

@@ -275,11 +275,11 @@ async function pagePictures(source: Uint8Array): Promise<Array<{ width: number; 
   const pdf = await openPdf(source);
   const pictures = [];
   for (let index = 0; index < pdf.pageCount; index += 1) {
-    const size = pdf.pageSize(index);
-    const raster = pdf.drawPage(index, SCAN_SCALE);
+    const size = await pdf.pageSize(index);
+    const raster = await pdf.drawPage(index, SCAN_SCALE);
     pictures.push({ ...size, picture: sharp(raster.rgba, { raw: { width: raster.width, height: raster.height, channels: 4 } }) });
   }
-  pdf.close();
+  await pdf.close();
   return pictures;
 }
 

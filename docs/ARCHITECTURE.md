@@ -27,7 +27,7 @@ The diagram is generated: edit `docs/architecture.py` and run it to rewrite `arc
 | Delivery | `pagemark-server` | The HTTP API, `createDocuments`, which reads on upload and keeps readings and pictures in a store, and page images with marks drawn in for callers with no viewer |
 | Delivery | `pagemark-browser` | A worker that draws a PDF's pages, and reads its text layer, in the reader's own browser |
 | Reader | `pagemark-reader` | The seams' shapes, text layer to words, the trust check, and `readDocument` |
-| Seams | `pagemark-engine` | PDFium behind the `PdfEngine` shape, for Node and for a worker |
+| Seams | `pagemark-engine` | PDFium behind the `PdfEngine` shape, in the caller's thread, or with `pagemark-engine/isolated` in a thread of its own that is ended when a page takes too long |
 | Seams | `pagemark-ocr-tesseract` | Tesseract behind the `OcrEngine` shape |
 | Core | `pagemark-core` | The reading format, find a quote, locate, compare |
 

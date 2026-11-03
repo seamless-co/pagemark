@@ -24,21 +24,21 @@ async function answer(request: Request): Promise<Answer["result"]> {
     pdf = await openPdf(new Uint8Array(request.data), { wasmBinary });
     const pages = [];
     for (let index = 0; index < pdf.pageCount; index += 1) {
-      const size = pdf.pageSize(index);
+      const size = await pdf.pageSize(index);
       pages.push({ width: round(size.width), height: round(size.height) });
     }
     return { kind: "open", pages };
   }
   if (!pdf) throw new Error("No document is open.");
   if (request.kind === "draw") {
-    const raster = pdf.drawPage(request.page, request.scale);
+    const raster = await pdf.drawPage(request.page, request.scale);
     const canvas = new OffscreenCanvas(raster.width, raster.height);
     const pixels = new ImageData(new Uint8ClampedArray(raster.rgba.buffer as ArrayBuffer, raster.rgba.byteOffset, raster.rgba.byteLength), raster.width, raster.height);
     canvas.getContext("2d")?.putImageData(pixels, 0, 0);
     return { kind: "draw", picture: await canvas.convertToBlob({ type: "image/webp", quality: 0.9 }) };
   }
   if (request.kind === "read") {
-    const page = pdf.readPage(request.page);
+    const page = await pdf.readPage(request.page);
     const layer = layerWords(page);
     const trust = trustLayer(page, layer.words);
     return {
@@ -48,7 +48,7 @@ async function answer(request: Request): Promise<Answer["result"]> {
       reason: trust.isTrusted ? undefined : trust.reason,
     };
   }
-  pdf.close();
+  await pdf.close();
   pdf = null;
   return { kind: "close" };
 }

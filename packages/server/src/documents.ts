@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
-import type { Converter, OcrEngine, OpenPdf, PdfEngine } from "pagemark-reader";
+import { type Converter, EngineStopped, type OcrEngine, type OpenPdf, type PdfEngine } from "pagemark-reader";
 import { kindOf, readDocument, UnreadableFile } from "pagemark-reader/pipeline";
 import sharp, { type Sharp } from "sharp";
 
@@ -125,11 +125,19 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked 
       }
       entry.status = "ready";
     } catch (error) {
-      if (!(error instanceof UnreadableFile)) console.error(error);
+      if (!(error instanceof UnreadableFile) && !(error instanceof EngineStopped)) console.error(error);
       entry.status = "failed";
       entry.error = error instanceof Error ? error.message : String(error);
     }
     await store.put(entry.id, READING, new TextEncoder().encode(JSON.stringify(entry)));
+  };
+
+  const dropPdf = (id: string) => {
+    const entry = openPdfs.get(id);
+    if (!entry) return;
+    if (entry.idle) clearTimeout(entry.idle);
+    openPdfs.delete(id);
+    void entry.pdf.then((pdf) => pdf.close()).catch(() => undefined);
   };
 
   const borrowPdf = (id: string): Promise<OpenPdf> => {
@@ -137,24 +145,21 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked 
     if (!entry) {
       entry = { pdf: stored(id, PDF).then((bytes) => openPdf(bytes)), idle: null };
       openPdfs.set(id, entry);
+      entry.pdf.catch(() => dropPdf(id));
     }
     if (entry.idle) clearTimeout(entry.idle);
-    const held = entry;
-    held.idle = setTimeout(() => {
-      openPdfs.delete(id);
-      void held.pdf.then((pdf) => pdf.close()).catch(() => undefined);
-    }, OPEN_PDF_IDLE_MS);
-    return held.pdf;
+    entry.idle = setTimeout(() => dropPdf(id), OPEN_PDF_IDLE_MS);
+    return entry.pdf;
   };
 
   const drawPdfPage = async (id: string, pageIndex: number, requested: number): Promise<{ scale: number; draw: () => Promise<Sharp> }> => {
     const pdf = await borrowPdf(id);
     if (pageIndex >= pdf.pageCount) throw new NotFound(`No page ${pageIndex}.`);
-    const scale = allowedScale(requested, pdf.pageSize(pageIndex), Number.POSITIVE_INFINITY);
+    const scale = allowedScale(requested, await pdf.pageSize(pageIndex), Number.POSITIVE_INFINITY);
     return {
       scale,
       draw: async () => {
-        const raster = pdf.drawPage(pageIndex, scale);
+        const raster = await pdf.drawPage(pageIndex, scale);
         return sharp(raster.rgba, { raw: { width: raster.width, height: raster.height, channels: 4 } });
       },
     };
@@ -166,6 +171,29 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked 
     if (!page) throw new NotFound(`No page ${pageIndex}.`);
     const scale = allowedScale(requested, page, 1);
     return { scale, draw: async () => sharp(await stored(entry.id, PICTURE)).rotate().resize(Math.max(1, Math.round(page.width * scale))) };
+  };
+
+  const pageImage = async (id: string, pageIndex: number, requestedScale: number): Promise<Uint8Array> => {
+    const entry = reading(id);
+    if (!Number.isInteger(pageIndex) || pageIndex < 0) throw new NotFound(`No page ${pageIndex}.`);
+    const requested = Number.isFinite(requestedScale) ? requestedScale : 1;
+    const { scale, draw } = entry.kind === "pdf" ? await drawPdfPage(id, pageIndex, requested) : await drawPicture(entry, pageIndex, requested);
+    const key = `page-${pageIndex}@${scale}.webp`;
+    const kept = await store.get(id, key);
+    if (kept) return kept;
+    const running = drawing.get(`${id}/${key}`);
+    if (running) return running;
+    const encode = (async () => {
+      const image = await (await draw()).webp({ quality: 90, effort: 2 }).toBuffer();
+      await store.put(id, key, image);
+      return image;
+    })();
+    drawing.set(`${id}/${key}`, encode);
+    try {
+      return await encode;
+    } finally {
+      drawing.delete(`${id}/${key}`);
+    }
   };
 
   return {
@@ -199,26 +227,13 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked 
       return summary(entry);
     },
 
+    /** NOTE: a stopped engine answers nothing more, so it is let go and the next request opens the file afresh. */
     async pageImage(id, pageIndex, requestedScale) {
-      const entry = reading(id);
-      if (!Number.isInteger(pageIndex) || pageIndex < 0) throw new NotFound(`No page ${pageIndex}.`);
-      const requested = Number.isFinite(requestedScale) ? requestedScale : 1;
-      const { scale, draw } = entry.kind === "pdf" ? await drawPdfPage(id, pageIndex, requested) : await drawPicture(entry, pageIndex, requested);
-      const key = `page-${pageIndex}@${scale}.webp`;
-      const kept = await store.get(id, key);
-      if (kept) return kept;
-      const running = drawing.get(`${id}/${key}`);
-      if (running) return running;
-      const encode = (async () => {
-        const image = await (await draw()).webp({ quality: 90, effort: 2 }).toBuffer();
-        await store.put(id, key, image);
-        return image;
-      })();
-      drawing.set(`${id}/${key}`, encode);
       try {
-        return await encode;
-      } finally {
-        drawing.delete(`${id}/${key}`);
+        return await pageImage(id, pageIndex, requestedScale);
+      } catch (error) {
+        if (error instanceof EngineStopped) dropPdf(id);
+        throw error;
       }
     },
 
