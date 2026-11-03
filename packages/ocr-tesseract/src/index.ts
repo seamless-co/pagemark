@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { createWorker, type Worker } from "tesseract.js";
 
-import type { OcrEngine, WordDraft } from "pagemark-reader";
+import { type OcrEngine, settleEdges, type WordDraft } from "pagemark-reader";
 
 const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 /** NOTE: below this, a word with no letter or digit is usually a ruled line or a speck read as punctuation. */
@@ -15,18 +15,18 @@ type TesseractWord = { text: string; confidence: number; bbox: TesseractBox; sym
 function draft(word: TesseractWord): WordDraft {
   const box = { x: word.bbox.x0, y: word.bbox.y0, width: word.bbox.x1 - word.bbox.x0, height: word.bbox.y1 - word.bbox.y0 };
   const symbols = word.symbols ?? [];
-  let edges: number[] | undefined;
+  let measured: number[] | undefined;
   if (symbols.length > 0 && symbols.length === [...word.text].length) {
-    edges = [box.x];
+    measured = [box.x];
     for (let index = 1; index < symbols.length; index += 1) {
       const previous = symbols[index - 1];
       const symbol = symbols[index];
-      const last = edges[edges.length - 1] ?? box.x;
-      edges.push(previous && symbol ? Math.max(last, (previous.bbox.x1 + symbol.bbox.x0) / 2) : last);
+      const last = measured[measured.length - 1] ?? box.x;
+      measured.push(previous && symbol ? Math.max(last, (previous.bbox.x1 + symbol.bbox.x0) / 2) : last);
     }
-    edges.push(box.x + box.width);
+    measured.push(box.x + box.width);
   }
-  return { text: word.text, box, edges, confidence: Math.round(word.confidence) };
+  return { text: word.text, box, edges: settleEdges(word.text, box, measured), confidence: Math.round(word.confidence) };
 }
 
 export function tesseractEngine(language = "eng"): OcrEngine {

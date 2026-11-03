@@ -91,6 +91,33 @@ test("a scan is read by OCR in the same places as its digital original", async (
   }
 });
 
+test("inside a word read by OCR, a mark ends where the letters do", async () => {
+  const beforePunctuation: number[] = [];
+  const inside: number[] = [];
+  for (const [scanned, original] of [
+    ["agreement-scan.pdf", "agreement-digital.pdf"],
+    ["invoice-garbled.pdf", "invoice-digital.pdf"],
+  ] as const) {
+    const [scan, digital] = [await read(scanned), await read(original)];
+    scan.forEach((page, index) => {
+      for (const word of page.words) {
+        const letters = [...word.text].length;
+        const twin = digital[index]?.words.find((other) => other.text === word.text && Math.abs(other.box.x - word.box.x) < OCR_TOLERANCE && Math.abs(other.box.y - word.box.y) < OCR_TOLERANCE + 2);
+        if (page.source !== "ocr" || !twin?.edges || letters < 2) continue;
+        assert.equal(word.edges?.length, letters + 1, `"${word.text}" has a boundary for every letter`);
+        for (let at = 1; at < letters; at += 1) inside.push(Math.abs((word.edges?.[at] ?? 0) - (twin.edges[at] ?? 0)));
+        const lettersOnly = [...word.text.replace(/[^\p{L}\p{N}]+$/u, "")].length;
+        if (lettersOnly > 0 && lettersOnly < letters) beforePunctuation.push(Math.abs((word.edges?.[lettersOnly] ?? 0) - (twin.edges[lettersOnly] ?? 0)));
+      }
+    });
+  }
+  assert.ok(beforePunctuation.length > 50 && inside.length > 2000, "enough words were compared to mean something");
+  const worst = Math.max(...beforePunctuation);
+  assert.ok(worst <= 2, `a mark that stops before a word's punctuation is at most ${worst.toFixed(2)} units off`);
+  const far = inside.filter((error) => error > 1.5).length / inside.length;
+  assert.ok(far <= 0.08, `${(far * 100).toFixed(1)}% of the boundaries inside words are more than 1.5 units off`);
+});
+
 test("a photographed page is read by OCR", async () => {
   const pages = await read("invoice-photo.jpg");
   assert.equal(pages.length, 1);

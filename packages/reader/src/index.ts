@@ -1,5 +1,6 @@
 export { assemble } from "./assemble.ts";
 export { isSeparatorCode, layerWords } from "./layer-words.ts";
+export { estimateEdges, settleEdges } from "./letter-edges.ts";
 export { trustLayer } from "./trust.ts";
 export type { Trust } from "./trust.ts";
 export { EngineStopped } from "./seams.ts";

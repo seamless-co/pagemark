@@ -221,8 +221,9 @@ Not made yet: a scan that carries an older OCR layer, and a digital page with wo
 - A browser must fetch the engine before it can draw anything itself, about 40 seconds on a slow 3G first visit.
 - Every thumbnail of a long document is fetched in the background, about 5 KB each.
 - Page images are fetched by the browser as pictures, so the viewer cannot cancel one that is no longer needed.
-- Inside a word read by OCR the letter boundaries are Tesseract's estimates, so a mark that ends inside a word, such
-  as `months` in `months.`, can stop a letter short.
+- Inside a word read by OCR the letter boundaries are estimates: Tesseract's own where they agree with how wide the
+  letters usually are, and that width where they do not. Against two scanned files' originals, about 4 in 100 are
+  still more than 1.5 units off, none of them between a word and the punctuation after it.
 - A marked page image is compressed a second time, so it is very slightly softer than the plain page image.
 - OCR reads one language: English, unless `PAGEMARK_OCR_LANGUAGE` names another whose data is installed. Only English
   has been tried.
