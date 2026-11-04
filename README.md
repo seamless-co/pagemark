@@ -112,6 +112,20 @@ A marked page image is for a caller that looks at pictures, such as a model chec
 - A request that makes no sense is answered with 400 and the reason; a page or document that is not there with 404.
   One picture takes at most 500 marks, 5,000 boxes and 200 quotes.
 
+## Quotes over a page break
+
+A sentence that starts at the foot of one page and ends at the head of the next is found as one match: it has `page`,
+`rects` and its words for the part on the first page, and `continued` with the same for the part on the next.
+`matchParts(match)` gives both. The viewer marks both parts, and a marked page image carries the part on its page.
+
+What stands between the two halves is stepped over: a heading or a foot that repeats from page to page, a lone page
+number, and a line printed at the foot of one page and again at the head of the next. A quote that includes any of
+those is found as well, since the pages are first tried as they stand.
+
+Over 344 real PDFs from a private collection, counting only: 292 have two or more pages, and in 15 a sentence plainly runs over a page break.
+Quoting the words either side of each such break finds 20 of 21; the one left is a three-line foot the count itself
+took for a sentence. Quotes wholly on one page are counted exactly as before at all 568 breaks tried.
+
 ## Words a reader cannot see
 
 A file can carry words that are not on the page a reader looks at: white print, print marked not to be painted, print
@@ -229,6 +243,8 @@ How the viewer keeps the cost down:
 | `agreement-scan.pdf` | Page images with no text layer |
 | `agreement-scan-layer.pdf` | The same page images with an earlier OCR's words written over them, two of them misread |
 | `resume-hidden.pdf` | A resume with words hidden six ways, and a pale grey line that can be read |
+| `report-page-breaks.pdf` | Sentences that run over page breaks, with a heading above and a page number below every page |
+| `letter-page-breaks.pdf` | Sentences that run over page breaks with nothing between, and with a lone page number between |
 | `invoice-photo.jpg` | A tilted, blurred photograph of a page |
 | `newsletter-two-columns.pdf` | Two columns of text |
 
@@ -243,7 +259,10 @@ Not made yet: a digital page with words inside a picture.
 - Words inside a picture on a page whose text layer is trusted are missed.
 - A scan fed in sideways is read as it lies; nothing turns it upright.
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
-- A selection or a quote cannot run from one page onto the next.
+- A selection cannot run from one page onto the next.
+- A quote over a page break is not found when a heading that appears on that one page only stands in between, or when
+  the quote runs over more than one break.
+- When a match over a page break is in focus, only its part on the first page is drawn as focused.
 - The trust check's thresholds are first guesses, not yet tuned against real files.
 - The engine's time limit is proven with stand-ins that hang or die, not with a real PDF built to be slow.
 - The engine's memory is bounded only by WebAssembly's own ceiling, so the time limit stops a slow page but not a file

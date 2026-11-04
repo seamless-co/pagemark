@@ -266,10 +266,10 @@ export function App() {
   const tipId = marksUnder.find((id) => id.startsWith(`${QUOTE_MARKS}-`) || id.startsWith(`${SEARCH_MARKS}-`));
   const tipMark = tipId ? (quoteMarks.find((mark) => mark.id === tipId) ?? marks.find((mark) => mark.id === tipId)) : undefined;
   const tipRect = tipMark?.rects[0];
-  const tipOrder = tipId ? Number(tipId.slice(tipId.lastIndexOf("-") + 1)) + 1 : 0;
-  const tipText = tipId?.startsWith(`${QUOTE_MARKS}-`)
-    ? `"${activeQuote ? (quotes[activeQuote.quote]?.quote ?? "") : ""}"\nPlace ${tipOrder} of ${quoteMarks.length}`
-    : `Match ${tipOrder} of ${matches.length}`;
+  const shownQuote = activeQuote ? quotes[activeQuote.quote] : undefined;
+  const isQuoteTip = tipId?.startsWith(`${QUOTE_MARKS}-`) ?? false;
+  const tipOrder = (tipId ? (markOrder(tipId, isQuoteTip ? `${QUOTE_MARKS}-${activeQuote?.quote ?? 0}` : SEARCH_MARKS) ?? 0) : 0) + 1;
+  const tipText = isQuoteTip ? `"${shownQuote?.quote ?? ""}"\nPlace ${tipOrder} of ${shownQuote?.matches.length ?? 0}` : `Match ${tipOrder} of ${matches.length}`;
 
   const ocrPages = ready ? ready.pages.filter((page) => page.source === "ocr").length : 0;
   const hoveredLine = hovering.line;

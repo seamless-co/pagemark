@@ -301,3 +301,18 @@ test("what a document hides is listed with where and why, and its outline says h
   });
   assert.equal(marked.headers.get("Pagemark-Marks"), "5", "and each place can be drawn into a page image for a caller to look at");
 });
+
+test("a quote over a page break is answered with both parts, and each page's image carries its part", async () => {
+  const letter = await upload("letter-page-breaks.pdf");
+  const quote = "should continue through the winter season";
+  const found = await app.request(`/api/documents/${letter.id}/find`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quotes: [quote] }) });
+  const [entry] = (await found.json()) as Array<{ matches: Match[] }>;
+  assert.equal(entry?.matches.length, 1);
+  assert.deepEqual([entry?.matches[0]?.page, entry?.matches[0]?.continued?.page], [0, 1]);
+  for (const pageIndex of [0, 1]) {
+    const marked = await app.request(`/api/documents/${letter.id}/pages/${pageIndex}/marked?quote=${encodeURIComponent(quote)}`);
+    assert.equal(marked.headers.get("Pagemark-Marks"), "1", `page ${pageIndex + 1} carries its part of the quote`);
+  }
+  const elsewhere = await app.request(`/api/documents/${letter.id}/pages/2/marked?quote=${encodeURIComponent(quote)}`);
+  assert.equal(elsewhere.headers.get("Pagemark-Marks"), "0");
+});

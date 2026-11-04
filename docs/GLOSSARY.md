@@ -62,7 +62,7 @@ A comparison that ignores case, accents, punctuation, spacing and line breaks, a
 _Avoid_: Fuzzy match, loose match, normalised match
 
 **Match**:
-One place where a quote occurs in a reading.
+One place where a quote occurs in a reading, on one page or running from the end of one page onto the next.
 _Avoid_: Hit, result, occurrence, anchor
 
 **Mark**:

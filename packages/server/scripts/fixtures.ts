@@ -324,6 +324,45 @@ async function scan(source: Uint8Array): Promise<Uint8Array> {
   return pdf.save();
 }
 
+/**
+ * NOTE: a report whose sentences run from one page onto the next, with the page's name above and its number below
+ * every page, written into the file the way layout programs do: the heading first, the page's own text, then the foot.
+ */
+async function reportOverPageBreaks(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const bodies = [
+    "Juniper Ledger LLC closed the third quarter ahead of plan. Revenue from recurring contracts grew by",
+    "eleven percent over the previous quarter, led by bookkeeping retainers. Two clients moved from hourly work to a fixed monthly fee, and the reconciliation backlog fell to its lowest level since the practice opened. The outlook for the coming quarter depends on",
+    "whether the payroll module ships before the year closes. Page 2 of 3 is where the last section began.",
+  ];
+  bodies.forEach((body, index) => {
+    const page = pdf.addPage(LETTER);
+    page.drawText("Harbor & Pine Supply Co. \u2014 Quarterly report", { x: 72, y: 740, size: 9, font: bold, color: rgb(0.35, 0.35, 0.4) });
+    paragraph(page, regular, body, { x: 72, y: 690, width: 468, size: 11 });
+    page.drawText(`Page ${index + 1} of ${bodies.length}`, { x: 72, y: 40, size: 9, font: regular, color: rgb(0.35, 0.35, 0.4) });
+  });
+  return pdf.save();
+}
+
+/** NOTE: a letter with nothing above or below its text but a lone page number on its second page, and a sentence over each page break. */
+async function letterOverPageBreaks(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bodies = [
+    "Dear Riley, thank you for meeting with us in March. After the review the committee agreed that the pilot should continue through the",
+    "winter season before any decision on funding is taken. We will write again once the figures for the season are in, and until then the current",
+    "arrangement stays as it is. Yours sincerely, Jordan Example.",
+  ];
+  bodies.forEach((body, index) => {
+    const page = pdf.addPage(LETTER);
+    if (index === 1) page.drawText("2", { x: 300, y: 750, size: 10, font: regular, color: INK });
+    paragraph(page, regular, body, { x: 72, y: 700, width: 468, size: 11 });
+  });
+  return pdf.save();
+}
+
 /** NOTE: what an older OCR made of a few words; each is a likely misreading that still looks like a word. */
 const EARLIER_MISREADINGS: Record<string, string> = { notice: "notlce", current: "cunent" };
 /** NOTE: the share of its size a letter without a tail rises above the line, near enough for any print. */
@@ -382,4 +421,6 @@ await writeFile(path.join(OUT, "resume-before.pdf"), await resume(RESUME_BEFORE)
 await writeFile(path.join(OUT, "resume-after.pdf"), await resume(RESUME_AFTER));
 await writeFile(path.join(OUT, "resume-hidden.pdf"), await resume(RESUME_AFTER, { hasHiddenWords: true }));
 await writeFile(path.join(OUT, "agreement-scan-layer.pdf"), await scanWithLayer(agreementBytes));
+await writeFile(path.join(OUT, "report-page-breaks.pdf"), await reportOverPageBreaks());
+await writeFile(path.join(OUT, "letter-page-breaks.pdf"), await letterOverPageBreaks());
 console.log(`wrote fixtures to ${OUT}`);

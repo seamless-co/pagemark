@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
-import { type Box, compareReadings, findQuote, findQuoteOnPage, hiddenRuns, type PageReading, readRegion } from "pagemark-core";
+import { type Box, compareReadings, findQuote, hiddenRuns, matchParts, type PageReading, readRegion } from "pagemark-core";
 
 import { EngineStopped } from "pagemark-reader";
 
@@ -81,7 +81,13 @@ export function createApp(documents: Documents, options: AppOptions = {}): Hono 
   const marked = async (context: Context, quotes: ReadonlyArray<string>, own: ReadonlyArray<PictureMark>) => {
     const page = pageOf(context);
     const scale = scaleFrom(context, MARKED_SCALE);
-    const found = quotes.flatMap((quote, order) => findQuoteOnPage(page, quote).map((match): PictureMark => ({ rects: match.rects, label: order + 1 })));
+    const { pages } = documents.reading(context.req.param("id") ?? "");
+    const found = quotes.flatMap((quote, order) =>
+      findQuote(pages, quote)
+        .flatMap(matchParts)
+        .filter((part) => part.page === page.index)
+        .map((part): PictureMark => ({ rects: part.rects, label: order + 1 })),
+    );
     const marks = [...own, ...found];
     const plain = await documents.pageImage(context.req.param("id") ?? "", page.index, scale);
     const drawn = await drawMarks(

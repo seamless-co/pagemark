@@ -61,10 +61,13 @@ export type Reading = DocumentSummary & {
   pages: PageReading[];
 };
 
-/** NOTE: one place a quote occurs: its words and one box per line it runs over. */
-export type Match = {
+/** NOTE: the part of a match that lies on one page: its words and one box per line it runs over. */
+export type MatchPart = {
   page: number;
   firstWord: number;
   lastWord: number;
   rects: Box[];
 };
+
+/** NOTE: one place a quote occurs. It starts on `page`; when it runs over a page break, `continued` is the rest of it, on the page after. */
+export type Match = MatchPart & { continued?: MatchPart };

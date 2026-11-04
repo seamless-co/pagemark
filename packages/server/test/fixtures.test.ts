@@ -194,6 +194,46 @@ test("a scan that carries an earlier OCR's words says so, and is believed unless
   );
 });
 
+test("a sentence that runs over a page break is found as one quote", async () => {
+  const letter = await read("letter-page-breaks.pdf");
+  const [numbered, ...more] = findQuote(letter, "the pilot should continue through the winter season before any decision");
+  assert.equal(more.length, 0);
+  assert.ok(numbered?.continued, "over the lone page number at the top of the second page");
+  assert.deepEqual([numbered.page, numbered.continued.page], [0, 1]);
+  const [plain] = findQuote(letter, "until then the current arrangement stays as it is");
+  assert.ok(plain?.continued, "and over a break with nothing in between");
+  assert.deepEqual([plain.page, plain.continued.page], [1, 2]);
+
+  const report = await read("report-page-breaks.pdf");
+  const [grew, ...others] = findQuote(report, "Revenue from recurring contracts grew by eleven percent over the previous quarter");
+  assert.equal(others.length, 0);
+  assert.ok(grew?.continued, "over the foot of one page and the heading of the next");
+  assert.deepEqual([grew.page, grew.continued.page], [0, 1]);
+  const foot = report[0]?.lines.at(-1);
+  const heading = report[1]?.lines[0];
+  assert.ok(foot && heading);
+  assert.ok(
+    grew.rects.every((rect) => rect.y + rect.height < foot.box.y),
+    "its first part stops above the foot",
+  );
+  assert.ok(
+    grew.continued.rects.every((rect) => rect.y > heading.box.y + heading.box.height),
+    "and its second starts below the heading",
+  );
+  const [ships] = findQuote(report, "depends on whether the payroll module ships");
+  assert.deepEqual([ships?.page, ships?.continued?.page], [1, 2]);
+
+  assert.deepEqual(
+    findQuote(report, "Page 2 of 3").map((match) => [match.page, match.continued === undefined]),
+    [
+      [1, true],
+      [2, true],
+    ],
+    "what stands at the foot of a page is still found there, once",
+  );
+  assert.equal(findQuote(report, "Quarterly report").length, 3);
+});
+
 test("a photographed page is read by OCR", async () => {
   const pages = await read("invoice-photo.jpg");
   assert.equal(pages.length, 1);

@@ -18,6 +18,7 @@ import {
   locateQuotes,
   type LocalDrawer,
   markOrder,
+  matchMarks,
   quoteSearch,
   regionFromDrag,
   regionMarks,
@@ -100,6 +101,20 @@ test("a search marks every place and keeps the focus inside what was found", () 
 
   assert.equal(markOrder(`${SEARCH_MARKS}-1`, SEARCH_MARKS), 1);
   assert.equal(markOrder("quote-1", SEARCH_MARKS), null);
+});
+
+test("a match that runs over a page break is marked on both pages, and either mark leads back to it", () => {
+  const rects = [{ x: 50, y: 50, width: 90, height: 12 }];
+  const overBreak = { page: 0, firstWord: 4, lastWord: 5, rects, continued: { page: 1, firstWord: 0, lastWord: 1, rects } };
+  const onePage = { page: 1, firstWord: 6, lastWord: 7, rects };
+  assert.deepEqual(matchMarks([overBreak, onePage], "match", "quote"), [
+    { id: "match-0", page: 0, rects, tone: "quote" },
+    { id: "match-0-next", page: 1, rects, tone: "quote" },
+    { id: "match-1", page: 1, rects, tone: "quote" },
+  ]);
+  assert.equal(markOrder("match-0-next", "match"), 0);
+  assert.equal(markOrder("match-12-next", "match"), 12);
+  assert.equal(markOrder("match-next", "match"), null);
 });
 
 test("a list of quotes is found line by line, and a missing one has no place", () => {

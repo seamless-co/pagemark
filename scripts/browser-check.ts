@@ -230,6 +230,17 @@ await check("a scan that carries an earlier OCR's words says so under the pointe
   assert.equal(await page.locator(".runs li button").count(), 0, "and none of its words are hidden");
 });
 
+await check("a quote that runs over a page break is one match, marked on both pages", async (page) => {
+  await open(page, "report-page-breaks.pdf");
+  await page.fill('input[type="search"]', "recurring contracts grew by eleven percent over the previous quarter");
+  await waitForCount(page, "1 of 1");
+  assert.ok((await page.locator('.pm-page[data-page="0"] [data-mark-id="match-0"]').count()) >= 1, "its first part is on the first page");
+  assert.ok((await page.locator('.pm-page[data-page="1"] [data-mark-id="match-0-next"]').count()) >= 1, "and the rest on the second");
+  assert.equal(await page.locator('[data-mark-id^="match-1"]').count(), 0, "and it is one match, not two");
+  const [foot, first] = await boxesOf(page, ['.pm-page[data-page="0"]', '.pm-page[data-page="0"] [data-mark-id="match-0"]']);
+  assert.ok(foot && first && first.y + first.height < foot.y + foot.height * 0.5, "the first part is in the page's text, not at its foot");
+});
+
 await check("pasted quotes are counted, and a missing one says so", async (page) => {
   await open(page, "agreement-scan.pdf");
   await page.waitForTimeout(600);
