@@ -1,7 +1,7 @@
-import { type DrawMode, locateQuotes, markOrder, matchMarks, type PageSourceOptions, type ReadingSource, SEARCH_MARKS } from "pagemark-behaviours";
+import { type DrawMode, HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, type PageSourceOptions, type ReadingSource, SEARCH_MARKS } from "pagemark-behaviours";
 import { openLocalPdf } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
-import { PagemarkAttachment, PagemarkViewer, useHoverLine, usePageSource, useQuoteSearch, useReading, useRegion, useSelection } from "pagemark-react";
+import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageSource, useQuoteSearch, useReading, useRegion, useSelection } from "pagemark-react";
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -26,8 +26,8 @@ function initialDrawMode(): DrawMode {
 }
 
 function sourceLabel(line: { source: PageReading["source"]; sourceReason?: string }): string {
-  if (line.source === "layer") return "Text layer";
-  return line.sourceReason ? `OCR (${line.sourceReason})` : "OCR";
+  const source = line.source === "layer" ? "Text layer" : "OCR";
+  return line.sourceReason ? `${source} (${line.sourceReason})` : source;
 }
 
 function isTyping(): boolean {
@@ -50,7 +50,8 @@ export function App() {
   const [mode, setMode] = useState<DragMode>("select");
   const [quotesText, setQuotesText] = useState("");
   const [activeQuote, setActiveQuote] = useState<{ quote: number; occurrence: number } | null>(null);
-  const [lastActed, setLastActed] = useState<"search" | "quote">("search");
+  const [lastActed, setLastActed] = useState<"search" | "quote" | "hidden">("search");
+  const [activeHidden, setActiveHidden] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
   const [viewerInstance, setViewerInstance] = useState<Viewer | null>(null);
   const [marksUnder, setMarksUnder] = useState<ReadonlyArray<string>>([]);
@@ -79,6 +80,8 @@ export function App() {
 
   useEffect(() => {
     setActiveQuote(null);
+    setActiveHidden(0);
+    setLastActed("search");
     setCompareId(null);
     setMarksUnder([]);
     setIsSettled(false);
@@ -163,13 +166,21 @@ export function App() {
     return activeQuote && shown ? matchMarks(shown.matches, `${QUOTE_MARKS}-${activeQuote.quote}`, "quote") : NO_MARKS;
   }, [activeQuote, quotes]);
 
+  const hiding = useHiddenWords(words);
+
   const layers = useMemo(
-    () => ({ quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
-    [quoteMarks, hovering.marks, selecting.marks, boxing.marks],
+    () => ({ hidden: hiding.marks, quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
+    [hiding.marks, quoteMarks, hovering.marks, selecting.marks, boxing.marks],
   );
 
   const quoteFocusId = activeQuote ? `${QUOTE_MARKS}-${activeQuote.quote}-${activeQuote.occurrence}` : null;
-  const focusedMarkId = lastActed === "quote" && quoteFocusId ? quoteFocusId : searching.focusedMarkId;
+  const hiddenFocusId = activeHidden < hiding.runs.length ? `${HIDDEN_MARKS}-${activeHidden}` : null;
+  const focusedMarkId = lastActed === "hidden" && hiddenFocusId ? hiddenFocusId : lastActed === "quote" && quoteFocusId ? quoteFocusId : searching.focusedMarkId;
+
+  const showHidden = useCallback((order: number) => {
+    setLastActed("hidden");
+    setActiveHidden(order);
+  }, []);
 
   const stepSearch = searching.step;
   const step = useCallback(
@@ -474,6 +485,7 @@ export function App() {
               <p className="meta">
                 Page {hoveredLine.page + 1} · {sourceLabel(hoveredLine)}
                 {hoveredLine.leastSure === null ? "" : ` · least sure word ${hoveredLine.leastSure}%`}
+                {hoveredLine.hiddenWords === 0 ? "" : ` · ${hoveredLine.hiddenWords} hidden ${hoveredLine.hiddenWords === 1 ? "word" : "words"}`}
               </p>
             </>
           ) : (
@@ -484,6 +496,27 @@ export function App() {
             </p>
           )}
         </section>
+
+        {hiding.runs.length > 0 ? (
+          <section>
+            <h2>Hidden words</h2>
+            <p className="note">
+              This file carries {hiding.count} {hiding.count === 1 ? "word" : "words"} a reader cannot see. Click one to go to its place.
+            </p>
+            <ul className="runs">
+              {hiding.runs.map((run, order) => (
+                <li key={`${run.page}-${run.firstWord}`}>
+                  <button type="button" aria-current={lastActed === "hidden" && activeHidden === order} onClick={() => showHidden(order)}>
+                    <span className="name">{run.text}</span>
+                    <span className="meta">
+                      Page {run.page + 1} · {hiddenReason(run)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section>
           <h2>Quotes</h2>

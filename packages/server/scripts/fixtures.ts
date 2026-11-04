@@ -1,10 +1,25 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { degrees, PDFDict, PDFDocument, type PDFFont, PDFName, type PDFPage, rgb, StandardFonts } from "pdf-lib";
+import {
+  degrees,
+  PDFDict,
+  PDFDocument,
+  type PDFFont,
+  PDFName,
+  type PDFPage,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  setCharacterSqueeze,
+  setTextRenderingMode,
+  StandardFonts,
+  TextRenderingMode,
+} from "pdf-lib";
 import sharp, { type Sharp } from "sharp";
 
 import { openPdf } from "pagemark-engine";
+import { layerWords } from "pagemark-reader";
 
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 const LETTER: [number, number] = [612, 792];
@@ -184,7 +199,21 @@ const RESUME_AFTER: ResumeVersion = {
   skills: "Go, TypeScript, PostgreSQL, Kafka, Terraform",
 };
 
-async function resume(version: ResumeVersion): Promise<Uint8Array> {
+/** NOTE: the ways a file can carry words a reader never sees, each with words of its own so a test can tell them apart. */
+function hideWords(page: PDFPage, font: PDFFont): void {
+  page.drawText("kubernetes rust golang leadership", { x: 56, y: 150, size: 9, font, color: rgb(1, 1, 1) });
+  page.drawText("almost white words", { x: 56, y: 135, size: 9, font, color: rgb(0.98, 0.98, 0.98) });
+  page.drawText("synergy blockchain quantum", { x: 56, y: 120, size: 1, font, color: INK });
+  page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible));
+  page.drawText("expert ninja rockstar", { x: 56, y: 105, size: 9, font, color: INK });
+  page.pushOperators(popGraphicsState());
+  page.drawText("certified scrum oracle", { x: 56, y: 90, size: 9, font, color: INK });
+  page.drawRectangle({ x: 50, y: 86, width: 200, height: 14, color: rgb(1, 1, 1) });
+  page.drawText("offpage keywords here", { x: -400, y: 75, size: 9, font, color: INK });
+  page.drawText("References available on request.", { x: 56, y: 60, size: 9, font, color: rgb(0.45, 0.45, 0.48) });
+}
+
+async function resume(version: ResumeVersion, options: { hasHiddenWords?: boolean } = {}): Promise<Uint8Array> {
   const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -210,6 +239,7 @@ async function resume(version: ResumeVersion): Promise<Uint8Array> {
   y = paragraph(page, regular, version.skills, { x: 56, y, width: 500, size: 10.5 }) - 12;
   y = heading("EDUCATION", y);
   page.drawText("B.S. Computer Science, Example State University, 2023", { x: 56, y, size: 10.5, font: regular, color: INK });
+  if (options.hasHiddenWords) hideWords(page, regular);
   return pdf.save();
 }
 
@@ -294,6 +324,37 @@ async function scan(source: Uint8Array): Promise<Uint8Array> {
   return pdf.save();
 }
 
+/** NOTE: what an older OCR made of a few words; each is a likely misreading that still looks like a word. */
+const EARLIER_MISREADINGS: Record<string, string> = { notice: "notlce", current: "cunent" };
+/** NOTE: the share of its size a letter without a tail rises above the line, near enough for any print. */
+const LETTER_RISE = 0.72;
+
+/**
+ * NOTE: a scan as most scanners save it: the page as a picture, and over it the words an OCR read, written where it
+ * found them and marked not to be painted, so the file can be searched while the reader still sees the picture.
+ */
+async function scanWithLayer(source: Uint8Array): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const original = await openPdf(source);
+  const pictures = await pagePictures(source);
+  for (const [index, { width, height, picture }] of pictures.entries()) {
+    const jpeg = await picture.flatten({ background: "#fff" }).greyscale().blur(0.5).jpeg({ quality: 78 }).toBuffer();
+    const page = pdf.addPage([width, height]);
+    page.drawImage(await pdf.embedJpg(jpeg), { x: 0, y: 0, width, height });
+    for (const word of layerWords(await original.readPage(index)).words) {
+      const text = EARLIER_MISREADINGS[word.text] ?? word.text;
+      const size = word.box.height / LETTER_RISE;
+      const squeeze = (100 * word.box.width) / font.widthOfTextAtSize(text, size);
+      page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible), setCharacterSqueeze(squeeze));
+      page.drawText(text, { x: word.box.x, y: height - word.box.y - word.box.height, size, font });
+      page.pushOperators(popGraphicsState());
+    }
+  }
+  await original.close();
+  return pdf.save();
+}
+
 async function photo(source: Uint8Array): Promise<Buffer> {
   const [first] = await pagePictures(source);
   if (!first) throw new Error("The source has no pages.");
@@ -319,4 +380,6 @@ await writeFile(path.join(OUT, "newsletter-two-columns.pdf"), await twoColumns()
 await writeFile(path.join(OUT, "agreement-long.pdf"), await longAgreement(120));
 await writeFile(path.join(OUT, "resume-before.pdf"), await resume(RESUME_BEFORE));
 await writeFile(path.join(OUT, "resume-after.pdf"), await resume(RESUME_AFTER));
+await writeFile(path.join(OUT, "resume-hidden.pdf"), await resume(RESUME_AFTER, { hasHiddenWords: true }));
+await writeFile(path.join(OUT, "agreement-scan-layer.pdf"), await scanWithLayer(agreementBytes));
 console.log(`wrote fixtures to ${OUT}`);

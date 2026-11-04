@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
-import { type Box, compareReadings, findQuote, findQuoteOnPage, type PageReading, readRegion } from "pagemark-core";
+import { type Box, compareReadings, findQuote, findQuoteOnPage, hiddenRuns, type PageReading, readRegion } from "pagemark-core";
 
 import { EngineStopped } from "pagemark-reader";
 
@@ -139,6 +139,9 @@ export function createApp(documents: Documents, options: AppOptions = {}): Hono 
     const { pages } = documents.reading(context.req.param("id"));
     return context.json(quotes.map((quote) => ({ quote, matches: findQuote(pages, quote) })));
   });
+
+  /** NOTE: for a caller that is not a browser: what the document says that a reader cannot see, with where and why. */
+  app.get("/api/documents/:id/hidden", (context) => context.json(hiddenRuns(documents.reading(context.req.param("id")).pages)));
 
   app.get("/api/compare", (context) => {
     const before = documents.reading(context.req.query("before") ?? "");

@@ -32,6 +32,8 @@ type Raw = {
   _FPDFText_GetUnicode(textPage: number, index: number): number;
   _FPDFText_GetCharBox(textPage: number, index: number, left: number, right: number, bottom: number, top: number): number;
   _FPDFText_HasUnicodeMapError(textPage: number, index: number): number;
+  _FPDFText_GetTextObject(textPage: number, index: number): number;
+  _FPDFTextObj_GetTextRenderMode(textObject: number): number;
   _FPDFBitmap_CreateEx(width: number, height: number, format: number, firstScan: number, stride: number): number;
   _FPDFBitmap_FillRect(bitmap: number, left: number, top: number, width: number, height: number, color: number): void;
   _FPDF_RenderPageBitmap(
@@ -53,6 +55,9 @@ const FPDFBITMAP_BGRA = 4;
 const FPDF_ANNOT = 0x01;
 const FPDF_REVERSE_BYTE_ORDER = 0x10;
 const OPAQUE_WHITE = 0xffffffff;
+/** NOTE: the two ways a PDF says "do not paint this text": neither filled nor outlined, and used only to clip. */
+const TEXT_INVISIBLE = 3;
+const TEXT_CLIP_ONLY = 7;
 /** NOTE: PDFium reports display positions as whole device pixels, so positions are asked for on a device this many times the page's size. */
 const POSITION_PRECISION = 100;
 const SCRATCH_BYTES = 64;
@@ -118,8 +123,16 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
         if (!textPage) return { width, height, chars };
         try {
           const count = raw._FPDFText_CountChars(textPage);
+          let lastObject = 0;
+          let isUnpainted = false;
           for (let index = 0; index < count; index += 1) {
             const code = raw._FPDFText_GetUnicode(textPage, index) >>> 0;
+            const object = raw._FPDFText_GetTextObject(textPage, index);
+            if (object !== lastObject) {
+              const mode = object ? raw._FPDFTextObj_GetTextRenderMode(object) : 0;
+              isUnpainted = mode === TEXT_INVISIBLE || mode === TEXT_CLIP_ONLY;
+              lastObject = object;
+            }
             const hasBox = raw._FPDFText_GetCharBox(textPage, index, scratch, scratch + 8, scratch + 16, scratch + 24);
             const view = new DataView(raw.HEAPU8.buffer);
             const left = hasBox ? view.getFloat64(scratch, true) : 0;
@@ -135,6 +148,7 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
               right: Math.max(x0, x1),
               bottom: Math.max(y0, y1),
               hasMapError: raw._FPDFText_HasUnicodeMapError(textPage, index) === 1,
+              isUnpainted,
             });
           }
         } finally {

@@ -8,7 +8,7 @@ import { type Box, compareReadings, findQuote, fold, lineAt, type Match, type Pa
 import { openPdf } from "pagemark-engine";
 import { tesseractEngine } from "pagemark-ocr-tesseract";
 import type { Converter } from "pagemark-reader";
-import { readDocument, UnreadableFile } from "pagemark-reader/pipeline";
+import { readDocument, type ReadOptions, UnreadableFile } from "pagemark-reader/pipeline";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
@@ -19,11 +19,12 @@ const ocr = tesseractEngine();
 after(() => ocr.close());
 
 const cache = new Map<string, Promise<PageReading[]>>();
-function read(name: string): Promise<PageReading[]> {
-  let pages = cache.get(name);
+function read(name: string, options: Partial<ReadOptions> = {}): Promise<PageReading[]> {
+  const key = `${name} ${JSON.stringify(options)}`;
+  let pages = cache.get(key);
   if (!pages) {
-    pages = readFile(path.join(OUT, name)).then(async (bytes) => (await readDocument(bytes, { openPdf, ocr })).pages);
-    cache.set(name, pages);
+    pages = readFile(path.join(OUT, name)).then(async (bytes) => (await readDocument(bytes, { openPdf, ocr, ...options })).pages);
+    cache.set(key, pages);
   }
   return pages;
 }
@@ -124,6 +125,73 @@ test("inside a word read by OCR, a mark ends where the letters do", async () => 
   assert.ok(worst <= 2, `a mark that stops before a word's punctuation is at most ${worst.toFixed(2)} units off`);
   const far = inside.filter((error) => error > 1.5).length / inside.length;
   assert.ok(far <= 0.08, `${(far * 100).toFixed(1)}% of the boundaries inside words are more than 1.5 units off`);
+});
+
+test("words a reader cannot see are still read, and each says why it cannot be seen", async () => {
+  const [page] = await read("resume-hidden.pdf");
+  assert.ok(page);
+  assert.equal(page.source, "layer");
+  const hiddenIn = (quote: string) => {
+    const [match] = findQuote([page], quote);
+    assert.ok(match, `"${quote}" is read`);
+    return page.words.slice(match.firstWord, match.lastWord + 1).map((word) => word.hidden ?? "seen");
+  };
+  assert.deepEqual(hiddenIn("kubernetes rust golang leadership"), ["unseen", "unseen", "unseen", "unseen"], "white on white");
+  assert.deepEqual(hiddenIn("almost white words"), ["unseen", "unseen", "unseen"], "so pale it might as well be white");
+  assert.deepEqual(hiddenIn("expert ninja rockstar"), ["unseen", "unseen", "unseen"], "marked not to be painted");
+  assert.deepEqual(hiddenIn("certified scrum oracle"), ["unseen", "unseen", "unseen"], "painted over");
+  assert.deepEqual(hiddenIn("offpage keywords here"), ["unseen", "unseen", "unseen"], "off the edge of the page");
+  assert.deepEqual(hiddenIn("synergy blockchain quantum"), ["tiny", "tiny", "tiny"], "too small to read");
+  assert.deepEqual(hiddenIn("References available on request."), ["seen", "seen", "seen", "seen"], "grey, and readable");
+  assert.deepEqual(hiddenIn("Riley Sample"), ["seen", "seen"]);
+  assert.deepEqual(hiddenIn("Introduced contract tests across 12 services."), ["seen", "seen", "seen", "seen", "seen", "seen"]);
+
+  const hidden = page.words.filter((word) => word.hidden).length;
+  assert.equal(hidden, 19, "and nothing else on the page is taken for hidden");
+  assert.equal(page.hiddenWords, 19, "the page says how many, for a caller that has not fetched its words");
+});
+
+test("no word of an ordinary file is taken for hidden", async () => {
+  for (const name of ["invoice-digital.pdf", "agreement-digital.pdf", "newsletter-two-columns.pdf", "resume-before.pdf", "resume-after.pdf", "agreement-long.pdf"]) {
+    const pages = await read(name);
+    assert.deepEqual(
+      pages.flatMap((page) => page.words.filter((word) => word.hidden).map((word) => `${word.text} on page ${page.index + 1}`)),
+      [],
+      name,
+    );
+    assert.ok(pages.every((page) => page.hiddenWords === undefined && page.sourceReason === undefined), name);
+  }
+});
+
+test("a scan that carries an earlier OCR's words says so, and is believed unless asked otherwise", async () => {
+  const digital = await read("agreement-digital.pdf");
+  const kept = await read("agreement-scan-layer.pdf");
+  assert.deepEqual(
+    kept.map((page) => [page.source, page.sourceReason]),
+    digital.map(() => ["layer", "written by an earlier OCR"]),
+  );
+  assert.ok(
+    kept.every((page) => page.words.every((word) => !word.hidden)),
+    "its words are not hidden: a reader sees them in the picture",
+  );
+  for (const quote of ["hourly rate", "twelve months", "Schedule B"]) assertSamePlaces(findQuote(kept, quote), findQuote(digital, quote), quote);
+  const misread = "written notice before the end";
+  assert.equal(findQuote(digital, misread).length, 2);
+  assert.equal(findQuote(kept, misread).length, 0, "what the earlier OCR misread stays misread");
+
+  const reread = await read("agreement-scan-layer.pdf", { scanLayers: "reread" });
+  assert.deepEqual(
+    reread.map((page) => [page.source, page.sourceReason]),
+    digital.map(() => ["ocr", "earlier OCR's text layer set aside"]),
+  );
+  assertSamePlaces(findQuote(reread, misread), findQuote(digital, misread), misread);
+
+  const scan = await read("agreement-scan.pdf", { scanLayers: "reread" });
+  assert.deepEqual(
+    scan.map((page) => page.sourceReason),
+    digital.map(() => "no text layer"),
+    "a scan with no words of its own is read by OCR either way",
+  );
 });
 
 test("a photographed page is read by OCR", async () => {

@@ -20,6 +20,7 @@ const documents = createDocuments({
   store: folderStore(process.env.PAGEMARK_DATA ?? path.resolve(import.meta.dirname, "../../../.data")),
   openPdf: isolatedEngine({ timeoutMs: limit("PAGEMARK_ENGINE_SECONDS", 1000) }),
   ocr: tesseractEngine(process.env.PAGEMARK_OCR_LANGUAGE ?? "eng"),
+  scanLayers: process.env.PAGEMARK_SCAN_LAYERS === "reread" ? "reread" : "keep",
   limits: {
     maxPages: limit("PAGEMARK_MAX_PAGES"),
     maxPicturePixels: limit("PAGEMARK_MAX_PICTURE_MEGAPIXELS", 1_000_000),

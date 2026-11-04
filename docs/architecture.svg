@@ -32,14 +32,16 @@
 <rect x="40" y="322" width="590" height="150" rx="10" fill="#f6f7f9" stroke="#d3d6df" stroke-width="1.4"/>
 <text x="56" y="344" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">BEHAVIOURS</text>
 <text x="614" y="344" font-size="11.5" font-weight="600" fill="#6a6d78" text-anchor="end" >pagemark-behaviours · no framework, tested without a browser</text>
-<rect x="56.0" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="122.75" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Search and step</text>
-<rect x="197.5" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="264.25" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Hover a line</text>
-<rect x="339.0" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="405.75" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Select and copy</text>
-<rect x="480.5" y="356" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="547.25" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Read a box</text>
+<rect x="56.0" y="356" width="105.2" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="108.6" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Search</text>
+<rect x="169.2" y="356" width="105.2" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="221.79999999999998" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Hover a line</text>
+<rect x="282.4" y="356" width="105.2" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="335.0" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Select</text>
+<rect x="395.6" y="356" width="105.2" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="448.20000000000005" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Read a box</text>
+<rect x="508.8" y="356" width="105.2" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="561.4" y="384.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Hidden words</text>
 <rect x="56.0" y="410" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
 <text x="122.75" y="438.0" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >Quote list</text>
 <rect x="197.5" y="410" width="133.5" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
@@ -85,29 +87,33 @@
 <rect x="690" y="322" width="550" height="150" rx="10" fill="#f6f7f9" stroke="#d3d6df" stroke-width="1.4"/>
 <text x="706" y="344" font-size="12" font-weight="700" fill="#3d4150" text-anchor="start" letter-spacing="0.5">READER</text>
 <text x="1224" y="344" font-size="11.5" font-weight="600" fill="#6a6d78" text-anchor="end" >pagemark-reader · turns a file into a reading</text>
-<rect x="706.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="742.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >convert</text>
-<text x="742.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >if needed</text>
-<line x1="781.0" y1="379" x2="793.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
-<rect x="795.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="831.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >open</text>
-<text x="831.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >the file</text>
-<line x1="870.0" y1="379" x2="882.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
-<rect x="884.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="920.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >text</text>
-<text x="920.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >layer</text>
-<line x1="959.0" y1="379" x2="971.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
-<rect x="973.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="1009.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >trust</text>
-<text x="1009.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >check</text>
-<line x1="1048.0" y1="379" x2="1060.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
-<rect x="1062.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="1098.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >OCR</text>
-<text x="1098.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >if needed</text>
-<line x1="1137.0" y1="379" x2="1149.0" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
-<rect x="1151.0" y="356" width="73.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
-<text x="1187.5" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >reading</text>
-<text x="1187.5" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >returned</text>
+<rect x="706.0" y="356" width="63.714285714285715" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="737.8571428571429" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >convert</text>
+<text x="737.8571428571429" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >if needed</text>
+<line x1="771.7142857142857" y1="379" x2="779.7142857142857" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="781.7142857142858" y="356" width="63.714285714285715" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="813.5714285714287" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >open</text>
+<text x="813.5714285714287" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >the file</text>
+<line x1="847.4285714285714" y1="379" x2="855.4285714285714" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="857.4285714285714" y="356" width="63.714285714285715" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="889.2857142857143" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >text</text>
+<text x="889.2857142857143" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >layer</text>
+<line x1="923.1428571428571" y1="379" x2="931.1428571428571" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="933.1428571428571" y="356" width="63.714285714285715" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="965.0" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >trust</text>
+<text x="965.0" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >check</text>
+<line x1="998.8571428571428" y1="379" x2="1006.8571428571428" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="1008.8571428571429" y="356" width="63.714285714285715" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1040.7142857142858" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >hidden</text>
+<text x="1040.7142857142858" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >words</text>
+<line x1="1074.5714285714287" y1="379" x2="1082.5714285714287" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="1084.5714285714287" y="356" width="63.714285714285715" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1116.4285714285716" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >OCR</text>
+<text x="1116.4285714285716" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >if needed</text>
+<line x1="1150.2857142857144" y1="379" x2="1158.2857142857144" y2="379" stroke="#6a6d78" stroke-width="1.6" marker-end="url(#tip)"/>
+<rect x="1160.2857142857142" y="356" width="63.714285714285715" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
+<text x="1192.142857142857" y="376.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >reading</text>
+<text x="1192.142857142857" y="392.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >returned</text>
 <rect x="706.0" y="410" width="518.0" height="46" rx="6" fill="#ffffff" stroke="#aeb3c2" stroke-width="1.2"/>
 <text x="965.0" y="430.5" font-size="13" font-weight="600" fill="#1c1d22" text-anchor="middle" >readDocument(bytes, { openPdf, ocr, converter })</text>
 <text x="965.0" y="446.5" font-size="11.5" font-weight="400" fill="#6a6d78" text-anchor="middle" >one call; knows no network, no storage and no engine by name</text>

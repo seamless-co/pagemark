@@ -39,6 +39,8 @@ export type DocumentsOptions = {
   ocr: OcrEngine;
   converter?: Converter;
   limits?: DocumentLimits;
+  /** NOTE: whether a scan's earlier OCR is believed ("keep", the reader's own default) or the picture is read again ("reread"). */
+  scanLayers?: "keep" | "reread";
 };
 
 export type Documents = {
@@ -69,7 +71,7 @@ function allowedScale(requested: number, page: { width: number; height: number }
   return allowed[allowed.length - 1] ?? SCALES[0] ?? 1;
 }
 
-export function createDocuments({ store, openPdf, ocr, converter, limits: asked }: DocumentsOptions): Documents {
+export function createDocuments({ store, openPdf, ocr, converter, limits: asked, scanLayers }: DocumentsOptions): Documents {
   const limits = { ...DEFAULT_LIMITS, ...asked };
   const readings = new Map<string, Reading>();
   const waiting: Array<() => void> = [];
@@ -109,6 +111,7 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked 
         ocr,
         converter,
         limits: { maxPages: limits.maxPages, maxPicturePixels: limits.maxPicturePixels },
+        scanLayers,
         name: entry.name,
         onPage: (page, pageCount) => {
           entry.pageCount = pageCount;
@@ -210,7 +213,7 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked 
 
     outline(id) {
       const entry = reading(id);
-      const pages = entry.pages.map(({ index, width, height, source, sourceReason }) => ({ index, width, height, source, sourceReason, text: "", words: [], lines: [] }));
+      const pages = entry.pages.map(({ index, width, height, source, sourceReason, hiddenWords }) => ({ index, width, height, source, sourceReason, hiddenWords, text: "", words: [], lines: [] }));
       return { ...entry, pages };
     },
 

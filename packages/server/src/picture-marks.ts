@@ -20,6 +20,7 @@ const TONES: Record<string, Look> = {
   selection: { fill: "#4084ff", opacity: 0.32, edge: "#2f5fd0" },
   region: { fill: "#14966e", opacity: 0.08, edge: "#14966e" },
   hover: { fill: "#2f5fd0", opacity: 0.1, edge: "#2f5fd0" },
+  hidden: { fill: "#d63c3c", opacity: 0.12, edge: "#d63c3c" },
 };
 
 const MAX_MARKS = 500;

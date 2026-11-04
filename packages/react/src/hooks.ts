@@ -2,6 +2,7 @@ import {
   comparisonMarks,
   createPageSource,
   describeLine,
+  hiddenMarks,
   hoveredLine,
   type HoveredLine,
   hoverMarks,
@@ -24,7 +25,7 @@ import {
   stepFocus,
   type WordSelection,
 } from "pagemark-behaviours";
-import { compareReadings, type PageReading, type Reading } from "pagemark-core";
+import { compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
 import type { PagePoint, ViewerDrag } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -128,6 +129,14 @@ export function useRegion(pages: ReadonlyArray<PageReading>, resetKey?: unknown)
   const read = useMemo(() => regionReading(pages, region), [pages, region]);
   const marks = useMemo(() => regionMarks(region, read), [region, read]);
   return { region, read, marks, onDrag, clear };
+}
+
+/** NOTE: everything the document carries that a reader cannot see, and a mark for each stretch of it. */
+export function useHiddenWords(pages: ReadonlyArray<PageReading>) {
+  const runs = useMemo(() => hiddenRuns(pages), [pages]);
+  const marks = useMemo(() => hiddenMarks(runs), [runs]);
+  const count = useMemo(() => runs.reduce((sum, run) => sum + run.lastWord - run.firstWord + 1, 0), [runs]);
+  return { runs, marks, count };
 }
 
 /** NOTE: what changed between two versions of a document, and each side's marks. */

@@ -268,3 +268,36 @@ test("a page or a document that is not there is not found", async () => {
     assert.equal((await app.request(url)).status, 404, url);
   }
 });
+
+test("what a document hides is listed with where and why, and its outline says how much", async () => {
+  const hidden = await upload("resume-hidden.pdf");
+  const response = await app.request(`/api/documents/${hidden.id}/hidden`);
+  assert.equal(response.status, 200);
+  const runs = (await response.json()) as Array<{ page: number; text: string; hidden: string; rects: Box[] }>;
+  assert.deepEqual(
+    runs.map((run) => [run.text, run.hidden]),
+    [
+      ["kubernetes rust golang leadership", "unseen"],
+      ["almost white words", "unseen"],
+      ["synergy blockchain quantum", "tiny"],
+      ["expert ninja rockstar", "unseen"],
+      ["certified scrum oracle", "unseen"],
+      ["offpage keywords here", "unseen"],
+    ],
+  );
+  assert.ok(runs.every((run) => run.page === 0 && run.rects.length === 1));
+
+  const outline = (await (await app.request(`/api/documents/${hidden.id}`)).json()) as Reading;
+  assert.equal(outline.pages[0]?.hiddenWords, 19);
+  assert.equal(outline.pages[0]?.words.length, 0);
+
+  assert.deepEqual(await (await app.request(`/api/documents/${invoice.id}/hidden`)).json(), [], "a document that hides nothing has an empty list");
+  assert.equal((await app.request("/api/documents/nobody/hidden")).status, 404);
+
+  const marked = await app.request(`/api/documents/${hidden.id}/pages/0/marked`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ marks: runs.filter((run) => run.rects[0] && run.rects[0].x >= 0).map((run, order) => ({ rects: run.rects, tone: "hidden", label: order + 1 })) }),
+  });
+  assert.equal(marked.headers.get("Pagemark-Marks"), "5", "and each place can be drawn into a page image for a caller to look at");
+});

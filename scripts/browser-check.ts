@@ -198,6 +198,38 @@ await check("hovering a line of a scanned page shows what OCR read there", async
   assert.equal(await page.locator(".pm-mark-hover").count(), 1);
 });
 
+await check("words a reader cannot see are listed, marked where they sit, and brought into view", async (page) => {
+  await open(page, "resume-hidden.pdf");
+  await page.waitForSelector(".runs li button");
+  assert.equal(await page.locator(".runs li button").count(), 6);
+  const listed = await panel(page, "Hidden words");
+  assert.match(listed, /19 words a reader cannot see/);
+  assert.match(listed, /kubernetes rust golang leadership/);
+  assert.match(listed, /too small to read/);
+  assert.equal(await page.locator(".pm-mark-hidden").count(), 6);
+  assert.equal(await page.locator(".pm-mark-focused").count(), 0, "nothing is in focus until one is asked for");
+  await page.click(".runs li:nth-child(4) button");
+  await page.waitForTimeout(700);
+  const focused = page.locator(".pm-mark-hidden.pm-mark-focused");
+  assert.equal(await focused.count(), 1);
+  assert.ok(await isInPane(page, focused.first()), "the hidden words asked for are in view");
+});
+
+await check("a scan that carries an earlier OCR's words says so under the pointer", async (page) => {
+  const id = await open(page, "agreement-scan-layer.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const line = first?.lines[4];
+  assert.ok(first && line);
+  assert.equal(first.source, "layer");
+  await page.waitForTimeout(600);
+  const at = await onScreen(page, 0, first.width, line.box);
+  await page.mouse.move(at.x + at.width / 3, at.y + at.height / 2);
+  await page.waitForTimeout(400);
+  assert.match(await panel(page, "Under the pointer"), /Text layer \(written by an earlier OCR\)/);
+  assert.equal(await page.locator(".runs li button").count(), 0, "and none of its words are hidden");
+});
+
 await check("pasted quotes are counted, and a missing one says so", async (page) => {
   await open(page, "agreement-scan.pdf");
   await page.waitForTimeout(600);

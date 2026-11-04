@@ -19,6 +19,7 @@ Open the demo and drop a PDF, PNG or JPEG on the upload box.
 - Type in the search field to mark a quote; Enter and Shift+Enter step through the matches.
 - Paste quotes, one per line, in the right panel and point at one to see it on the page; click it for its next place.
 - Move the pointer over the page to see what was read on that line and whether it came from the text layer or OCR.
+- Open `resume-hidden.pdf` to see words a reader cannot see listed in the right panel and boxed where they sit.
 - Drag across words to select them (Ctrl or Cmd+C copies), or switch to "Drag a box" to read what is inside a rectangle.
 - Ctrl or Cmd with the wheel zooms; the thumbnails on the left jump to a page.
 - Point at a marked quote to see a note above it; the numbered pins beside a quote's places are buttons.
@@ -41,10 +42,10 @@ Words and their boxes come from the server's reading in every mode, so marks lan
 
 | Layer | For | Offers |
 |---|---|---|
-| HTTP API | any backend or agent | upload, the reading, page images, quotes to boxes, what was read inside a box, a page image with marks drawn in, a comparison of two documents |
-| `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
+| HTTP API | any backend or agent | upload, the reading, page images, quotes to boxes, what was read inside a box, a page image with marks drawn in, the words a document hides, a comparison of two documents |
+| `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `hiddenRuns`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
 | `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom, and pointer, drag, press and marks-under-pointer events |
-| `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, comparison marks, words on demand, who draws the pages |
+| `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, hidden-word marks, comparison marks, words on demand, who draws the pages |
 | `pagemark-react` | a React UI | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour |
 
 The viewer draws nothing of its own beyond marks. `viewer.attach(element, place, { placement })` holds any element the
@@ -94,12 +95,15 @@ curl -s -X POST "localhost:8787/api/documents/$ID/pages/0/marked" -H 'Content-Ty
 
 # what changed between two documents, with the boxes of each change on both
 curl -s "localhost:8787/api/compare?before=$EARLIER&after=$ID"
+
+# what the document says that a reader cannot see: each stretch of hidden words, its page, boxes and why
+curl -s "localhost:8787/api/documents/$ID/hidden"
 ```
 
 A marked page image is for a caller that looks at pictures, such as a model checking where its edit landed:
 
 - A mark is `rects` (boxes in page units), and optionally a `tone` (`focused`, `quote`, `added`, `removed`,
-  `selection`, `region`, `hover`; the viewer's default looks), a `color` as `#rrggbb` instead of a tone, and a `label`,
+  `selection`, `region`, `hover`, `hidden`; the viewer's default looks), a `color` as `#rrggbb` instead of a tone, and a `label`,
   a whole number from 0 to 999 drawn beside the mark where it covers no word if there is room.
 - `POST` takes `marks`, `quotes`, or both. `GET` takes `quote` as often as needed.
 - `scale` is how many pixels one page unit takes, 2 unless given. The answer's `Pagemark-Scale` header says what was
@@ -107,6 +111,32 @@ A marked page image is for a caller that looks at pictures, such as a model chec
   drawn, which is 0 when no quote was found on that page.
 - A request that makes no sense is answered with 400 and the reason; a page or document that is not there with 404.
   One picture takes at most 500 marks, 5,000 boxes and 200 quotes.
+
+## Words a reader cannot see
+
+A file can carry words that are not on the page a reader looks at: white print, print marked not to be painted, print
+with something painted over it, print off the edge of the page, print too small to read. They are read like any other
+words, so a quote can still be found among them, and each carries `hidden`: `"unseen"` when the drawn page shows
+nothing where the word sits, `"tiny"` when its box is under 2 units high. A page's `hiddenWords` says how many it has,
+`hiddenRuns(pages)` gathers them into stretches, and nothing is dropped: what to do about them is the caller's decision.
+
+It is judged by looking. Each page with a trusted text layer is drawn once and a word is seen when two points inside
+its box, or just around it, can be told apart. That takes about 3 ms a page (120 pages read in about 550 ms instead of
+230 ms) and needs no knowledge of how the word was hidden. Only words with a letter or a digit can be hidden, since
+real files carry bullets and separators that show nothing.
+
+Run over 344 real PDFs from a private collection, counting only: 6 files carry hidden words, 31 words in all (white print, print off the
+page, tiny print, print that draws as nothing). A second renderer, macOS's own, was asked about the same places: it
+agreed on every word taken for seen, and on the hidden ones in all but one file, whose print is so faint that the two
+renderers fall on either side of the line.
+
+## Scans that already carry words
+
+A scanner often saves the page as a picture with the words an OCR read written over it, marked not to be painted. Such
+a page is recognised (its text is unpainted and sits on something to see) and says so: `source` is `"layer"` and
+`sourceReason` is `"written by an earlier OCR"`. By default those words are believed, as any PDF reader's search
+believes them, so what that OCR misread stays misread. `scanLayers: "reread"` on `readDocument`, or
+`PAGEMARK_SCAN_LAYERS=reread` on the server, sets them aside and reads the picture again.
 
 ## Limits
 
@@ -197,14 +227,19 @@ How the viewer keeps the cost down:
 | `invoice-digital.pdf`, `agreement-digital.pdf` | Digital, with a table, a diagonal stamp and a page stored turned |
 | `invoice-garbled.pdf` | A text layer whose font map prints symbols for some letters |
 | `agreement-scan.pdf` | Page images with no text layer |
+| `agreement-scan-layer.pdf` | The same page images with an earlier OCR's words written over them, two of them misread |
+| `resume-hidden.pdf` | A resume with words hidden six ways, and a pale grey line that can be read |
 | `invoice-photo.jpg` | A tilted, blurred photograph of a page |
 | `newsletter-two-columns.pdf` | Two columns of text |
 
-Not made yet: a scan that carries an older OCR layer, and a digital page with words inside a picture.
+Not made yet: a digital page with words inside a picture.
 
 ## Known gaps
 
-- Text nobody can see (white, tiny or hidden behind a picture) is read like any other text.
+- A word hidden behind a photograph is taken for seen, since the photograph gives its place something to show.
+- Print fainter than about one part in eight is taken for unseen; a reader with sharp eyes might still make it out.
+- A page that cannot be drawn fails the reading, since looking for hidden words needs the page drawn.
+- A document read before hidden words were looked for has none flagged until it is read again.
 - Words inside a picture on a page whose text layer is trusted are missed.
 - A scan fed in sideways is read as it lies; nothing turns it upright.
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.

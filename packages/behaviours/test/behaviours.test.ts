@@ -10,6 +10,8 @@ import {
   comparisonMarks,
   createPageSource,
   describeLine,
+  hiddenMarks,
+  hiddenReason,
   hoveredLine,
   hoverMarks,
   loadReading,
@@ -126,9 +128,28 @@ test("the line under the pointer is marked and described", () => {
   assert.deepEqual(hoverMarks(PAGES, over), [{ id: "hover", page: 0, rects: [first.lines[1]?.box], tone: "hover" }]);
   assert.deepEqual(hoverMarks(PAGES, null), []);
 
-  assert.deepEqual(describeLine(PAGES, over), { page: 0, text: "Net thirty days", source: "layer", sourceReason: undefined, leastSure: null });
+  assert.deepEqual(describeLine(PAGES, over), { page: 0, text: "Net thirty days", source: "layer", sourceReason: undefined, leastSure: null, hiddenWords: 0 });
   assert.equal(describeLine(PAGES, { page: 1, line: 0 })?.leastSure, 81, "an OCR line says how sure its least sure word was");
   assert.equal(describeLine(PAGES, { page: 7, line: 0 }), null);
+});
+
+test("what a reader cannot see is marked where it sits, and a line says how much of it is hidden", () => {
+  const rects = [{ x: 50, y: 50, width: 90, height: 12 }];
+  const runs = [
+    { page: 0, firstWord: 0, lastWord: 1, hidden: "unseen" as const, text: "Total due", rects },
+    { page: 1, firstWord: 3, lastWord: 3, hidden: "tiny" as const, text: "you", rects },
+  ];
+  assert.deepEqual(hiddenMarks(runs), [
+    { id: "hidden-0", page: 0, rects, tone: "hidden" },
+    { id: "hidden-1", page: 1, rects, tone: "hidden" },
+  ]);
+  assert.deepEqual(runs.map(hiddenReason), ["nothing shows where it sits", "too small to read"]);
+
+  const first = PAGES[0];
+  assert.ok(first);
+  const withHidden = [{ ...first, words: first.words.map((word, index) => (index < 2 ? { ...word, hidden: "unseen" as const } : word)) }];
+  assert.equal(describeLine(withHidden, { page: 0, line: 0 })?.hiddenWords, 2);
+  assert.equal(describeLine(withHidden, { page: 0, line: 1 })?.hiddenWords, 0);
 });
 
 test("a drag across words selects them in reading order, whichever way it went", () => {

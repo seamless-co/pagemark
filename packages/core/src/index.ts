@@ -2,5 +2,7 @@ export type { Box, DocumentSummary, Line, Match, PageReading, PageSource, Readin
 export { findQuote, findQuoteOnPage, fold, MIN_FOLDED_QUOTE } from "./find.ts";
 export { lineAt, lineText, nearestWord, rangeRects, readRegion, wordRangeRects, wordRangeText } from "./locate.ts";
 export type { RegionReading } from "./locate.ts";
+export { hiddenRuns } from "./hidden.ts";
+export type { HiddenRun } from "./hidden.ts";
 export { compareReadings } from "./compare.ts";
 export type { Change, Span } from "./compare.ts";

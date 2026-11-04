@@ -95,6 +95,17 @@
   background: var(--pm-quote, rgb(120 220 150 / 0.45));
 }
 
+.pm-mark-hidden {
+  background: var(--pm-hidden, rgb(214 60 60 / 0.12));
+  box-shadow: 0 0 0 1.5px var(--pm-hidden-ring, rgb(214 60 60 / 0.85));
+  mix-blend-mode: normal;
+}
+
+.pm-mark-hidden.pm-mark-focused {
+  background: var(--pm-hidden-focused, rgb(214 60 60 / 0.32));
+  box-shadow: 0 0 0 3px var(--pm-hidden-ring, rgb(214 60 60 / 0.85));
+}
+
 .pm-attached-layer {
   position: absolute;
   inset: 0;

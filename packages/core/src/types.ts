@@ -17,6 +17,11 @@ export type Word = {
   end: number;
   /** NOTE: how sure OCR was of the word, from 0 to 100; absent for a word taken from the text layer. */
   confidence?: number;
+  /**
+   * NOTE: why a reader cannot see the word though the file carries it: "unseen" when the page shows nothing where it
+   * sits, "tiny" when it is too small to read. Absent for a word a reader can see.
+   */
+  hidden?: "unseen" | "tiny";
 };
 
 export type Line = {
@@ -30,8 +35,10 @@ export type PageReading = {
   width: number;
   height: number;
   source: PageSource;
-  /** NOTE: why a page was read by OCR, in words a reader can be shown. */
+  /** NOTE: what is worth knowing about where the words came from, in words a reader can be shown: why OCR read the page, or that its text layer is an earlier OCR's. */
   sourceReason?: string;
+  /** NOTE: how many of the page's words a reader cannot see; absent when they can see every one. */
+  hiddenWords?: number;
   /** NOTE: the page's words joined by spaces and its lines by line breaks. */
   text: string;
   words: Word[];

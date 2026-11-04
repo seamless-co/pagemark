@@ -1,5 +1,6 @@
 export { changeMarkId, changeNote, changeOf, changeSummary, comparisonMarks } from "./comparison.ts";
 export type { Side } from "./comparison.ts";
+export { HIDDEN_MARKS, hiddenMarks, hiddenReason } from "./hidden.ts";
 export { describeLine, hoveredLine, hoverMarks } from "./hover.ts";
 export type { HoveredLine, LineDescription } from "./hover.ts";
 export { markOrder, matchMarks } from "./marks.ts";

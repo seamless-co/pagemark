@@ -14,6 +14,8 @@ export type PdfChar = {
   bottom: number;
   /** NOTE: true when the file gives no usable letter for the character, the sign of a broken font map. */
   hasMapError: boolean;
+  /** NOTE: true when the file says not to paint the character, as an OCR does with the words it writes over a scan. An engine that cannot tell leaves it out. */
+  isUnpainted?: boolean;
 };
 
 export type PdfPageText = { width: number; height: number; chars: PdfChar[] };

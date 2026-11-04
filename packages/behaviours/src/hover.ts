@@ -23,6 +23,8 @@ export type LineDescription = {
   sourceReason?: string;
   /** NOTE: the lowest confidence OCR gave any word of the line, or null for a line taken from the text layer. */
   leastSure: number | null;
+  /** NOTE: how many of the line's words a reader cannot see. */
+  hiddenWords: number;
 };
 
 export function describeLine(pages: ReadonlyArray<PageReading>, hovered: HoveredLine | null): LineDescription | null {
@@ -30,8 +32,10 @@ export function describeLine(pages: ReadonlyArray<PageReading>, hovered: Hovered
   const line = hovered && page ? page.lines[hovered.line] : undefined;
   if (!hovered || !page || !line) return null;
   let leastSure: number | null = null;
+  let hiddenWords = 0;
   for (const word of page.words.slice(line.firstWord, line.lastWord + 1)) {
     if (word.confidence !== undefined) leastSure = Math.min(leastSure ?? 100, word.confidence);
+    if (word.hidden) hiddenWords += 1;
   }
-  return { page: hovered.page, text: lineText(page, hovered.line), source: page.source, sourceReason: page.sourceReason, leastSure };
+  return { page: hovered.page, text: lineText(page, hovered.line), source: page.source, sourceReason: page.sourceReason, leastSure, hiddenWords };
 }

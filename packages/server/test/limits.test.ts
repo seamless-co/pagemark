@@ -162,14 +162,20 @@ test("a page the engine gives up on fails the document with the reason", async (
 
 test("a picture the engine gives up on is answered with the reason, and the next request starts afresh", async () => {
   let opened = 0;
+  let isRead = false;
+  /** NOTE: reading a page draws it once, to look for words nobody can see, so the engine gives up only once the reading is done. */
   const givesUpDrawing: PdfEngine = async (data) => {
     opened += 1;
     const pdf = await openPdf(data);
-    return { ...pdf, drawPage: () => Promise.reject(new EngineStopped("The PDF engine took longer than 30 seconds on page 1 and was stopped.")) };
+    return {
+      ...pdf,
+      drawPage: async (index, scale) => (isRead ? Promise.reject(new EngineStopped("The PDF engine took longer than 30 seconds on page 1 and was stopped.")) : pdf.drawPage(index, scale)),
+    };
   };
   const { app } = server({ openPdf: givesUpDrawing });
   const invoice = await upload(app, "invoice-digital.pdf");
   assert.equal(invoice.status, "ready");
+  isRead = true;
   const openedToRead = opened;
 
   const first = await app.request(`/api/documents/${invoice.id}/pages/0/image`);

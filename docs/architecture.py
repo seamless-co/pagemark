@@ -47,7 +47,7 @@ text(RX, 186, "READING AND DRAWING", 12, 700, "#6a6d78", extra='letter-spacing="
 layer(LX, 198, LW, 100, "BINDINGS", "pagemark-react · thin wrappers, no logic of their own")
 row(LX + 16, 232, LW - 32, 54, [("React", ("viewer, attachment and", "one hook per behaviour")), ("Vue, Angular, plain pages", ("wrap the same behaviours",), True)])
 layer(LX, 322, LW, 150, "BEHAVIOURS", "pagemark-behaviours · no framework, tested without a browser")
-row(LX + 16, 356, LW - 32, 46, ["Search and step", "Hover a line", "Select and copy", "Read a box"])
+row(LX + 16, 356, LW - 32, 46, ["Search", "Hover a line", "Select", "Read a box", "Hidden words"])
 row(LX + 16, 410, LW - 32, 46, ["Quote list", "Compare marks", "Words on demand", "Picture source"])
 layer(LX, 496, LW, 130, "VIEWER", "pagemark-viewer · four parts and one composer")
 row(LX + 16, 530, LW - 32, 82, [("Viewport", ("zoom, scroll, fit,", "page to screen")), ("Pictures", ("small, then sharp;", "far pages unload")), ("Layers", ("marks and", "attachments")), ("Pointer", ("hover, press,", "drag"))])
@@ -55,8 +55,8 @@ row(LX + 16, 530, LW - 32, 82, [("Viewport", ("zoom, scroll, fit,", "page to scr
 layer(RX, 198, RW, 100, "DELIVERY", "pagemark-server · pagemark-browser")
 row(RX + 16, 232, RW - 32, 54, [("HTTP API", ("documents, words, pictures,", "find, compare")), ("Documents", ("read on upload; keep the", "reading and drawn pictures")), ("Browser worker", ("draws pages on the", "reader's own machine"))])
 layer(RX, 322, RW, 150, "READER", "pagemark-reader · turns a file into a reading")
-steps = [("convert", ("if needed",)), ("open", ("the file",)), ("text", ("layer",)), ("trust", ("check",)), ("OCR", ("if needed",)), ("reading", ("returned",))]
-gap = 16; cw = (RW - 32 - gap * (len(steps) - 1)) / len(steps)
+steps = [("convert", ("if needed",)), ("open", ("the file",)), ("text", ("layer",)), ("trust", ("check",)), ("hidden", ("words",)), ("OCR", ("if needed",)), ("reading", ("returned",))]
+gap = 12; cw = (RW - 32 - gap * (len(steps) - 1)) / len(steps)
 for i, s in enumerate(steps):
     x = RX + 16 + i * (cw + gap)
     chip(x, 356, cw, 46, *parts(s))

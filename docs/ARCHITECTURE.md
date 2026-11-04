@@ -22,14 +22,14 @@ The diagram is generated: edit `docs/architecture.py` and run it to rewrite `arc
 | Layer | Package | Holds |
 |---|---|---|
 | Bindings | `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and one hook per behaviour |
-| Behaviours | `pagemark-behaviours` | Search, hover, selection, read a box, quote list, comparison marks, words on demand, picture source |
+| Behaviours | `pagemark-behaviours` | Search, hover, selection, read a box, hidden-word marks, quote list, comparison marks, words on demand, picture source |
 | Viewer | `pagemark-viewer` | Viewport, pictures, layers and pointer, composed by `createViewer` |
 | Delivery | `pagemark-server` | The HTTP API, `createDocuments`, which reads on upload and keeps readings and pictures in a store, and page images with marks drawn in for callers with no viewer |
 | Delivery | `pagemark-browser` | A worker that draws a PDF's pages, and reads its text layer, in the reader's own browser |
-| Reader | `pagemark-reader` | The seams' shapes, text layer to words, the trust check, and `readDocument` |
+| Reader | `pagemark-reader` | The seams' shapes, text layer to words, the trust check, the look for hidden words, and `readDocument` |
 | Seams | `pagemark-engine` | PDFium behind the `PdfEngine` shape, in the caller's thread, or with `pagemark-engine/isolated` in a thread of its own that is ended when a page takes too long |
 | Seams | `pagemark-ocr-tesseract` | Tesseract behind the `OcrEngine` shape |
-| Core | `pagemark-core` | The reading format, find a quote, locate, compare |
+| Core | `pagemark-core` | The reading format, find a quote, locate, compare, gather hidden words |
 
 Only an application chooses implementations: `packages/server/src/main.ts` is the one place that names PDFium,
 Tesseract and the folder store.
@@ -70,6 +70,7 @@ browser, which is how `packages/behaviours/test` checks them. `pagemark-react` w
 | Select and copy | a reading and a drag | the selected words, their text and their mark | `useSelection` |
 | Read a box | a reading and a drag | the box, the words inside it, their marks | `useRegion` |
 | Compare | two readings | the changes and each side's marks | `useComparison` |
+| Hidden words | a reading | every stretch of words a reader cannot see, and a mark for each | `useHiddenWords` |
 | Quote list | a reading and quotes, one per line | every place each quote occurs | none; `locateQuotes` is one call |
 
 Notes and pins need no behaviour: they are attachments a caller renders itself. A comparison screen is not shipped

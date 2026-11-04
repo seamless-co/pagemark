@@ -23,9 +23,17 @@ _Avoid_: Origin, method, engine
 The decision, made page by page, whether a text layer can be used or the page must be read by OCR instead.
 _Avoid_: Validation, quality gate, garbled check
 
+**Scan layer**:
+A text layer that an earlier OCR wrote over a picture of the page, so its words are someone else's reading of it.
+_Avoid_: Searchable PDF, sandwich PDF, OCR layer
+
 **Word**:
 The smallest piece of a reading that has a box: a run of characters with no space inside it.
 _Avoid_: Token, span, run
+
+**Hidden word**:
+A word a file carries that a reader cannot see: the page shows nothing where it sits, or it is too small to read.
+_Avoid_: Invisible text, white text, keyword stuffing
 
 **Line**:
 The words that sit side by side on one row of a page.

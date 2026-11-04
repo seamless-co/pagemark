@@ -344,7 +344,8 @@ body,
   resize: vertical;
 }
 
-.quotes {
+.quotes,
+.runs {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -353,7 +354,8 @@ body,
   list-style: none;
 }
 
-.quotes button {
+.quotes button,
+.runs button {
   display: block;
   width: 100%;
   padding: 7px 10px;
@@ -379,7 +381,13 @@ body,
   color: #9b1c1c;
 }
 
-.quotes .name {
+.runs button:hover,
+.runs button[aria-current="true"] {
+  background: #fbe3e3;
+}
+
+.quotes .name,
+.runs .name {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
