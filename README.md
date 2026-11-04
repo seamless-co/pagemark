@@ -12,6 +12,8 @@ pnpm fixtures   # writes made-up PDFs and a picture to fixtures/out
 pnpm dev        # server on http://localhost:8787, demo on http://localhost:5183
 pnpm test       # the layers, the behaviours, and every made-up file's words and boxes
 pnpm check:browser   # with `pnpm dev` running: drives the demo in a browser and checks what a reader would see
+pnpm build:package   # builds the browser-side parts into one tarball, dist/pagemark-<version>.tgz
+pnpm check:package   # installs that tarball in a fresh project elsewhere, type-checks, builds and runs it
 ```
 
 Open the demo and drop a PDF, PNG or JPEG on the upload box.
@@ -96,6 +98,34 @@ do is read a scan: such a page comes back with no words and `unread` saying why,
 
 What has to be served: the application's own files, and `pdfium.wasm` from the `@hyzyla/pdfium` package (5.3 MB,
 2.5 MB compressed). `openLocalPdf` hands the bytes it is given to its worker, so pass a copy to keep them.
+
+## Using it from another project
+
+`pnpm build:package` writes `dist/pagemark-<version>.tgz`: the parts that run in a browser as plain JavaScript modules with
+type declarations, in one package. A project pins it by file or address, with nothing linked to this folder:
+
+```json
+{ "dependencies": { "pagemark": "file:vendor/pagemark-0.1.0.tgz", "@hyzyla/pdfium": "3.0.0" } }
+```
+
+```ts
+import { findQuote } from "pagemark/core";
+import { localReading, openLocalPdf } from "pagemark/browser";
+import { PagemarkViewer, useReading } from "pagemark/react";
+import "pagemark/viewer.css";
+```
+
+Its parts are `pagemark/core`, `/browser`, `/viewer`, `/behaviours`, `/react`, and `/reader` and `/engine`, which the
+browser part is built on. It depends on `@hyzyla/pdfium` at an exact version, and on React only if `pagemark/react`
+is used. A project that wants the address of `pdfium.wasm` from its own bundler lists `@hyzyla/pdfium` itself, at
+that same version, as above.
+
+It is one package with a path for each part, and not a package for each part, because parts that depend on each other
+by name would be looked up in the public registry by whoever installs them, and those names are not ours there.
+
+`pnpm check:package` is the proof that it can be pinned: a fresh project in a folder of its own installs the tarball
+with npm, type-checks against the declarations with library checks on, builds with its own bundler, and the built
+files, served by a plain file server, open, read, search and mark a PDF while asking no other machine for anything.
 
 ## For a caller with no browser
 
@@ -282,8 +312,8 @@ Not made yet: a digital page with words inside a picture.
 - Words inside a picture on a page whose text layer is trusted are missed.
 - A scan fed in sideways is read as it lies; nothing turns it upright.
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
-- The packages export their TypeScript source and are not built or published, so only a project that can link to
-  this folder and bundle TypeScript can use them today.
+- The tarball holds the browser side only. Reading with OCR and the HTTP server are not packaged, the tarball is not
+  published anywhere, and it is marked private until its name is settled.
 - A selection cannot run from one page onto the next.
 - On a touch screen words cannot be selected and a box cannot be dragged, since one finger scrolls. Touch was tried
   with touches sent to desktop Chromium, not on a phone or a tablet.

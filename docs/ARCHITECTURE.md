@@ -31,6 +31,10 @@ The diagram is generated: edit `docs/architecture.py` and run it to rewrite `arc
 | Seams | `pagemark-ocr-tesseract` | Tesseract behind the `OcrEngine` shape |
 | Core | `pagemark-core` | The reading format, find a quote, locate, compare, gather hidden words |
 
+The parts that run in a browser (core, reader, engine, browser, viewer, behaviours, react) are also built into one
+package, `pagemark`, with a path for each, by `scripts/pack.ts`; `scripts/check-package.ts` installs it in a project
+elsewhere to prove it stands alone.
+
 Only an application chooses implementations: `packages/server/src/main.ts` is the one place that names PDFium,
 Tesseract and the folder store.
 

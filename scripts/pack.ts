@@ -1,0 +1,80 @@
+import { execFileSync } from "node:child_process";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const EMIT = path.join(ROOT, "dist/emit");
+const PACKAGE = path.join(ROOT, "dist/package");
+
+/** NOTE: what runs in a browser, and so what goes in the package. Reading with OCR, the HTTP server and the engine's own thread need Node and stay out. */
+const PARTS = ["core", "reader", "engine", "browser", "viewer", "behaviours", "react"] as const;
+const BETWEEN_PARTS = new RegExp(`(["'])pagemark-(${PARTS.join("|")})\\1`, "g");
+const OWN_FILE = /(["'])(\.\.?\/[^"']+)\.tsx?\1/g;
+
+const README = `# pagemark
+
+Locates text on PDF pages and marks it, in the browser. Built from the pagemark workspace; see its README for what each
+part does.
+
+\`\`\`ts
+import { findQuote } from "pagemark/core";
+import { localReading, openLocalPdf } from "pagemark/browser";
+import { PagemarkViewer, useReading } from "pagemark/react";
+import "pagemark/viewer.css";
+\`\`\`
+
+Parts: \`pagemark/core\`, \`pagemark/browser\`, \`pagemark/viewer\`, \`pagemark/behaviours\`, \`pagemark/react\`, and
+\`pagemark/reader\` and \`pagemark/engine\`, which the browser part is built on.
+
+\`openLocalPdf\` needs the address of \`pdfium.wasm\`. The file is in the \`@hyzyla/pdfium\` package at
+\`dist/pdfium.wasm\`, at the exact version this package depends on; serve that file and pass its address.
+`;
+
+/**
+ * NOTE: builds the parts that run in a browser into one package another project can pin: plain JavaScript modules
+ * with type declarations, in one tarball, depending only on what is published elsewhere.
+ * TRADEOFF: one package with a path for each part, and not one package for each part. Parts that depend on each
+ * other by name would be looked up in the public registry by whoever installs them, where the names are not ours.
+ */
+export async function pack(): Promise<string> {
+  await rm(EMIT, { recursive: true, force: true });
+  await rm(PACKAGE, { recursive: true, force: true });
+  execFileSync("npx", ["tsc", "-p", "tsconfig.pack.json"], { cwd: ROOT, stdio: "inherit" });
+
+  for (const part of PARTS) {
+    const from = path.join(EMIT, part, "src");
+    const to = path.join(PACKAGE, part);
+    await mkdir(to, { recursive: true });
+    for (const name of await readdir(from)) {
+      const text = await readFile(path.join(from, name), "utf8");
+      await writeFile(path.join(to, name), text.replace(BETWEEN_PARTS, (_, quote: string, other: string) => `${quote}../${other}/index.js${quote}`).replace(OWN_FILE, "$1$2.js$1"));
+    }
+  }
+  await cp(path.join(ROOT, "packages/viewer/src/viewer.css"), path.join(PACKAGE, "viewer/viewer.css"));
+
+  const workspace = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8")) as { version: string };
+  const engine = JSON.parse(await readFile(path.join(ROOT, "packages/engine/package.json"), "utf8")) as { dependencies: Record<string, string> };
+  const manifest = {
+    name: "pagemark",
+    version: workspace.version,
+    /** NOTE: kept private so the tarball can be pinned but not published by accident before its name is settled. */
+    private: true,
+    type: "module",
+    sideEffects: ["*.css"],
+    exports: {
+      ...Object.fromEntries(PARTS.map((part) => [`./${part}`, { types: `./${part}/index.d.ts`, default: `./${part}/index.js` }])),
+      "./viewer.css": "./viewer/viewer.css",
+    },
+    dependencies: { "@hyzyla/pdfium": engine.dependencies["@hyzyla/pdfium"] },
+    peerDependencies: { react: ">=18", "react-dom": ">=18" },
+    peerDependenciesMeta: { react: { optional: true }, "react-dom": { optional: true } },
+  };
+  await writeFile(path.join(PACKAGE, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  await writeFile(path.join(PACKAGE, "README.md"), README);
+
+  const [packed] = JSON.parse(execFileSync("npm", ["pack", "--json", "--pack-destination", path.join(ROOT, "dist")], { cwd: PACKAGE, encoding: "utf8" })) as Array<{ filename: string }>;
+  if (!packed) throw new Error("npm did not say what it packed.");
+  return path.join(ROOT, "dist", packed.filename);
+}
+
+if (process.argv[1] === import.meta.filename) console.log(`packed ${await pack()}`);

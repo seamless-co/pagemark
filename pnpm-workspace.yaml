@@ -1,3 +1,7 @@
 packages:
   - packages/*
   - apps/*
+
+# NOTE: tesseract.js runs a script on install only to print a request for donations; it needs no build, so pnpm is told not to run it and stops reporting it as a build skipped by mistake.
+allowBuilds:
+  tesseract.js: false
