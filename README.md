@@ -22,6 +22,8 @@ Open the demo and drop a PDF, PNG or JPEG on the upload box.
 - Open `resume-hidden.pdf` to see words a reader cannot see listed in the right panel and boxed where they sit.
 - Drag across words to select them (Ctrl or Cmd+C copies), or switch to "Drag a box" to read what is inside a rectangle.
 - Ctrl or Cmd with the wheel zooms; the thumbnails on the left jump to a page.
+- On a touch screen one finger scrolls, two fingers zoom about the place between them, and a tap shows what was read
+  on a line or presses the mark under it.
 - Point at a marked quote to see a note above it; the numbered pins beside a quote's places are buttons.
 - Choose an earlier version in "Compare with" to see both side by side, with every change listed and marked.
 
@@ -260,6 +262,8 @@ Not made yet: a digital page with words inside a picture.
 - A scan fed in sideways is read as it lies; nothing turns it upright.
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
 - A selection cannot run from one page onto the next.
+- On a touch screen words cannot be selected and a box cannot be dragged, since one finger scrolls. Touch was tried
+  with touches sent to desktop Chromium, not on a phone or a tablet.
 - A quote over a page break is not found when a heading that appears on that one page only stands in between, or when
   the quote runs over more than one break.
 - When a match over a page break is in focus, only its part on the first page is drawn as focused.

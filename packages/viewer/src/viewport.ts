@@ -132,6 +132,45 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     applyZoom(zoom * Math.exp(-delta * 0.01), { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
   };
 
+  /** NOTE: two fingers down: how far apart they were and the zoom at that moment, and where the middle between them was last. */
+  let pinch: { distance: number; zoom: number; x: number; y: number } | null = null;
+
+  const between = (event: TouchEvent) => {
+    const [a, b] = [event.touches[0], event.touches[1]];
+    if (!a || !b) return null;
+    const bounds = scroll.getBoundingClientRect();
+    return { distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - bounds.left, y: (a.clientY + b.clientY) / 2 - bounds.top };
+  };
+
+  const onTouchStart = (event: TouchEvent) => {
+    const span = event.touches.length === 2 ? between(event) : null;
+    pinch = span && span.distance > 0 ? { ...span, zoom } : null;
+  };
+
+  /**
+   * NOTE: two fingers zoom about the place between them, and carry the pages along when they move together. One
+   * finger is left to the browser, which scrolls.
+   * CONSTRAINT: the browser's own two-finger zoom is turned off with `touch-action` in the stylesheet, and its
+   * two-finger scroll by cancelling the move; a move it will not let be cancelled is one it is already scrolling.
+   */
+  const onTouchMove = (event: TouchEvent) => {
+    const span = pinch && event.touches.length === 2 ? between(event) : null;
+    if (!pinch || !span) return;
+    if (event.cancelable) {
+      event.preventDefault();
+      scroll.scrollLeft -= span.x - pinch.x;
+      scroll.scrollTop -= span.y - pinch.y;
+    }
+    pinch.x = span.x;
+    pinch.y = span.y;
+    isFitToWidth = false;
+    applyZoom(pinch.zoom * (span.distance / pinch.distance), { x: span.x, y: span.y });
+  };
+
+  const onTouchEnd = (event: TouchEvent) => {
+    if (event.touches.length < 2) pinch = null;
+  };
+
   const onScroll = () => {
     lastScrollAt = performance.now();
     if (scrollFrame) return;
@@ -149,6 +188,10 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   resizeObserver.observe(scroll);
   scroll.addEventListener("wheel", onWheel, { passive: false });
   scroll.addEventListener("scroll", onScroll, { passive: true });
+  scroll.addEventListener("touchstart", onTouchStart, { passive: true });
+  scroll.addEventListener("touchmove", onTouchMove, { passive: false });
+  scroll.addEventListener("touchend", onTouchEnd, { passive: true });
+  scroll.addEventListener("touchcancel", onTouchEnd, { passive: true });
 
   zoom = fitZoom();
   layout();
@@ -217,6 +260,10 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       cancelAnimationFrame(scrollFrame);
       resizeObserver.disconnect();
       scroll.removeEventListener("wheel", onWheel);
+      scroll.removeEventListener("touchstart", onTouchStart);
+      scroll.removeEventListener("touchmove", onTouchMove);
+      scroll.removeEventListener("touchend", onTouchEnd);
+      scroll.removeEventListener("touchcancel", onTouchEnd);
       scroll.removeEventListener("scroll", onScroll);
     },
   };

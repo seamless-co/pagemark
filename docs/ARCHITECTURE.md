@@ -51,10 +51,10 @@ Tesseract and the folder store.
 
 | Part | Owns | Others may ask it |
 |---|---|---|
-| Viewport | page layout, zoom, fit, scroll position | where a place is on screen, which page a point is on, bring a place into view |
+| Viewport | page layout, zoom by wheel or two fingers, fit, scroll position | where a place is on screen, which page a point is on, bring a place into view |
 | Pictures | which picture each page shows, small then sharp, unloading | nothing; it listens to the viewport |
 | Layers | marks by named layer, attachments over or beside a place | which marks are under a point |
-| Pointer | hover, press and drag, reported in page units | nothing; it uses the viewport and layers |
+| Pointer | hover, press by click or tap, and drag, reported in page units | nothing; it uses the viewport and layers |
 
 ## The behaviours
 
@@ -84,7 +84,7 @@ either; `apps/demo/src/compare.tsx` builds one from two viewers, `useComparison`
 | Another OCR, or more languages | An OCR package; nothing else changes |
 | Masking sensitive regions | A step in the reader that runs before any picture is drawn or stored |
 | Drawing only the part on screen at deep zoom | The Pictures part and the picture source |
-| Touch gestures | The Pointer part |
+| Selecting with a finger | The Pointer part |
 | Rotate, fit to page | The Viewport part |
 | Writing marks into the PDF itself | A composer package beside the reader, using the engine |
 | A bucket instead of a folder | A storage package |

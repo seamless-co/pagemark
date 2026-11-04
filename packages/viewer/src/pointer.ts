@@ -5,13 +5,16 @@ import type { PagePoint, ViewerOptions } from "./types.ts";
 import type { Viewport } from "./viewport.ts";
 
 const DRAG_THRESHOLD_PX = 4;
+/** NOTE: a finger that comes down and lifts again within this distance and this long has tapped; further or longer, it scrolled or rested. */
+const TAP_MOVE_PX = 10;
+const TAP_MS = 500;
 
 /**
  * NOTE: owns what the pointer does over the pages and reports it in page units: where it is, which marks it is over, a
  * press, and a drag held inside the page it started on. It decides nothing about what those mean.
  */
 export type Pointer = {
-  /** NOTE: reports again where the pointer is, for when the pages moved under a pointer that did not. */
+  /** NOTE: reports again where the pointer is, for when the pages moved under a pointer that did not. A finger is gone once it has tapped, so its place is forgotten. */
   report(): void;
   destroy(): void;
 };
@@ -23,6 +26,9 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
   let frame = 0;
   let last: { clientX: number; clientY: number } | null = null;
   let press: { pointerId: number; clientX: number; clientY: number; start: PagePoint; isDragging: boolean } | null = null;
+  /** NOTE: a finger that is down and has not yet moved or stayed too long to be a tap. One finger drags nothing: it scrolls, which the browser does. */
+  let finger: { pointerId: number; clientX: number; clientY: number; downAt: number } | null = null;
+  let isLastFromFinger = false;
   let marksUnder = "";
 
   const report = () => {
@@ -48,8 +54,12 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
   };
 
   const onDown = (event: PointerEvent) => {
-    if (event.button !== 0 || event.pointerType === "touch") return;
     if (event.target instanceof Element && event.target.closest(".pm-float, .pm-attached")) return;
+    if (event.pointerType === "touch") {
+      finger = event.isPrimary ? { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, downAt: event.timeStamp } : null;
+      return;
+    }
+    if (event.button !== 0) return;
     const start = viewport.pointAt(event.clientX, event.clientY);
     if (!start) return;
     press = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, start, isDragging: false };
@@ -57,6 +67,8 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
   };
 
   const onMove = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
+    isLastFromFinger = false;
     last = { clientX: event.clientX, clientY: event.clientY };
     if (!press || press.pointerId !== event.pointerId) {
       reportSoon();
@@ -72,7 +84,23 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
     options.onDrag?.({ phase: "move", page: press.start.page, from, to: dragTo(press.start, event.clientX, event.clientY) });
   };
 
+  const onTap = (event: PointerEvent) => {
+    const tapped = finger;
+    finger = null;
+    if (event.type !== "pointerup" || !tapped || tapped.pointerId !== event.pointerId) return;
+    if (event.timeStamp - tapped.downAt > TAP_MS || Math.hypot(event.clientX - tapped.clientX, event.clientY - tapped.clientY) > TAP_MOVE_PX) return;
+    const point = viewport.pointAt(event.clientX, event.clientY);
+    last = point ? { clientX: event.clientX, clientY: event.clientY } : null;
+    isLastFromFinger = true;
+    if (point) options.onPress?.(point, layers.marksAt(point));
+    reportSoon();
+  };
+
   const onUp = (event: PointerEvent) => {
+    if (event.pointerType === "touch") {
+      onTap(event);
+      return;
+    }
     if (!press || press.pointerId !== event.pointerId) return;
     const ended = press;
     press = null;
@@ -86,7 +114,8 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
     reportSoon();
   };
 
-  const onLeave = () => {
+  const onLeave = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
     last = null;
     reportSoon();
   };
@@ -98,7 +127,10 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
   scroll.addEventListener("pointerleave", onLeave);
 
   return {
-    report,
+    report() {
+      if (isLastFromFinger) last = null;
+      report();
+    },
 
     destroy() {
       cancelAnimationFrame(frame);

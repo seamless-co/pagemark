@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { type Browser, chromium, type Locator, type Page } from "playwright";
+import { type Browser, type CDPSession, chromium, type Locator, type Page } from "playwright";
 
 import { type Box, findQuote, lineText, type Reading, wordRangeText } from "../packages/core/src/index.ts";
 
@@ -100,8 +100,8 @@ const failures: string[] = [];
 let browser: Browser;
 let ids: Map<string, string>;
 
-async function check(name: string, run: (page: Page) => Promise<void>): Promise<void> {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+async function check(name: string, run: (page: Page) => Promise<void>, device: { hasTouch?: boolean } = {}): Promise<void> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, ...device });
   const page = await context.newPage();
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(String(error)));
@@ -240,6 +240,87 @@ await check("a quote that runs over a page break is one match, marked on both pa
   const [foot, first] = await boxesOf(page, ['.pm-page[data-page="0"]', '.pm-page[data-page="0"] [data-mark-id="match-0"]']);
   assert.ok(foot && first && first.y + first.height < foot.y + foot.height * 0.5, "the first part is in the page's text, not at its foot");
 });
+
+const touchSessions = new WeakMap<Page, Promise<CDPSession>>();
+
+/**
+ * NOTE: fingers on the screen, sent the way a touch screen sends them; each entry of `fingers` is one finger's place.
+ * CONSTRAINT: a gesture has to stay on one session from its first touch to its last.
+ */
+async function touch(page: Page, type: "touchStart" | "touchMove" | "touchEnd", fingers: ReadonlyArray<{ x: number; y: number }>): Promise<void> {
+  const session = touchSessions.get(page) ?? page.context().newCDPSession(page);
+  touchSessions.set(page, session);
+  await (await session).send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, id) => ({ x: Math.round(finger.x), y: Math.round(finger.y), id })) });
+}
+
+async function scrollTop(page: Page): Promise<number> {
+  return page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTop ?? 0);
+}
+
+await check(
+  "on a touch screen, a tap shows what was read there and presses the mark under it",
+  async (page) => {
+    const id = await open(page, "agreement-scan.pdf");
+    const read = await reading(id);
+    const first = read.pages[0];
+    const line = first?.lines[4];
+    assert.ok(first && line);
+    await page.waitForTimeout(600);
+    const at = await onScreen(page, 0, first.width, line.box);
+    await page.touchscreen.tap(at.x + at.width / 3, at.y + at.height / 2);
+    await page.waitForTimeout(400);
+    assert.ok((await panel(page, "Under the pointer")).includes(squash(lineText(first, 4))), "the tapped line is read back");
+    assert.equal(await page.locator(".pm-mark-hover").count(), 1);
+
+    await page.fill(".panel textarea", "twelve months");
+    await page.hover(".quotes li:nth-child(1) button");
+    await page.waitForTimeout(900);
+    const second = await boxOf(page.locator('[data-mark-id="quote-0-1"]').first());
+    await page.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
+    await page.waitForTimeout(400);
+    assert.match(squash(await page.locator(".quotes li:nth-child(1) button").innerText()), /2 of 4/, "tapping a quote's second place makes it the one in hand");
+  },
+  { hasTouch: true },
+);
+
+await check(
+  "on a touch screen, two fingers zoom about the place between them and one finger scrolls without selecting",
+  async (page) => {
+    await open(page, "agreement-digital.pdf");
+    await page.fill('input[type="search"]', "hourly rate");
+    await waitForCount(page, "1 of 3");
+    await page.waitForTimeout(900);
+    const [before] = await boxesOf(page, ['[data-mark-id="match-0"]']);
+    assert.ok(before);
+    const centre = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+    const zoomBefore = Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10);
+
+    const spread = (by: number) => [
+      { x: centre.x - 40 - by, y: centre.y },
+      { x: centre.x + 40 + by, y: centre.y },
+    ];
+    await touch(page, "touchStart", spread(0));
+    for (let step = 1; step <= 8; step += 1) await touch(page, "touchMove", spread(step * 5));
+    await touch(page, "touchEnd", []);
+    await page.waitForTimeout(600);
+    const zoomAfter = Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10);
+    assert.ok(zoomAfter > zoomBefore * 1.7 && zoomAfter < zoomBefore * 2.3, `fingers twice as far apart double the zoom: ${zoomBefore}% to ${zoomAfter}%`);
+    const [after] = await boxesOf(page, ['[data-mark-id="match-0"]']);
+    assert.ok(after);
+    const moved = Math.hypot(after.x + after.width / 2 - centre.x, after.y + after.height / 2 - centre.y);
+    assert.ok(moved <= 12, `the words between the fingers stayed between them: moved ${Math.round(moved)} px`);
+
+    const top = await scrollTop(page);
+    await touch(page, "touchStart", [{ x: 700, y: 650 }]);
+    for (let step = 1; step <= 10; step += 1) await touch(page, "touchMove", [{ x: 700, y: 650 - step * 30 }]);
+    await touch(page, "touchEnd", []);
+    await page.waitForTimeout(500);
+    assert.ok((await scrollTop(page)) > top + 150, "one finger moved the pages");
+    assert.equal(await page.locator(".pm-mark-selection").count(), 0, "and selected nothing");
+    assert.equal(Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10), zoomAfter, "nor zoomed");
+  },
+  { hasTouch: true },
+);
 
 await check("pasted quotes are counted, and a missing one says so", async (page) => {
   await open(page, "agreement-scan.pdf");
