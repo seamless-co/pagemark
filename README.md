@@ -76,6 +76,27 @@ const hover = useHoverLine(pages);
 
 Another framework wraps the same functions from `pagemark-behaviours`; none of them knows React.
 
+## With no server at all
+
+An application that ships as static files can do everything but OCR in the browser. `http://localhost:5183/local.html`
+is that application in 140 lines (`apps/demo/src/local.tsx`): choose a PDF and it is opened, drawn, read, searched and
+marked by the page alone; the browser check asserts it asks the server for nothing, and the built page works from any
+static file server.
+
+```ts
+const pdf = await openLocalPdf(await file.arrayBuffer(), { wasmUrl });   // pagemark-browser; wasmUrl is where pdfium.wasm is served
+const source = localReading(pdf, { id: file.name, name: file.name });   // the shape useReading and loadReading take
+const { reading, sizes, loadRest } = useReading(source);                 // pagemark-react
+// pdf.imageUrl and pdf.releaseImage go to the viewer; findQuote, compareReadings and hiddenRuns work on reading.pages
+```
+
+Each page is read by the same function the server uses (`readLayerPage` in `pagemark-reader`), so the words, the
+boxes, the hidden-word flags and the note on an earlier OCR's layer are the same in both places. What a browser cannot
+do is read a scan: such a page comes back with no words and `unread` saying why, for the application to show.
+
+What has to be served: the application's own files, and `pdfium.wasm` from the `@hyzyla/pdfium` package (5.3 MB,
+2.5 MB compressed). `openLocalPdf` hands the bytes it is given to its worker, so pass a copy to keep them.
+
 ## For a caller with no browser
 
 An agent, a script or another backend works over HTTP alone. `$ID` is the `id` an upload answers with.
@@ -187,11 +208,11 @@ page the same, and the server's own thread never pauses longer than 4 ms where i
 | `packages/engine` | PDFium behind the reader's `PdfEngine` shape: reads a page's characters and draws pages, in Node and in a browser worker; `pagemark-engine/isolated` runs it in a thread of its own with a time limit |
 | `packages/ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape |
 | `packages/server` | The HTTP API, documents kept in a store (a folder under `.data/` by default), page images with marks drawn in, and the one file that chooses the engines |
-| `packages/browser` | Opens a PDF in the browser itself: a background worker draws its pages and reads its text layer |
+| `packages/browser` | Opens a PDF in the browser itself: a background worker draws its pages and reads its text layer, and `localReading` gives that reading in the shape the words-on-demand behaviour takes |
 | `packages/viewer` | The framework-free viewer: viewport, pictures, layers and pointer |
 | `packages/behaviours` | Framework-free behaviours built on the viewer and core |
 | `packages/react` | The React component, attachment and hooks |
-| `apps/demo` | A Vite and React app built from the hooks |
+| `apps/demo` | A Vite and React app built from the hooks, and `local.html`, the same parts with no server |
 | `fixtures/out` | The made-up test files, written by `packages/server/scripts/fixtures.ts` |
 
 `readDocument(bytes, { openPdf, ocr })` from `pagemark-reader/pipeline` reads a file into pages of words with boxes
@@ -261,6 +282,8 @@ Not made yet: a digital page with words inside a picture.
 - Words inside a picture on a page whose text layer is trusted are missed.
 - A scan fed in sideways is read as it lies; nothing turns it upright.
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
+- The packages export their TypeScript source and are not built or published, so only a project that can link to
+  this folder and bundle TypeScript can use them today.
 - A selection cannot run from one page onto the next.
 - On a touch screen words cannot be selected and a box cannot be dragged, since one finger scrolls. Touch was tried
   with touches sent to desktop Chromium, not on a phone or a tablet.

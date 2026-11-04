@@ -1,4 +1,6 @@
 export { assemble } from "./assemble.ts";
+export { readLayerPage } from "./layer-page.ts";
+export type { LayerPage } from "./layer-page.ts";
 export { isSeparatorCode, layerWords } from "./layer-words.ts";
 export { estimateEdges, settleEdges } from "./letter-edges.ts";
 export { hiddenWords, isUnpaintedLayer } from "./seen.ts";

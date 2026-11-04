@@ -1,5 +1,5 @@
 import { openPdf } from "pagemark-engine";
-import { layerWords, type OpenPdf, trustLayer } from "pagemark-reader";
+import { type OpenPdf, readLayerPage } from "pagemark-reader";
 
 import type { Answer, Request } from "./messages.ts";
 
@@ -38,15 +38,9 @@ async function answer(request: Request): Promise<Answer["result"]> {
     return { kind: "draw", picture: await canvas.convertToBlob({ type: "image/webp", quality: 0.9 }) };
   }
   if (request.kind === "read") {
-    const page = await pdf.readPage(request.page);
-    const layer = layerWords(page);
-    const trust = trustLayer(page, layer.words);
-    return {
-      kind: "read",
-      reading: { index: request.page, width: round(page.width), height: round(page.height), source: "layer", ...layer },
-      isTrusted: trust.isTrusted,
-      reason: trust.isTrusted ? undefined : trust.reason,
-    };
+    const page = await readLayerPage(pdf, request.page);
+    if (page.isTrusted) return { kind: "read", reading: page.reading, isTrusted: true };
+    return { kind: "read", reading: { ...page.size, source: "layer", unread: page.reason, text: "", words: [], lines: [] }, isTrusted: false, reason: page.reason };
   }
   await pdf.close();
   pdf = null;

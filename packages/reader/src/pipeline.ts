@@ -2,20 +2,14 @@ import type { Box, PageReading } from "pagemark-core";
 import sharp, { type Sharp } from "sharp";
 
 import { assemble } from "./assemble.ts";
-import { layerWords } from "./layer-words.ts";
+import { readLayerPage } from "./layer-page.ts";
 import type { Converter, OcrEngine, OpenPdf, PdfEngine, PdfPageText, WordDraft } from "./seams.ts";
-import { hiddenWords, isUnpaintedLayer } from "./seen.ts";
-import { trustLayer } from "./trust.ts";
 
 /** NOTE: Tesseract reads print best near 300 pixels per inch, and a PDF's unit is 1/72 inch. */
 const OCR_PDF_SCALE = 300 / 72;
 const OCR_MAX_SIDE = 3600;
 /** NOTE: the pixels per inch the picture is labelled with, so Tesseract does not guess a size from an unlabelled picture. */
 const OCR_DENSITY = 300;
-/** NOTE: how large a trusted page is drawn to look for words nobody can see: enough for fine print to leave a mark, and quick to draw. */
-const SEEN_SCALE = 2;
-/** NOTE: the share of an unpainted layer's words that must be seen in the picture for it to be an earlier OCR's reading of a scan, and not words hidden on a page. */
-const SCAN_SEEN_SHARE = 0.5;
 
 export type DocumentKind = "pdf" | "image";
 
@@ -82,27 +76,11 @@ async function ocrPdfPage(pdf: OpenPdf, index: number, page: PdfPageText, ocr: O
 }
 
 async function readPdfPage(pdf: OpenPdf, index: number, options: ReadOptions): Promise<PageReading> {
-  const page = await pdf.readPage(index);
-  const size = { index, width: round(page.width), height: round(page.height) };
-  const layer = layerWords(page);
-  const trust = trustLayer(page, layer.words);
-  if (!trust.isTrusted) return { ...size, source: "ocr", sourceReason: trust.reason, ...(await ocrPdfPage(pdf, index, page, options.ocr)) };
-
-  const hidden = hiddenWords(layer.words, page, await pdf.drawPage(index, SEEN_SCALE));
-  const hiddenCount = hidden.filter(Boolean).length;
-  const isScan = isUnpaintedLayer(page) && layer.words.length - hiddenCount >= layer.words.length * SCAN_SEEN_SHARE;
-  if (isScan && options.scanLayers === "reread") {
-    return { ...size, source: "ocr", sourceReason: "earlier OCR's text layer set aside", ...(await ocrPdfPage(pdf, index, page, options.ocr)) };
-  }
-  const words = layer.words.map((word, order) => (hidden[order] ? { ...word, hidden: hidden[order] } : word));
-  return {
-    ...size,
-    source: "layer",
-    ...(isScan ? { sourceReason: "written by an earlier OCR" } : {}),
-    ...(hiddenCount > 0 ? { hiddenWords: hiddenCount } : {}),
-    ...layer,
-    words,
-  };
+  const layer = await readLayerPage(pdf, index);
+  if (!layer.isTrusted) return { ...layer.size, source: "ocr", sourceReason: layer.reason, ...(await ocrPdfPage(pdf, index, layer.text, options.ocr)) };
+  if (!layer.isScanLayer || options.scanLayers !== "reread") return layer.reading;
+  const { width, height } = layer.reading;
+  return { index, width, height, source: "ocr", sourceReason: "earlier OCR's text layer set aside", ...(await ocrPdfPage(pdf, index, layer.text, options.ocr)) };
 }
 
 function count(value: number): string {

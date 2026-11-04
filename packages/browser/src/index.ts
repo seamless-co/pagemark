@@ -1,10 +1,11 @@
-import type { PageReading } from "pagemark-core";
+import type { PageReading, Reading } from "pagemark-core";
 
 import type { Answer, Request, Result } from "./messages.ts";
 
 export type LocalPageRead = {
+  /** NOTE: the page's words from its own text layer, hidden words flagged. Not trusted, it has no words and `unread` says why. */
   reading: PageReading;
-  /** NOTE: false when the page's own text is missing or garbled, so its words have to come from OCR on a server. */
+  /** NOTE: false when the page's own text is missing or garbled, so its words could only come from OCR, which a browser does not have. */
   isTrusted: boolean;
   reason?: string;
 };
@@ -19,6 +20,30 @@ export type LocalPdf = {
   read(page: number): Promise<LocalPageRead>;
   close(): void;
 };
+
+/**
+ * NOTE: a document's reading made in this browser alone, in the shape the words-on-demand behaviour asks of a server:
+ * the pages' sizes at once, and the words of a run of pages when asked.
+ */
+export function localReading(pdf: LocalPdf, document: { id: string; name: string }): { outline(): Promise<Reading>; pages(from: number, count: number): Promise<PageReading[]> } {
+  const read = new Map<number, Promise<PageReading>>();
+  const page = (index: number) => {
+    const known = read.get(index) ?? pdf.read(index).then((answer) => answer.reading);
+    read.set(index, known);
+    return known;
+  };
+  return {
+    outline: async () => ({
+      ...document,
+      kind: "pdf",
+      status: "ready",
+      pageCount: pdf.pages.length,
+      pagesRead: pdf.pages.length,
+      pages: pdf.pages.map((size, index) => ({ index, ...size, source: "layer", text: "", words: [], lines: [] })),
+    }),
+    pages: (from, count) => Promise.all(Array.from({ length: Math.max(0, Math.min(count, pdf.pages.length - from)) }, (_, order) => page(from + order))),
+  };
+}
 
 export type OpenLocalPdfOptions = {
   /** NOTE: where the engine's WebAssembly file is served from; a browser caches it after the first document. */

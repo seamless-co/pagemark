@@ -25,8 +25,8 @@ The diagram is generated: edit `docs/architecture.py` and run it to rewrite `arc
 | Behaviours | `pagemark-behaviours` | Search, hover, selection, read a box, hidden-word marks, quote list, comparison marks, words on demand, picture source |
 | Viewer | `pagemark-viewer` | Viewport, pictures, layers and pointer, composed by `createViewer` |
 | Delivery | `pagemark-server` | The HTTP API, `createDocuments`, which reads on upload and keeps readings and pictures in a store, and page images with marks drawn in for callers with no viewer |
-| Delivery | `pagemark-browser` | A worker that draws a PDF's pages, and reads its text layer, in the reader's own browser |
-| Reader | `pagemark-reader` | The seams' shapes, text layer to words, the trust check, the look for hidden words, and `readDocument` |
+| Delivery | `pagemark-browser` | A worker that draws a PDF's pages, and reads its text layer, in the reader's own browser, with no server needed |
+| Reader | `pagemark-reader` | The seams' shapes; `readLayerPage`, which reads one page from its text layer the same way on a server and in a browser (words, the trust check, the look for hidden words); and `readDocument`, which adds OCR and is for a server |
 | Seams | `pagemark-engine` | PDFium behind the `PdfEngine` shape, in the caller's thread, or with `pagemark-engine/isolated` in a thread of its own that is ended when a page takes too long |
 | Seams | `pagemark-ocr-tesseract` | Tesseract behind the `OcrEngine` shape |
 | Core | `pagemark-core` | The reading format, find a quote, locate, compare, gather hidden words |

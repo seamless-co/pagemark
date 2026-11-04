@@ -39,6 +39,11 @@ export type PageReading = {
   sourceReason?: string;
   /** NOTE: how many of the page's words a reader cannot see; absent when they can see every one. */
   hiddenWords?: number;
+  /**
+   * NOTE: why the page has no words though it may well show some: whoever read it could not, as a browser cannot read
+   * a scan. Absent for a page that was read, including one that is simply blank.
+   */
+  unread?: string;
   /** NOTE: the page's words joined by spaces and its lines by line breaks. */
   text: string;
   words: Word[];
