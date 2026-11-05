@@ -118,7 +118,7 @@ static file server.
 
 ```ts
 const pdf = await openLocalPdf(await file.arrayBuffer(), { wasmUrl });   // pagemark-browser; wasmUrl is where pdfium.wasm is served
-const source = localReading(pdf, { id: file.name, name: file.name });   // the shape useReading and loadReading take
+const source = localReading(pdf, { name: file.name });                  // the shape useReading and loadReading take; id and name are optional
 const { reading, sizes, loadRest } = useReading(source);                 // pagemark-react
 // pdf.imageUrl, pdf.tileUrl and pdf.releaseImage go to the viewer; findQuote, compareReadings and hiddenRuns work on reading.pages
 ```

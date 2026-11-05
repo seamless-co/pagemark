@@ -23,11 +23,14 @@ export type LocalPdf = {
   close(): void;
 };
 
+const UNNAMED = { id: "local", name: "document.pdf" };
+
 /**
  * NOTE: a document's reading made in this browser alone, in the shape the words-on-demand behaviour asks of a server:
- * the pages' sizes at once, and the words of a run of pages when asked.
+ * the pages' sizes at once, and the words of a run of pages when asked. An `id` and a `name` are for a caller that
+ * shows or tells apart several documents; one that does not can leave them out.
  */
-export function localReading(pdf: LocalPdf, document: { id: string; name: string }): { outline(): Promise<Reading>; pages(from: number, count: number): Promise<PageReading[]> } {
+export function localReading(pdf: LocalPdf, document: { id?: string; name?: string } = {}): { outline(): Promise<Reading>; pages(from: number, count: number): Promise<PageReading[]> } {
   const read = new Map<number, Promise<PageReading>>();
   const page = (index: number) => {
     const known = read.get(index) ?? pdf.read(index).then((answer) => answer.reading);
@@ -36,6 +39,7 @@ export function localReading(pdf: LocalPdf, document: { id: string; name: string
   };
   return {
     outline: async () => ({
+      ...UNNAMED,
       ...document,
       kind: "pdf",
       status: "ready",
