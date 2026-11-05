@@ -398,3 +398,5 @@ Not made yet: a digital page with words inside a picture.
 - A marked page image is compressed a second time, so it is very slightly softer than the plain page image.
 - OCR reads one language: English, unless `PAGEMARK_OCR_LANGUAGE` names another whose data is installed. Only English
   has been tried.
+- Headless Chrome run with `--virtual-time-budget` never shows a page drawn in the browser, since the engine's worker
+  does not finish under virtual time. A screenshot taken that way has to wait in real time instead.
