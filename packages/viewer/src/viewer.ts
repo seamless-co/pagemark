@@ -25,7 +25,7 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     layers.placeFloats();
     if (reason === "zoom") options.onZoom?.(viewport.zoom);
     options.onViewChange?.();
-    if (reason === "zoom") pictures.sharpenSoon();
+    if (reason === "zoom" || reason === "resize") pictures.sharpenSoon();
     if (reason === "scroll") pictures.sharpen();
   });
   options.onZoom?.(viewport.zoom);

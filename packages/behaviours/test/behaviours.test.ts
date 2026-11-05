@@ -340,3 +340,53 @@ test("pages are drawn by whoever the mode names", async () => {
   const without = createPageSource({ mode: "browser", serverUrl });
   assert.equal(without.imageUrl(0, 1, signal), "server/0@1", "with nothing to draw locally, every mode draws on the server");
 });
+
+test("a photograph's pages say they are no sharper than their own pixels", async () => {
+  const outline = (kind: Reading["kind"]): Reading => ({ id: kind, name: kind, kind, status: "ready", pageCount: 1, pagesRead: 1, pages: [page(0, ["a line"])] });
+  const photo = loadReading({ outline: async () => outline("image"), pages: async () => [] }, { pollMs: 1 });
+  const pdf = loadReading({ outline: async () => outline("pdf"), pages: async () => [] }, { pollMs: 1 });
+  await settled();
+  assert.deepEqual(photo.get().sizes, [{ width: 600, height: 800, sharpest: 1 }], "a photograph's units are its own pixels");
+  assert.deepEqual(pdf.get().sizes, [{ width: 600, height: 800 }], "a PDF can be drawn as sharp as asked");
+  photo.stop();
+  pdf.stop();
+});
+
+test("tiles are drawn by whoever draws the pages", async () => {
+  const signal = new AbortController().signal;
+  const box = { x: 64, y: 128, width: 64, height: 64 };
+  const serverUrl = (pageIndex: number, scale: number) => `server/${pageIndex}@${scale}`;
+  const serverTileUrl = (pageIndex: number, scale: number, part: { x: number; y: number }) => `server/${pageIndex}@${scale}/${part.x},${part.y}`;
+  const whole: LocalDrawer = { imageUrl: async (pageIndex, scale) => `local/${pageIndex}@${scale}`, releaseImage: () => undefined, close: () => undefined };
+  const drawer: LocalDrawer = { ...whole, tileUrl: async (pageIndex, scale, part) => `local/${pageIndex}@${scale}/${part.x},${part.y}` };
+  const openLocal = async () => drawer;
+
+  const server = createPageSource({ mode: "server", serverUrl, serverTileUrl, openLocal });
+  assert.equal(server.tileUrl?.(0, 8, box, signal), "server/0@8/64,128");
+
+  const auto = createPageSource({ mode: "auto", serverUrl, serverTileUrl, openLocal });
+  assert.equal(auto.tileUrl?.(0, 8, box, signal), "server/0@8/64,128", "the server draws tiles until the engine has loaded");
+  auto.startLocal();
+  await settled();
+  assert.equal(await auto.tileUrl?.(0, 8, box, signal), "local/0@8/64,128");
+  auto.stop();
+
+  const browser = createPageSource({ mode: "browser", serverUrl, openLocal });
+  assert.equal(await browser.tileUrl?.(1, 16, box, signal), "local/1@16/64,128", "browser mode waits for the engine instead of asking the server");
+  browser.stop();
+
+  const mixed = createPageSource({ mode: "auto", serverUrl, serverTileUrl, openLocal: async () => whole });
+  mixed.startLocal();
+  await settled();
+  assert.equal(await mixed.imageUrl(0, 1, signal), "local/0@1");
+  assert.equal(mixed.tileUrl?.(0, 8, box, signal), "server/0@8/64,128", "a drawer that cannot draw a part leaves tiles to the server");
+  mixed.stop();
+
+  const alone = createPageSource({ mode: "browser", serverUrl, openLocal: async () => whole });
+  await assert.rejects(Promise.resolve(alone.tileUrl?.(0, 8, box, signal)), /cannot draw part of a page/);
+  alone.stop();
+
+  assert.equal(createPageSource({ mode: "server", serverUrl }).tileUrl, undefined, "with no one to draw a part there are no tiles to ask for");
+  assert.equal(createPageSource({ mode: "auto", serverUrl, openLocal }).tileUrl, undefined, "nor when the server, which draws first, cannot");
+  assert.equal(createPageSource({ mode: "browser", serverUrl }).tileUrl, undefined);
+});

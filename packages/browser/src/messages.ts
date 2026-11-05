@@ -1,8 +1,8 @@
-import type { PageReading } from "pagemark-core";
+import type { Box, PageReading } from "pagemark-core";
 
 export type Request = { id: number } & (
   | { kind: "open"; data: ArrayBuffer; wasmUrl: string }
-  | { kind: "draw"; page: number; scale: number }
+  | { kind: "draw"; page: number; scale: number; part?: Box }
   | { kind: "read"; page: number }
   | { kind: "close" }
 );

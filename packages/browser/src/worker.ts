@@ -31,7 +31,7 @@ async function answer(request: Request): Promise<Answer["result"]> {
   }
   if (!pdf) throw new Error("No document is open.");
   if (request.kind === "draw") {
-    const raster = await pdf.drawPage(request.page, request.scale);
+    const raster = await pdf.drawPage(request.page, request.scale, request.part);
     const canvas = new OffscreenCanvas(raster.width, raster.height);
     const pixels = new ImageData(new Uint8ClampedArray(raster.rgba.buffer as ArrayBuffer, raster.rgba.byteOffset, raster.rgba.byteLength), raster.width, raster.height);
     canvas.getContext("2d")?.putImageData(pixels, 0, 0);

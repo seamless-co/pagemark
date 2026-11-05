@@ -48,6 +48,21 @@
   visibility: hidden;
 }
 
+.pm-tiles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pm-tile {
+  position: absolute;
+  display: block;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
 .pm-marks,
 .pm-layer {
   position: absolute;

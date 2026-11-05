@@ -8,7 +8,7 @@
     "dev": "pnpm -r --parallel run dev",
     "fixtures": "node packages/server/scripts/fixtures.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node packages/server/scripts/fixtures.ts && node --test test/ packages/core/test/ packages/reader/test/ packages/engine/test/ packages/behaviours/test/ packages/server/test/",
+    "test": "node packages/server/scripts/fixtures.ts && node --test test/ packages/core/test/ packages/reader/test/ packages/engine/test/ packages/viewer/test/ packages/behaviours/test/ packages/server/test/",
     "check:browser": "node scripts/browser-check.ts",
     "build:package": "node scripts/pack.ts",
     "check:package": "node scripts/check-package.ts"

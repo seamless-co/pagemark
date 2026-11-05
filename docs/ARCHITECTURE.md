@@ -56,7 +56,7 @@ Tesseract and the folder store.
 | Part | Owns | Others may ask it |
 |---|---|---|
 | Viewport | page layout, zoom by wheel or two fingers, fit, scroll position | where a place is on screen, which page a point is on, bring a place into view |
-| Pictures | which picture each page shows, small then sharp, unloading | nothing; it listens to the viewport |
+| Pictures | which picture each page shows, small then sharp; tiles over the part on screen once a whole page cannot be sharp enough; unloading | nothing; it listens to the viewport |
 | Layers | marks by named layer, attachments over or beside a place | which marks are under a point |
 | Pointer | hover, press by click or tap, and drag, reported in page units | nothing; it uses the viewport and layers |
 
@@ -68,7 +68,7 @@ browser, which is how `packages/behaviours/test` checks them. `pagemark-react` w
 | Behaviour | Takes | Gives | React hook |
 |---|---|---|---|
 | Words on demand | where a document's outline and pages come from | the pages' sizes at once, then words a run of pages at a time | `useReading` |
-| Picture source | a mode, a server address, a way to open the file locally | `imageUrl` and `releaseImage` for server, browser or both | `usePageSource` |
+| Picture source | a mode, a server's addresses for a page and for a tile, a way to open the file locally | `imageUrl`, `tileUrl` and `releaseImage` for server, browser or both | `usePageSource` |
 | Search and step | a reading and a quote | matches, the one in focus, next and previous, marks | `useQuoteSearch` |
 | Hover a line | a reading and the pointer's place | the line under the pointer, its mark and what was read there | `useHoverLine` |
 | Select and copy | a reading and a drag | the selected words, their text and their mark | `useSelection` |
@@ -87,7 +87,6 @@ either; `apps/demo/src/compare.tsx` builds one from two viewers, `useComparison`
 | Word files as input | A converter package, and the reader's first step |
 | Another OCR, or more languages | An OCR package; nothing else changes |
 | Masking sensitive regions | A step in the reader that runs before any picture is drawn or stored |
-| Drawing only the part on screen at deep zoom | The Pictures part and the picture source |
 | Selecting with a finger | The Pointer part |
 | Rotate, fit to page | The Viewport part |
 | Writing marks into the PDF itself | A composer package beside the reader, using the engine |

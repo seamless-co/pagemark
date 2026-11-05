@@ -88,9 +88,26 @@ try {
     await tab.fill('input[type="search"]', "contract tests");
     await tab.waitForFunction(() => document.querySelector(".count")?.textContent?.trim() === "1 of 1", undefined, { timeout: 15_000 });
     assert.ok((await tab.locator('[data-mark-id="match-0"]').count()) >= 1, "the quote is marked");
+    const pane = await tab.locator(".pm-scroll").boundingBox();
+    assert.ok(pane);
+    await tab.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+    await tab.keyboard.down("Control");
+    for (let turn = 0; turn < 8; turn += 1) {
+      await tab.mouse.wheel(0, -40);
+      await tab.waitForTimeout(40);
+    }
+    await tab.keyboard.up("Control");
+    await tab.waitForFunction(
+      () => {
+        const tiles = [...document.querySelectorAll<HTMLImageElement>(".pm-tile")];
+        return tiles.length > 0 && tiles.every((tile) => tile.src.startsWith("blob:"));
+      },
+      undefined,
+      { timeout: 20_000 },
+    );
     assert.deepEqual(elsewhere, [], "nothing was asked of any other machine");
     assert.deepEqual(problems, [], "the page reported no errors");
-    console.log("✔ served as plain files, it opened, read, searched and marked a PDF, and asked no other machine for anything");
+    console.log("✔ served as plain files, it opened, read, searched, marked and zoomed far into a PDF, and asked no other machine for anything");
   } finally {
     await browser.close();
     server.close();

@@ -14,8 +14,8 @@ export type PagemarkViewerProps = ViewerOptions & {
   className?: string;
 };
 
-/** CONSTRAINT: `pages` and `imageUrl` must keep their identity between renders, since a new one builds the viewer again. */
-export function PagemarkViewer({ pages, imageUrl, scales, marks, layers, focusedMarkId, onViewer, className, ...events }: PagemarkViewerProps) {
+/** CONSTRAINT: `pages`, `imageUrl` and `tileUrl` must keep their identity between renders, since a new one builds the viewer again. */
+export function PagemarkViewer({ pages, imageUrl, tileUrl, scales, marks, layers, focusedMarkId, onViewer, className, ...events }: PagemarkViewerProps) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const drawnLayers = useRef(new Map<string, ReadonlyArray<ViewerMark>>());
@@ -27,6 +27,7 @@ export function PagemarkViewer({ pages, imageUrl, scales, marks, layers, focused
     const created = createViewer(host.current, {
       pages,
       imageUrl,
+      tileUrl,
       scales,
       releaseImage: (url) => handlers.current.releaseImage?.(url),
       onZoom: (zoom) => handlers.current.onZoom?.(zoom),
@@ -46,11 +47,11 @@ export function PagemarkViewer({ pages, imageUrl, scales, marks, layers, focused
       viewer.current = null;
       handlers.current.onViewer?.(null);
     };
-  }, [pages, imageUrl, scales]);
+  }, [pages, imageUrl, tileUrl, scales]);
 
   useEffect(() => {
     viewer.current?.setMarks(marks ?? []);
-  }, [marks, pages, imageUrl, scales]);
+  }, [marks, pages, imageUrl, tileUrl, scales]);
 
   useEffect(() => {
     const current = viewer.current;
@@ -67,11 +68,11 @@ export function PagemarkViewer({ pages, imageUrl, scales, marks, layers, focused
       current.setLayer(name, list);
       drawnLayers.current.set(name, list);
     }
-  }, [layers, pages, imageUrl, scales]);
+  }, [layers, pages, imageUrl, tileUrl, scales]);
 
   useEffect(() => {
     viewer.current?.focusMark(focusedMarkId ?? null, { reveal: true });
-  }, [focusedMarkId, marks, pages, imageUrl, scales]);
+  }, [focusedMarkId, marks, pages, imageUrl, tileUrl, scales]);
 
   return <div ref={host} className={className} />;
 }

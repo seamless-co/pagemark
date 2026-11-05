@@ -1,6 +1,14 @@
 import type { Box } from "pagemark-core";
 
-export type ViewerPage = { width: number; height: number };
+export type ViewerPage = {
+  width: number;
+  height: number;
+  /**
+   * NOTE: the most pixels for each page unit the page has to show: 1 for a photograph, whose units are its own pixels.
+   * Left out, the page can be drawn as sharp as asked, as a PDF's can.
+   */
+  sharpest?: number;
+};
 
 export type ViewerMark = {
   id: string;
@@ -42,7 +50,13 @@ export type ViewerOptions = {
    * aborts once the page is no longer wanted.
    */
   imageUrl: (page: number, scale: number, signal: AbortSignal) => string | Promise<string>;
-  /** NOTE: called when the viewer stops using an address `imageUrl` gave, so a source can free what it made for it. */
+  /**
+   * NOTE: the address of the image of one box of a page, in page units, drawn at exactly `scale`. Given, the viewer
+   * stays sharp however far in it is zoomed: it keeps a whole page's picture to a modest size and lays tiles of this
+   * over the part on screen. Left out, a page is as sharp as its whole picture and no sharper.
+   */
+  tileUrl?: (page: number, scale: number, box: Box, signal: AbortSignal) => string | Promise<string>;
+  /** NOTE: called when the viewer stops using an address `imageUrl` or `tileUrl` gave, so a source can free what it made for it. */
   releaseImage?: (url: string) => void;
   scales?: ReadonlyArray<number>;
   onZoom?: (zoom: number) => void;

@@ -81,7 +81,9 @@ export function loadReading(source: ReadingSource, options: { batch?: number; po
       timer = setTimeout(() => poll().catch(fail), pollMs);
       return;
     }
-    if (next.status === "ready") sizes = next.pages.map(({ width, height }) => ({ width, height }));
+    /** NOTE: a photograph's page units are its own pixels, so it has nothing to show past one pixel for each. */
+    const sharpness = next.kind === "image" ? { sharpest: 1 } : {};
+    if (next.status === "ready") sizes = next.pages.map(({ width, height }) => ({ width, height, ...sharpness }));
     publish();
     if (next.status !== "ready") return;
     if (wantsRest) startRest();

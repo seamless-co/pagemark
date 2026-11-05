@@ -1,4 +1,4 @@
-import type { PageReading, Reading } from "pagemark-core";
+import type { Box, PageReading, Reading } from "pagemark-core";
 
 import type { Answer, Request, Result } from "./messages.ts";
 
@@ -15,7 +15,9 @@ export type LocalPdf = {
   pages: ReadonlyArray<{ width: number; height: number }>;
   /** NOTE: draws a page and gives the address of the picture; fits the viewer's `imageUrl`. */
   imageUrl(page: number, scale: number, signal?: AbortSignal): Promise<string>;
-  /** NOTE: frees a picture `imageUrl` made; fits the viewer's `releaseImage`. */
+  /** NOTE: draws one box of a page, in page units, at exactly `scale`, and gives the address of the picture; fits the viewer's `tileUrl`. */
+  tileUrl(page: number, scale: number, box: Box, signal?: AbortSignal): Promise<string>;
+  /** NOTE: frees a picture `imageUrl` or `tileUrl` made; fits the viewer's `releaseImage`. */
   releaseImage(url: string): void;
   read(page: number): Promise<LocalPageRead>;
   close(): void;
@@ -51,8 +53,9 @@ export type OpenLocalPdfOptions = {
 };
 
 /**
- * CONSTRAINT: a whole page is drawn as one picture, so a deep zoom is held to this many pixels and turns soft past it;
- * drawing only the part on screen would lift the limit.
+ * CONSTRAINT: one picture is held to this many pixels, since the engine needs several times that in memory to make
+ * it. A whole page past it comes back softer than asked; a viewer given `tileUrl` asks for the part on screen
+ * instead, which is small however far in it is zoomed.
  */
 const MAX_PICTURE_PIXELS = 10_000_000;
 
@@ -94,19 +97,28 @@ export async function openLocalPdf(data: ArrayBuffer, options: OpenLocalPdfOptio
   if (opened.kind !== "open") throw new Error("The engine answered out of turn.");
   const made = new Set<string>();
 
+  const draw = (signal: AbortSignal | undefined, page: number, scale: number, part?: Box) =>
+    inTurn(signal, async () => {
+      const drawn = await ask({ kind: "draw", page, scale, part });
+      if (drawn.kind !== "draw") throw new Error("The engine answered out of turn.");
+      const url = URL.createObjectURL(drawn.picture);
+      made.add(url);
+      return url;
+    });
+
   return {
     pages: opened.pages,
 
-    imageUrl: (page, scale, signal) =>
-      inTurn(signal, async () => {
-        const size = opened.pages[page];
-        const most = size ? Math.sqrt(MAX_PICTURE_PIXELS / (size.width * size.height)) : scale;
-        const drawn = await ask({ kind: "draw", page, scale: Math.min(scale, most) });
-        if (drawn.kind !== "draw") throw new Error("The engine answered out of turn.");
-        const url = URL.createObjectURL(drawn.picture);
-        made.add(url);
-        return url;
-      }),
+    imageUrl: (page, scale, signal) => {
+      const size = opened.pages[page];
+      const most = size ? Math.sqrt(MAX_PICTURE_PIXELS / (size.width * size.height)) : scale;
+      return draw(signal, page, Math.min(scale, most));
+    },
+
+    tileUrl: (page, scale, box, signal) => {
+      if (box.width * scale * box.height * scale > MAX_PICTURE_PIXELS) return Promise.reject(new Error(`One part of a page is drawn up to ${MAX_PICTURE_PIXELS / 1_000_000} megapixels.`));
+      return draw(signal, page, scale, box);
+    },
 
     releaseImage: (url) => {
       if (made.delete(url)) URL.revokeObjectURL(url);

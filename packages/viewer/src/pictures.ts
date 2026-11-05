@@ -1,4 +1,6 @@
 import type { Stage } from "./stage.ts";
+import { heldScale } from "./tile-grid.ts";
+import { createTiles } from "./tiles.ts";
 import type { ViewerOptions } from "./types.ts";
 import type { Viewport } from "./viewport.ts";
 
@@ -7,6 +9,11 @@ const DEFAULT_SCALES = [0.5, 1, 1.5, 2, 2.5, 3, 4, 6];
 const SHARPNESS_TOLERANCE = 0.9;
 /** NOTE: a page next to the ones on screen is fetched no sharper than this until it comes into view. */
 const NEIGHBOUR_MAX_SCALE = 2;
+/**
+ * NOTE: where tiles can be had, a whole page's picture is held no larger than this. Past it the page costs more to
+ * hold than the tiles that cover the pane, which is all a reader sees of a page that large.
+ */
+const MAX_WHOLE_PIXELS = 6_000_000;
 const MAX_SHARP_LOADS = 2;
 const MAX_LOAD_FAILURES = 2;
 /** NOTE: sharp images wait until scrolling has rested this long, so a page that only flies past costs one small preview. */
@@ -28,7 +35,8 @@ type Picture = {
 
 /**
  * NOTE: owns which picture each page shows: a small one at once, a sharp one for pages on screen and then their
- * neighbours, and none for pages far away. It asks the caller's `imageUrl` for every picture and never draws one itself.
+ * neighbours, tiles over the part on screen once a whole picture cannot be sharp enough, and none for pages far away.
+ * It asks the caller's `imageUrl` and `tileUrl` for every picture and never draws one itself.
  */
 export type Pictures = {
   sharpen(): void;
@@ -36,10 +44,11 @@ export type Pictures = {
   destroy(): void;
 };
 
-type PictureOptions = Pick<ViewerOptions, "imageUrl" | "releaseImage" | "scales" | "onIdle">;
+type PictureOptions = Pick<ViewerOptions, "imageUrl" | "tileUrl" | "releaseImage" | "scales" | "onIdle">;
 
 export function createPictures(stage: Stage, viewport: Viewport, options: PictureOptions): Pictures {
-  const { imageUrl } = options;
+  const { imageUrl, tileUrl } = options;
+  const tiles = tileUrl ? createTiles(stage, viewport, { tileUrl, releaseImage: options.releaseImage }) : null;
   const scales = [...(options.scales ?? DEFAULT_SCALES)].sort((a, b) => a - b);
   const pictures = stage.pages.map((page): Picture => {
     const image = document.createElement("img");
@@ -58,15 +67,17 @@ export function createPictures(stage: Stage, viewport: Viewport, options: Pictur
   let isBusy = true;
   let knowsWhatIsOnScreen = false;
 
-  const wantedScale = () => {
-    const needed = viewport.zoom * (window.devicePixelRatio || 1) * SHARPNESS_TOLERANCE;
-    return scales.find((scale) => scale >= needed - 0.01) ?? scales[scales.length - 1] ?? 1;
-  };
+  /** NOTE: the pixels for each page unit the screen can show at this zoom. */
+  const neededScale = () => viewport.zoom * (window.devicePixelRatio || 1) * SHARPNESS_TOLERANCE;
 
+  const stepUpTo = (needed: number) => scales.find((scale) => scale >= needed - 0.01) ?? scales[scales.length - 1] ?? 1;
+
+  /** NOTE: a page is asked for no sharper than it has detail to show, and, where tiles can be had, no larger than a whole picture is worth holding. */
   const targetScale = (index: number) => {
-    const wanted = wantedScale();
-    if (visible.has(index) || wanted <= NEIGHBOUR_MAX_SCALE) return wanted;
-    return [...scales].reverse().find((scale) => scale <= NEIGHBOUR_MAX_SCALE) ?? wanted;
+    const size = stage.pages[index]?.size;
+    const wanted = stepUpTo(Math.min(neededScale(), size?.sharpest ?? Number.POSITIVE_INFINITY));
+    const asked = visible.has(index) || wanted <= NEIGHBOUR_MAX_SCALE ? wanted : ([...scales].reverse().find((scale) => scale <= NEIGHBOUR_MAX_SCALE) ?? wanted);
+    return tiles && size ? heldScale(scales, asked, size, MAX_WHOLE_PIXELS) : asked;
   };
 
   const isHeld = (index: number) => near.has(index) || kept.has(index);
@@ -154,6 +165,7 @@ export function createPictures(stage: Stage, viewport: Viewport, options: Pictur
       sharpenTimer = setTimeout(sharpen, SCROLL_REST_MS);
       return;
     }
+    if (knowsWhatIsOnScreen) tiles?.cover(visible, neededScale(), targetScale);
     if ([...visible].every(isSharp)) for (const index of near) askPreview(index);
     while (sharpLoads < MAX_SHARP_LOADS) {
       const index = nextToSharpen();
@@ -228,6 +240,7 @@ export function createPictures(stage: Stage, viewport: Viewport, options: Pictur
 
     destroy() {
       clearTimeout(sharpenTimer);
+      tiles?.destroy();
       for (const observer of observers) observer.disconnect();
       for (const picture of pictures) {
         picture.loads.abort();

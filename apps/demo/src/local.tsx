@@ -87,6 +87,7 @@ function LocalApp() {
             className="viewer"
             pages={sizes}
             imageUrl={opened.pdf.imageUrl}
+            tileUrl={opened.pdf.tileUrl}
             releaseImage={opened.pdf.releaseImage}
             marks={searching.marks}
             focusedMarkId={focusedMarkId}

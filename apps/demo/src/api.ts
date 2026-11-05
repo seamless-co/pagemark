@@ -1,4 +1,4 @@
-import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
+import type { Box, DocumentSummary, PageReading, Reading } from "pagemark-core";
 
 async function json<T>(response: Response): Promise<T> {
   const body = (await response.json()) as T & { error?: string };
@@ -29,4 +29,8 @@ export async function getReading(id: string): Promise<Reading> {
 
 export function pageImageUrl(id: string, page: number, scale: number): string {
   return `/api/documents/${id}/pages/${page}/image?scale=${scale}`;
+}
+
+export function pageTileUrl(id: string, page: number, scale: number, box: Box): string {
+  return `/api/documents/${id}/pages/${page}/image?scale=${scale}&x=${box.x}&y=${box.y}&width=${box.width}&height=${box.height}`;
 }

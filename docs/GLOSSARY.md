@@ -51,6 +51,11 @@ _Avoid_: Renderer, parser, PDF library
 A page drawn as a picture at a given sharpness, which is what a reader is shown.
 _Avoid_: Render, raster, thumbnail, preview
 
+**Tile**:
+One square piece of a page drawn as a picture at a given sharpness; tiles side by side show the part of a page on
+screen far sharper than a page image of the whole page could be held.
+_Avoid_: Chunk, patch, crop, slice
+
 ### Locating
 
 **Quote**:

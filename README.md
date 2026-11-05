@@ -12,6 +12,7 @@ pnpm fixtures   # writes made-up PDFs and a picture to fixtures/out
 pnpm dev        # server on http://localhost:8787, demo on http://localhost:5183
 pnpm test       # the layers, the behaviours, and every made-up file's words and boxes
 pnpm check:browser   # with `pnpm dev` running: drives the demo in a browser and checks what a reader would see
+node scripts/browser-check.ts "zoomed"   # the same, only the checks whose names hold those words
 pnpm build:package   # builds the browser-side parts into one tarball, dist/pagemark-<version>.tgz
 pnpm check:package   # installs that tarball in a fresh project elsewhere, type-checks, builds and runs it
 ```
@@ -23,7 +24,7 @@ Open the demo and drop a PDF, PNG or JPEG on the upload box.
 - Move the pointer over the page to see what was read on that line and whether it came from the text layer or OCR.
 - Open `resume-hidden.pdf` to see words a reader cannot see listed in the right panel and boxed where they sit.
 - Drag across words to select them (Ctrl or Cmd+C copies), or switch to "Drag a box" to read what is inside a rectangle.
-- Ctrl or Cmd with the wheel zooms; the thumbnails on the left jump to a page.
+- Ctrl or Cmd with the wheel zooms, and the page stays sharp all the way in; the thumbnails on the left jump to a page.
 - On a touch screen one finger scrolls, two fingers zoom about the place between them, and a tap shows what was read
   on a line or presses the mark under it.
 - Point at a marked quote to see a note above it; the numbered pins beside a quote's places are buttons.
@@ -31,8 +32,9 @@ Open the demo and drop a PDF, PNG or JPEG on the upload box.
 
 ## Who draws the pages
 
-The viewer asks for a page's picture through `imageUrl(page, scale, signal)` and does not care who answers. The demo's
-"Drawn by" switch chooses between three answers:
+The viewer asks for a page's picture through `imageUrl(page, scale, signal)`, and for one tile of a page through
+`tileUrl(page, scale, box, signal)`, and does not care who answers. The demo's "Drawn by" switch chooses between three
+answers:
 
 | Mode | The picture comes from | Good for |
 |---|---|---|
@@ -42,13 +44,41 @@ The viewer asks for a page's picture through `imageUrl(page, scale, signal)` and
 
 Words and their boxes come from the server's reading in every mode, so marks land the same way whoever draws.
 
+## Zooming far in
+
+A whole page drawn sharp enough for a close look is a very large picture: a Letter page at the full zoom of a dense
+screen is 124 megapixels. So the viewer holds a whole page only up to 6 megapixels, and past that lays tiles over the
+part of the page on screen: squares of 512 pixels, each one box of the page drawn at the scale the zoom needs. Tiles
+nearest the middle of the pane come first, tiles the pane has left are given back, and the tiles of the zoom before
+stay until the new ones are all there. What is held depends on the size of the pane, not on the zoom or the page.
+
+It needs `tileUrl`; a viewer without one is as sharp as its whole pictures and no sharper. A page says how much
+detail it has with `sharpest`, the most pixels for each page unit worth drawing: 1 for a photograph, whose units are
+its own pixels, so it is not asked for tiles sharper than the picture is. `useReading` sets it.
+
+Measured with `node scripts/zoom.ts agreement-digital.pdf <mode>` in a 1440 by 900 window on a screen of density 2,
+zoomed all the way in:
+
+| | Whole pages only | With tiles |
+|---|---|---|
+| Drawn by the server: pixels of the screen's own the page has | 38 in 100 | all |
+| Drawn by the server: held | one page of 17 megapixels | one page of 4 megapixels and 20 tiles of 5 in all |
+| Drawn by the server: memory | 90 MB | 80 MB |
+| Drawn by this browser: pixels of the screen's own the page has | 28 in 100 | all |
+| Drawn by this browser: memory | 329 MB | 200 MB |
+
+Opened and fitted to the pane, before any zoom, memory is about 65 MB and 142 MB, as it was. A tile takes the
+server about 4 ms to draw and pack on a digital page, 8 ms on a photograph and 17 ms on a scanned page, and is at most
+13 KB. Where tiles meet, the line of pixels on the join differs from its neighbours by 0.01 of a grey level on a
+photograph, which is to say no join can be seen.
+
 ## What a caller gets
 
 | Layer | For | Offers |
 |---|---|---|
 | HTTP API | any backend or agent | upload, the reading, page images, one box of a page drawn as sharp as asked, quotes to boxes, what was read inside a box, a page image with marks drawn in, the words a document hides, a comparison of two documents |
 | `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `hiddenRuns`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
-| `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom, and pointer, drag, press and marks-under-pointer events |
+| `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom that stays sharp at any depth, and pointer, drag, press and marks-under-pointer events |
 | `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, hidden-word marks, comparison marks, words on demand, who draws the pages |
 | `pagemark-react` | a React UI | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour |
 
@@ -68,6 +98,7 @@ const hover = useHoverLine(pages);
 <PagemarkViewer
   pages={sizes}
   imageUrl={(page, scale) => `/api/documents/${id}/pages/${page}/image?scale=${scale}`}
+  tileUrl={(page, scale, box) => `/api/documents/${id}/pages/${page}/image?scale=${scale}&x=${box.x}&y=${box.y}&width=${box.width}&height=${box.height}`}
   marks={search.marks}
   focusedMarkId={search.focusedMarkId}
   layers={{ hover: hover.marks }}
@@ -89,7 +120,7 @@ static file server.
 const pdf = await openLocalPdf(await file.arrayBuffer(), { wasmUrl });   // pagemark-browser; wasmUrl is where pdfium.wasm is served
 const source = localReading(pdf, { id: file.name, name: file.name });   // the shape useReading and loadReading take
 const { reading, sizes, loadRest } = useReading(source);                 // pagemark-react
-// pdf.imageUrl and pdf.releaseImage go to the viewer; findQuote, compareReadings and hiddenRuns work on reading.pages
+// pdf.imageUrl, pdf.tileUrl and pdf.releaseImage go to the viewer; findQuote, compareReadings and hiddenRuns work on reading.pages
 ```
 
 Each page is read by the same function the server uses (`readLayerPage` in `pagemark-reader`), so the words, the
@@ -287,6 +318,7 @@ Build the demo and serve the build (`pnpm --filter pagemark-demo exec vite build
 node scripts/measure.ts open agreement-long.pdf   # time and bytes to open, on four connection speeds
 node scripts/measure.ts use agreement-long.pdf    # memory and main-thread work while searching, scrolling and zooming
 node scripts/memory.ts <document id>              # memory after scrolling through a document several times
+node scripts/zoom.ts agreement-digital.pdf server # sharpness, pictures held and memory while zooming all the way in (against `pnpm dev`)
 ```
 
 `PAGEMARK_DRAW=browser` or `auto` measures the other drawing modes, and `PAGEMARK_WARM_WITH=<another document id>`
@@ -302,6 +334,7 @@ How the viewer keeps the cost down:
 - Each page shows a small image at once and a sharp one after it; pages on screen come before their neighbours.
 - Sharp images wait until scrolling rests, so a page that flies past costs one small image.
 - A page more than three screens away gives its image back.
+- A whole page is held up to 6 megapixels; zoomed in past that, only the tiles under the pane are fetched and held.
 
 ## Made-up files
 
@@ -342,9 +375,13 @@ Not made yet: a digital page with words inside a picture.
 - The engine's memory is bounded only by WebAssembly's own ceiling, so the time limit stops a slow page but not a file
   built to use up memory.
 - Every open file has an engine thread of its own, which is simple and wasteful when many documents are open at once.
-- Pages are sharp up to the largest image the server will draw (24 megapixels); there is no tiling beyond that.
-- Zooming far in loads one large image per page on screen, so memory grows with zoom; tiling would bound it. A page
-  drawn in the browser is held to 10 megapixels and turns soft past that.
+- The zoom stops at 8 screen pixels for each page unit, about 600% as other readers count it. Tiles could go further;
+  the limit has not been raised.
+- A letter that lies across two tiles can sit one pixel apart in each, since PDFium sets a letter on a whole pixel
+  counted from where a drawing starts. The engine's tests measure it; it has not been seen in a screenshot.
+- A tile the pane has moved away from is no longer fetched by the browser, but a server already drawing it finishes.
+- A marked page image is of a whole page; marks cannot yet be drawn into one box of it.
+- Tiles on a photograph were tried by hand, on a made-up one of 18 megapixels; the browser check zooms into PDFs only.
 - Drawing in the browser costs about 100 MB more memory than server pictures, for the engine and the file it holds.
 - A browser must fetch the engine before it can draw anything itself, about 40 seconds on a slow 3G first visit.
 - Every thumbnail of a long document is fetched in the background, about 5 KB each.

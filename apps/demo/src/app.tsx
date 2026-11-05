@@ -5,7 +5,7 @@ import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePa
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getOutline, getPageReadings, getReading, listDocuments, pageImageUrl, uploadDocument } from "./api.ts";
+import { getOutline, getPageReadings, getReading, listDocuments, pageImageUrl, pageTileUrl, uploadDocument } from "./api.ts";
 import { CompareView } from "./compare.tsx";
 
 const NO_MARKS: ViewerMark[] = [];
@@ -134,6 +134,7 @@ export function App() {
         ? {
             mode: isPdf ? drawMode : "server",
             serverUrl: (page, scale) => pageImageUrl(readingId, page, scale),
+            serverTileUrl: (page, scale, box) => pageTileUrl(readingId, page, scale, box),
             openLocal: async () => openLocalPdf(await (await fetch(`/api/documents/${readingId}/file`)).arrayBuffer(), { wasmUrl: ENGINE_URL }),
           }
         : null,
@@ -432,6 +433,7 @@ export function App() {
             className={mode === "region" ? "viewer is-region" : "viewer"}
             pages={sizes}
             imageUrl={pageSource.imageUrl}
+            tileUrl={pageSource.tileUrl}
             releaseImage={pageSource.releaseImage}
             marks={marks}
             layers={layers}

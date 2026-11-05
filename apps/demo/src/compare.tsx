@@ -1,10 +1,10 @@
 import { changeMarkId, changeNote, changeOf, changeSummary, type Side } from "pagemark-behaviours";
-import type { Reading } from "pagemark-core";
+import type { Box, Reading } from "pagemark-core";
 import { PagemarkAttachment, PagemarkViewer, useComparison } from "pagemark-react";
 import type { Viewer } from "pagemark-viewer";
 import { useCallback, useMemo, useState } from "react";
 
-import { pageImageUrl } from "./api.ts";
+import { pageImageUrl, pageTileUrl } from "./api.ts";
 
 type Under = { side: Side; change: number; span: number };
 
@@ -18,6 +18,8 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
   const afterPages = useMemo(() => after.pages.map(({ width, height }) => ({ width, height })), [after]);
   const beforeUrl = useCallback((page: number, scale: number) => pageImageUrl(before.id, page, scale), [before.id]);
   const afterUrl = useCallback((page: number, scale: number) => pageImageUrl(after.id, page, scale), [after.id]);
+  const beforeTileUrl = useCallback((page: number, scale: number, box: Box) => pageTileUrl(before.id, page, scale, box), [before.id]);
+  const afterTileUrl = useCallback((page: number, scale: number, box: Box) => pageTileUrl(after.id, page, scale, box), [after.id]);
 
   const current = changes[active];
   const step = (by: number) => setActive((index) => (changes.length === 0 ? 0 : (index + by + changes.length) % changes.length));
@@ -40,6 +42,7 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
         className="viewer"
         pages={side === "before" ? beforePages : afterPages}
         imageUrl={side === "before" ? beforeUrl : afterUrl}
+        tileUrl={side === "before" ? beforeTileUrl : afterTileUrl}
         marks={side === "before" ? beforeMarks : afterMarks}
         focusedMarkId={current && current[side].length > 0 ? changeMarkId(active) : null}
         onPointerMarks={(ids) => {
