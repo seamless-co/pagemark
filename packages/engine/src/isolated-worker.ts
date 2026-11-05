@@ -15,7 +15,7 @@ async function answer(call: Call): Promise<{ value: unknown; transfer?: ArrayBuf
   if (!pdf) throw new Error("No file is open.");
   if (call.kind === "size") return { value: await pdf.pageSize(call.index) };
   if (call.kind === "read") return { value: await pdf.readPage(call.index) };
-  const raster = await pdf.drawPage(call.index, call.scale);
+  const raster = await pdf.drawPage(call.index, call.scale, call.part);
   return { value: raster, transfer: [raster.rgba.buffer as ArrayBuffer] };
 }
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
+import type { Box, DocumentSummary, PageReading, Reading } from "pagemark-core";
 import { type Converter, EngineStopped, type OcrEngine, type OpenPdf, type PdfEngine } from "pagemark-reader";
 import { kindOf, readDocument, UnreadableFile } from "pagemark-reader/pipeline";
 import sharp, { type Sharp } from "sharp";
@@ -11,6 +11,11 @@ const SCALES = [0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4, 6];
 const MAX_IMAGE_PIXELS = 24_000_000;
 /** CONSTRAINT: WebP cannot hold a side longer than 16383 pixels. */
 const MAX_IMAGE_SIDE = 16_000;
+/** NOTE: one part of a page is small by design: the pixels of a large screen, and no more however sharp it is asked for. */
+const MAX_PART_PIXELS = 4_000_000;
+const MAX_PART_SCALE = 64;
+/** NOTE: a box worked out from rounded numbers may end a hair past the page's edge. */
+const EDGE_SLACK = 0.01;
 const OPEN_PDF_IDLE_MS = 30_000;
 const READING = "reading.json";
 /** NOTE: the PDF a document's pages are drawn from: the upload itself, or its converted rendition. */
@@ -52,6 +57,11 @@ export type Documents = {
   pageReadings(id: string, from: number, count: number): PageReading[];
   add(name: string, bytes: Uint8Array, options?: { reread?: boolean }): Promise<DocumentSummary>;
   pageImage(id: string, page: number, scale: number): Promise<Uint8Array>;
+  /**
+   * NOTE: one box of a page drawn at exactly `scale` pixels per page unit, for a caller that looks closer than a whole
+   * page's picture lets it. It is drawn when asked for and not kept, since there is no end to the boxes a page has.
+   */
+  pagePart(id: string, page: number, scale: number, box: Box): Promise<Uint8Array>;
   /** NOTE: the PDF or picture the pages are drawn from, for a browser that draws them itself. */
   source(id: string): Promise<{ bytes: Uint8Array; contentType: string }>;
 };
@@ -199,6 +209,41 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked,
     }
   };
 
+  const pagePart = async (id: string, pageIndex: number, scale: number, box: Box): Promise<Uint8Array> => {
+    const entry = reading(id);
+    const page = Number.isInteger(pageIndex) ? entry.pages[pageIndex] : undefined;
+    if (!page) throw new NotFound(`No page ${pageIndex}.`);
+    if (!(scale > 0) || scale > MAX_PART_SCALE) throw new BadRequest(`A part of a page is drawn at a \`scale\` above 0 and up to ${MAX_PART_SCALE}.`);
+    if (box.x < -EDGE_SLACK || box.y < -EDGE_SLACK || box.x + box.width > page.width + EDGE_SLACK || box.y + box.height > page.height + EDGE_SLACK) {
+      throw new BadRequest(`The box lies outside the page, which is ${page.width} units wide and ${page.height} high.`);
+    }
+    const width = Math.max(1, Math.round(box.width * scale));
+    const height = Math.max(1, Math.round(box.height * scale));
+    if (width * height > MAX_PART_PIXELS) {
+      throw new BadRequest(
+        `A part of a page is drawn up to ${MAX_PART_PIXELS / 1_000_000} megapixels, and this box at this scale is ${((width * height) / 1_000_000).toFixed(1)}. Ask for a smaller box or a lower scale.`,
+      );
+    }
+    if (entry.kind === "pdf") {
+      const raster = await (await borrowPdf(id)).drawPage(pageIndex, scale, box);
+      return sharp(raster.rgba, { raw: { width: raster.width, height: raster.height, channels: 4 } }).webp({ quality: 90, effort: 2 }).toBuffer();
+    }
+    const left = Math.min(Math.max(0, Math.round(box.x)), page.width - 1);
+    const top = Math.min(Math.max(0, Math.round(box.y)), page.height - 1);
+    const cut = { left, top, width: Math.min(Math.max(1, Math.round(box.width)), page.width - left), height: Math.min(Math.max(1, Math.round(box.height)), page.height - top) };
+    return sharp(await stored(id, PICTURE)).rotate().extract(cut).resize(width, height, { fit: "fill" }).webp({ quality: 90, effort: 2 }).toBuffer();
+  };
+
+  /** NOTE: a stopped engine answers nothing more, so it is let go and the next request opens the file afresh. */
+  const afresh = async <T>(id: string, draw: () => Promise<T>): Promise<T> => {
+    try {
+      return await draw();
+    } catch (error) {
+      if (error instanceof EngineStopped) dropPdf(id);
+      throw error;
+    }
+  };
+
   return {
     reading,
 
@@ -230,15 +275,9 @@ export function createDocuments({ store, openPdf, ocr, converter, limits: asked,
       return summary(entry);
     },
 
-    /** NOTE: a stopped engine answers nothing more, so it is let go and the next request opens the file afresh. */
-    async pageImage(id, pageIndex, requestedScale) {
-      try {
-        return await pageImage(id, pageIndex, requestedScale);
-      } catch (error) {
-        if (error instanceof EngineStopped) dropPdf(id);
-        throw error;
-      }
-    },
+    pageImage: (id, pageIndex, requestedScale) => afresh(id, () => pageImage(id, pageIndex, requestedScale)),
+
+    pagePart: (id, pageIndex, scale, box) => afresh(id, () => pagePart(id, pageIndex, scale, box)),
 
     async source(id) {
       const entry = reading(id);

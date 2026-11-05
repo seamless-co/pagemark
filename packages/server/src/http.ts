@@ -43,6 +43,8 @@ async function bodyOf(context: Context): Promise<Record<string, unknown>> {
   return body as Record<string, unknown>;
 }
 
+const BOX_SIDES = ["x", "y", "width", "height"];
+
 function boxFrom(context: Context): Box {
   const side = (name: string) => {
     const text = context.req.query(name);
@@ -173,8 +175,15 @@ export function createApp(documents: Documents, options: AppOptions = {}): Hono 
     return marked(context, body.quotes === undefined ? [] : quotesFrom(body.quotes), parsePictureMarks(body.marks));
   });
 
+  /**
+   * NOTE: a page's picture. With a box (`x`, `y`, `width` and `height`, in page units) it is that box alone, drawn at
+   * exactly `scale`: how a viewer stays sharp when zoomed far in, and how a caller that looks at pictures looks closer.
+   */
   app.get("/api/documents/:id/pages/:page/image", async (context) => {
-    const image = await documents.pageImage(context.req.param("id"), Number(context.req.param("page")), Number(context.req.query("scale") ?? 1));
+    const id = context.req.param("id");
+    const page = Number(context.req.param("page"));
+    const isPart = BOX_SIDES.some((side) => context.req.query(side) !== undefined);
+    const image = isPart ? await documents.pagePart(id, page, scaleFrom(context, 1), boxFrom(context)) : await documents.pageImage(id, page, Number(context.req.query("scale") ?? 1));
     return context.body(new Uint8Array(image), 200, { "Content-Type": "image/webp", "Cache-Control": KEEP_FOREVER });
   });
 

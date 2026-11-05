@@ -157,16 +157,20 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
         return { width, height, chars };
       }),
 
-    drawPage: (index, scale) =>
+    drawPage: (index, scale, part) =>
       withPage(index, (page) => {
         const size = sizeOf(page);
-        const width = Math.max(1, Math.ceil(size.width * scale));
-        const height = Math.max(1, Math.ceil(size.height * scale));
+        const pageWidth = Math.max(1, Math.ceil(size.width * scale));
+        const pageHeight = Math.max(1, Math.ceil(size.height * scale));
+        const left = part ? Math.round(part.x * scale) : 0;
+        const top = part ? Math.round(part.y * scale) : 0;
+        const width = part ? Math.max(1, Math.round(part.width * scale)) : pageWidth;
+        const height = part ? Math.max(1, Math.round(part.height * scale)) : pageHeight;
         const bitmap = raw._FPDFBitmap_CreateEx(width, height, FPDFBITMAP_BGRA, 0, 0);
         if (!bitmap) throw new Error(`PDFium could not allocate a ${width}x${height} page image.`);
         try {
           raw._FPDFBitmap_FillRect(bitmap, 0, 0, width, height, OPAQUE_WHITE);
-          raw._FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+          raw._FPDF_RenderPageBitmap(bitmap, page, -left, -top, pageWidth, pageHeight, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
           const buffer = raw._FPDFBitmap_GetBuffer(bitmap);
           const stride = raw._FPDFBitmap_GetStride(bitmap);
           const rgba = new Uint8Array(width * height * 4);

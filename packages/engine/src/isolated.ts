@@ -100,7 +100,7 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
       pageCount,
       pageSize: (index) => ask({ kind: "size", index }, page(index)),
       readPage: (index) => ask({ kind: "read", index }, page(index)),
-      drawPage: (index, scale) => ask({ kind: "draw", index, scale }, page(index)),
+      drawPage: (index, scale, part) => ask({ kind: "draw", index, scale, part }, page(index)),
       close,
     };
     return pdf;

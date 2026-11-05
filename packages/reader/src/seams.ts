@@ -22,12 +22,20 @@ export type PdfPageText = { width: number; height: number; chars: PdfChar[] };
 
 export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
 
+/** NOTE: a box on a page, in page units from the top-left of the upright page. */
+export type PagePart = Box;
+
 /** NOTE: each may answer at once or later, so an engine can run in the caller's thread or in one of its own. */
 export type OpenPdf = {
   pageCount: number;
   pageSize(index: number): { width: number; height: number } | Promise<{ width: number; height: number }>;
   readPage(index: number): PdfPageText | Promise<PdfPageText>;
-  drawPage(index: number, scale: number): PdfRaster | Promise<PdfRaster>;
+  /**
+   * NOTE: draws a page at `scale` pixels per page unit. Given a `part` inside the page, it draws that box alone, as
+   * the very pixels the whole page would have there, so a page can be drawn far sharper than a whole picture of it
+   * could be held.
+   */
+  drawPage(index: number, scale: number, part?: PagePart): PdfRaster | Promise<PdfRaster>;
   close(): void | Promise<void>;
 };
 

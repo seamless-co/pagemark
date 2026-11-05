@@ -46,7 +46,7 @@ Words and their boxes come from the server's reading in every mode, so marks lan
 
 | Layer | For | Offers |
 |---|---|---|
-| HTTP API | any backend or agent | upload, the reading, page images, quotes to boxes, what was read inside a box, a page image with marks drawn in, the words a document hides, a comparison of two documents |
+| HTTP API | any backend or agent | upload, the reading, page images, one box of a page drawn as sharp as asked, quotes to boxes, what was read inside a box, a page image with marks drawn in, the words a document hides, a comparison of two documents |
 | `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `hiddenRuns`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
 | `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom, and pointer, drag, press and marks-under-pointer events |
 | `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, hidden-word marks, comparison marks, words on demand, who draws the pages |
@@ -145,6 +145,9 @@ curl -s -X POST localhost:8787/api/documents/$ID/find \
 # what was read inside a box on page 0
 curl -s "localhost:8787/api/documents/$ID/pages/0/region?x=72&y=100&width=200&height=40"
 
+# a closer look: that box alone, drawn at 8 pixels for each page unit
+curl -s "localhost:8787/api/documents/$ID/pages/0/image?scale=8&x=72&y=100&width=200&height=40" -o part.webp
+
 # page 0 as a picture, with every place each quote occurs marked and numbered by the quote's order
 curl -s "localhost:8787/api/documents/$ID/pages/0/marked?quote=hourly%20rate&quote=Schedule%20B" -o page.webp
 
@@ -170,6 +173,12 @@ A marked page image is for a caller that looks at pictures, such as a model chec
   drawn, which is 0 when no quote was found on that page.
 - A request that makes no sense is answered with 400 and the reason; a page or document that is not there with 404.
   One picture takes at most 500 marks, 5,000 boxes and 200 quotes.
+
+A page image given a box (`x`, `y`, `width` and `height`, in page units) is that box alone, at exactly the `scale`
+asked for, up to 64. A whole page is drawn no sharper than 24 megapixels allow, about 6 for a Letter page; a box has no
+such ceiling, so a signature or a line of small print can be looked at as closely as needed. The box must lie inside
+the page and come to at most 4 megapixels. Parts are drawn when asked for, in about 4 ms each on a digital page and
+16 ms on a scanned one, and are not kept.
 
 ## Quotes over a page break
 
@@ -224,6 +233,7 @@ Each has a default, so a server that sets none of them is still limited.
 | Time the engine may take to open a file, or to read or draw one page | 30 seconds | `PAGEMARK_ENGINE_SECONDS`, or `isolatedEngine({ timeoutMs })` | The engine's thread is ended. While reading, the document fails with the reason; for a page image, the answer is 504 with the reason |
 | Documents read at the same moment | 2 | `PAGEMARK_MAX_READINGS`, or `limits.maxReadingsAtOnce` | Later uploads wait their turn, shown as being read |
 | Marks, boxes and quotes in one request | 500, 5,000 and 200 | fixed | Refused with 400 and the reason |
+| One box of a page, as a picture | 4 megapixels, at a scale up to 64 | fixed | Refused with 400 and the reason |
 
 `readDocument` takes the page and pixel limits as `limits` and has none unless given.
 
