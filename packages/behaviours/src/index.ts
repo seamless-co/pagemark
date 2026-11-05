@@ -9,7 +9,7 @@ export type { DrawMode, LocalDrawer, PageSource, PageSourceOptions, PageSourceSt
 export { locateQuotes } from "./quotes.ts";
 export type { LocatedQuote } from "./quotes.ts";
 export { loadReading } from "./reading-loader.ts";
-export type { LoadedReading, ReadingLoader, ReadingSource } from "./reading-loader.ts";
+export type { LoadedReading, LoadReadingOptions, ReadingLoader, ReadingSource } from "./reading-loader.ts";
 export { regionFromDrag, regionMarks, regionReading } from "./region.ts";
 export type { Region } from "./region.ts";
 export { quoteSearch, SEARCH_MARKS, stepFocus } from "./search.ts";

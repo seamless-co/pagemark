@@ -390,3 +390,32 @@ test("tiles are drawn by whoever draws the pages", async () => {
   assert.equal(createPageSource({ mode: "auto", serverUrl, openLocal }).tileUrl, undefined, "nor when the server, which draws first, cannot");
   assert.equal(createPageSource({ mode: "browser", serverUrl }).tileUrl, undefined);
 });
+
+test("every page's words are fetched at once when all are asked for", async () => {
+  const full = Array.from({ length: 5 }, (_, index) => page(index, [`page ${index}`]));
+  const outline: Reading = { id: "doc", name: "doc.pdf", kind: "pdf", status: "ready", pageCount: 5, pagesRead: 5, pages: full.map((each) => ({ ...each, text: "", words: [], lines: [] })) };
+  const asked: Array<[number, number]> = [];
+  const loader = loadReading(
+    {
+      outline: async () => outline,
+      pages: async (from, count) => {
+        asked.push([from, count]);
+        return full.slice(from, from + count);
+      },
+    },
+    { batch: 2, pollMs: 1, all: true },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(
+    asked.sort(([first], [second]) => first - second),
+    [
+      [0, 2],
+      [2, 2],
+      [4, 2],
+    ],
+    "with nobody calling `loadRest`",
+  );
+  assert.equal(loader.get().isComplete, true);
+  assert.equal(loader.get().reading?.pages[4]?.text, "page 4");
+  loader.stop();
+});

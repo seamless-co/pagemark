@@ -109,6 +109,12 @@ const hover = useHoverLine(pages);
 
 Another framework wraps the same functions from `pagemark-behaviours`; none of them knows React.
 
+Words arrive on demand: the pages' sizes first, then the words of the first ten pages, then the rest when `loadRest`
+is called, which the example does once the pages on screen are sharp. A document of ten pages or fewer is therefore
+complete after the first run. A caller that needs every word before anything else, as a comparison does, asks for
+them at once with `useReading(source, { all: true })`, or `loadReading(source, { all: true })`, and waits for
+`isComplete`.
+
 ## With no server at all
 
 An application that ships as static files can do everything but OCR in the browser. `http://localhost:5183/local.html`

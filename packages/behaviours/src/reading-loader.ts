@@ -27,11 +27,19 @@ export type ReadingLoader = Readable<LoadedReading> & {
 
 const EMPTY: LoadedReading = { reading: null, sizes: [], pagesLoaded: 0, isComplete: false, error: null };
 
+export type LoadReadingOptions = {
+  /** NOTE: how many pages' words are fetched in one run; 10 unless given. A document of that many pages or fewer is complete after the first run. */
+  batch?: number;
+  pollMs?: number;
+  /** NOTE: fetch every page's words at once, without waiting for `loadRest`: for a caller that needs the whole reading, as a comparison does, more than it needs the first pictures early. */
+  all?: boolean;
+};
+
 /**
  * NOTE: words on demand. The pages' sizes arrive first so they can be shown at once; the words of the first run of
  * pages follow, and the rest only when asked, so they never compete with the pictures on screen for a slow connection.
  */
-export function loadReading(source: ReadingSource, options: { batch?: number; pollMs?: number } = {}): ReadingLoader {
+export function loadReading(source: ReadingSource, options: LoadReadingOptions = {}): ReadingLoader {
   const batch = options.batch ?? 10;
   const pollMs = options.pollMs ?? 300;
   const state = writable<LoadedReading>(EMPTY);
@@ -40,7 +48,7 @@ export function loadReading(source: ReadingSource, options: { batch?: number; po
   let sizes: ReadonlyArray<ViewerPage> = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isStopped = false;
-  let wantsRest = false;
+  let wantsRest = options.all ?? false;
   let hasStartedRest = false;
 
   const publish = (error: string | null = null) => {

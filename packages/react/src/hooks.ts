@@ -44,20 +44,22 @@ export function useReadable<T>(readable: Readable<T> | null, fallback: T): T {
 const NOT_LOADED: LoadedReading = { reading: null, sizes: [], pagesLoaded: 0, isComplete: false, error: null };
 
 /**
- * NOTE: a document's reading, words arriving on demand. `loadRest` fetches the words past the first run of pages.
+ * NOTE: a document's reading, words arriving on demand. `loadRest` fetches the words past the first run of pages;
+ * `all` fetches every page's words at once, for a caller that needs the whole reading before anything else.
  * CONSTRAINT: `source` must keep its identity while the same document is open, since a new one starts over.
  */
-export function useReading(source: ReadingSource | null): LoadedReading & { loadRest: () => void } {
+export function useReading(source: ReadingSource | null, options: { all?: boolean } = {}): LoadedReading & { loadRest: () => void } {
+  const { all } = options;
   const [loader, setLoader] = useState<ReadingLoader | null>(null);
   useEffect(() => {
     if (!source) return undefined;
-    const created = loadReading(source);
+    const created = loadReading(source, { all });
     setLoader(created);
     return () => {
       created.stop();
       setLoader(null);
     };
-  }, [source]);
+  }, [source, all]);
   const loaded = useReadable(loader, NOT_LOADED);
   const loadRest = useCallback(() => loader?.loadRest(), [loader]);
   return { ...loaded, loadRest };
