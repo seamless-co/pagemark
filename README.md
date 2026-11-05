@@ -102,10 +102,16 @@ What has to be served: the application's own files, and `pdfium.wasm` from the `
 ## Using it from another project
 
 `pnpm build:package` writes `dist/pagemark-<version>.tgz`: the parts that run in a browser as plain JavaScript modules with
-type declarations, in one package. A project pins it by file or address, with nothing linked to this folder:
+type declarations, in one package. Each release of this repository carries it, so a project pins it by address, or
+by file once downloaded (`"file:vendor/pagemark-0.1.0.tgz"`), with nothing linked to this folder:
 
 ```json
-{ "dependencies": { "pagemark": "file:vendor/pagemark-0.1.0.tgz", "@hyzyla/pdfium": "3.0.0" } }
+{
+  "dependencies": {
+    "pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.1.0/pagemark-0.1.0.tgz",
+    "@hyzyla/pdfium": "3.0.0"
+  }
+}
 ```
 
 ```ts
@@ -312,8 +318,9 @@ Not made yet: a digital page with words inside a picture.
 - Words inside a picture on a page whose text layer is trusted are missed.
 - A scan fed in sideways is read as it lies; nothing turns it upright.
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
-- The tarball holds the browser side only. Reading with OCR and the HTTP server are not packaged, the tarball is not
-  published anywhere, and it is marked private until its name is settled.
+- The tarball holds the browser side only. Reading with OCR and the HTTP server are not packaged. It is attached to
+  this repository's releases and is not in the npm registry; it is marked private so it is not published there by
+  accident.
 - A selection cannot run from one page onto the next.
 - On a touch screen words cannot be selected and a box cannot be dragged, since one finger scrolls. Touch was tried
   with touches sent to desktop Chromium, not on a phone or a tablet.
