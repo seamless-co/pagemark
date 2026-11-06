@@ -147,7 +147,7 @@ linked to this one:
 ```json
 {
   "dependencies": {
-    "pagemark": "file:vendor/pagemark-0.2.0.tgz",
+    "pagemark": "file:vendor/pagemark-0.2.1.tgz",
     "@hyzyla/pdfium": "3.0.0"
   }
 }
