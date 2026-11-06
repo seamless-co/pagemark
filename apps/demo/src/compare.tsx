@@ -1,6 +1,6 @@
 import { paragraphChangeOf, paragraphNote, type Side } from "pagemark-behaviours";
 import type { Box, Reading } from "pagemark-core";
-import { PagemarkAttachment, PagemarkViewer, useParagraphComparison } from "pagemark-react";
+import { PagemarkAttachment, PagemarkViewer, useLinkedViewers, useParagraphComparison } from "pagemark-react";
 import type { Viewer } from "pagemark-viewer";
 import { useCallback, useMemo, useState } from "react";
 
@@ -13,6 +13,7 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
   const [active, setActive] = useState(0);
   const [under, setUnder] = useState<Under | null>(null);
   const [viewers, setViewers] = useState<{ before: Viewer | null; after: Viewer | null }>({ before: null, after: null });
+  useLinkedViewers([viewers.before, viewers.after]);
 
   const beforePages = useMemo(() => before.pages.map(({ width, height }) => ({ width, height })), [before]);
   const afterPages = useMemo(() => after.pages.map(({ width, height }) => ({ width, height })), [after]);
@@ -66,6 +67,15 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
             ↓
           </button>
           <span className="spacer" />
+          <button type="button" onClick={() => viewers.after?.zoomOut()} aria-label="Zoom out">
+            −
+          </button>
+          <button type="button" onClick={() => viewers.after?.zoomIn()} aria-label="Zoom in">
+            +
+          </button>
+          <button type="button" onClick={() => viewers.after?.fitWidth()}>
+            Fit width
+          </button>
           <button type="button" onClick={onClose}>
             Close comparison
           </button>

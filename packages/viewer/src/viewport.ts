@@ -8,8 +8,13 @@ const MIN_ZOOM = 0.15;
 const MAX_ZOOM = 8;
 const ZOOM_STEP = 1.25;
 const COLUMN_PADDING = 24;
+/** NOTE: a move the viewer makes itself is over once no scroll has been heard for this long. */
+const OWN_MOVE_REST_MS = 200;
 
 export type ViewChange = "zoom" | "scroll" | "resize";
+
+/** NOTE: how far the pages moved under the pane, in page units, and whether a reader moved them. */
+export type ViewShift = { x: number; y: number; byReader: boolean };
 
 /**
  * NOTE: owns where the pages are: their layout, the zoom, the scroll position, and every conversion between a place
@@ -35,24 +40,40 @@ export type Viewport = {
   zoomOut(): void;
   zoomTo(zoom: number, anchor?: { x: number; y: number }): void;
   fitWidth(): void;
+  /** NOTE: moves the pages under the pane by a distance in page units, at once. */
+  moveBy(x: number, y: number): void;
   reportPageInView(): void;
   /** NOTE: called after a zoom has been laid out, once per frame while scrolling, and after a resize that did not zoom. */
-  onChange(listener: (reason: ViewChange) => void): void;
+  onChange(listener: (reason: ViewChange, shift: ViewShift) => void): void;
   destroy(): void;
 };
 
 export function createViewport(stage: Stage, options: { onPageInView?: (page: number) => void }): Viewport {
   const { scroll, pages } = stage;
   const widestPage = Math.max(1, ...pages.map((page) => page.size.width));
-  const listeners: Array<(reason: ViewChange) => void> = [];
+  const listeners: Array<(reason: ViewChange, shift: ViewShift) => void> = [];
+  const STILL: ViewShift = { x: 0, y: 0, byReader: true };
   let zoom = 1;
   let isFitToWidth = true;
   let scrollFrame = 0;
   let pageInView = -1;
   let lastScrollAt = 0;
+  /** NOTE: where the pane was when a scroll was last told of, so the next one can say how far it went. */
+  let told = { left: 0, top: 0 };
+  let isOwnMove = false;
+  let ownMoveTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const notify = (reason: ViewChange) => {
-    for (const listener of listeners) listener(reason);
+  const notify = (reason: ViewChange, shift: ViewShift = STILL) => {
+    for (const listener of listeners) listener(reason, shift);
+  };
+
+  /** NOTE: a scroll the viewer starts itself, at once or gliding, is its own until the pane has come to rest. */
+  const ownMove = () => {
+    isOwnMove = true;
+    clearTimeout(ownMoveTimer);
+    ownMoveTimer = setTimeout(() => {
+      isOwnMove = false;
+    }, OWN_MOVE_REST_MS);
   };
 
   const fitZoom = () => {
@@ -120,6 +141,8 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       scroll.scrollLeft = held.node.offsetLeft + unitX * zoom - at.x;
       scroll.scrollTop = held.node.offsetTop + unitY * zoom - at.y;
     }
+    /** NOTE: holding the place through a zoom scrolls the pane, which is not the pages moving. */
+    told = { left: scroll.scrollLeft, top: scroll.scrollTop };
     notify("zoom");
   };
 
@@ -173,11 +196,14 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
 
   const onScroll = () => {
     lastScrollAt = performance.now();
+    if (isOwnMove) ownMove();
     if (scrollFrame) return;
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
       reportPageInView();
-      notify("scroll");
+      const shift = { x: (scroll.scrollLeft - told.left) / zoom, y: (scroll.scrollTop - told.top) / zoom, byReader: !isOwnMove };
+      told = { left: scroll.scrollLeft, top: scroll.scrollTop };
+      notify("scroll", shift);
     });
   };
 
@@ -220,6 +246,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     revealRect(index, rect) {
       const place = inContent(index, rect);
       if (!place) return;
+      ownMove();
       scroll.scrollTo({
         left: place.x + place.width / 2 - scroll.clientWidth / 2,
         top: place.y + place.height / 2 - scroll.clientHeight / 2,
@@ -229,7 +256,15 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
 
     goToPage(index) {
       const page = pages[index];
-      if (page) scroll.scrollTo({ top: page.node.offsetTop - COLUMN_PADDING / 2, behavior: "smooth" });
+      if (!page) return;
+      ownMove();
+      scroll.scrollTo({ top: page.node.offsetTop - COLUMN_PADDING / 2, behavior: "smooth" });
+    },
+
+    moveBy(x, y) {
+      ownMove();
+      scroll.scrollLeft += x * zoom;
+      scroll.scrollTop += y * zoom;
     },
 
     zoomIn() {
@@ -258,6 +293,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
 
     destroy() {
       cancelAnimationFrame(scrollFrame);
+      clearTimeout(ownMoveTimer);
       resizeObserver.disconnect();
       scroll.removeEventListener("wheel", onWheel);
       scroll.removeEventListener("touchstart", onTouchStart);

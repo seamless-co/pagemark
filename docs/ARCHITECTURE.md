@@ -55,7 +55,7 @@ Tesseract and the folder store.
 
 | Part | Owns | Others may ask it |
 |---|---|---|
-| Viewport | page layout, zoom by wheel or two fingers, fit, scroll position | where a place is on screen, which page a point is on, bring a place into view |
+| Viewport | page layout, zoom by wheel or two fingers, fit, scroll position, and whether a move was a reader's or its own | where a place is on screen, which page a point is on, bring a place into view, move by a distance |
 | Pictures | which picture each page shows, small then sharp; tiles over the part on screen once a whole page cannot be sharp enough; unloading | nothing; it listens to the viewport |
 | Layers | marks by named layer, attachments over or beside a place | which marks are under a point |
 | Pointer | hover, press by click or tap, and drag, reported in page units | nothing; it uses the viewport and layers |
@@ -75,6 +75,7 @@ browser, which is how `packages/behaviours/test` checks them. `pagemark-react` w
 | Read a box | a reading and a drag | the box, the words inside it, their marks | `useRegion` |
 | Compare | two readings | the changes, by words or by paragraph, each side's marks, and the marks that light one change whole | `useComparison`, `useParagraphComparison` |
 | Hidden words | a reading | every stretch of words a reader cannot see, and a mark for each | `useHiddenWords` |
+| Linked viewers | two or more viewers | one zoom for all, and a reader's scroll in one repeated in the others | `useLinkedViewers` |
 | Quote list | a reading and quotes, one per line | every place each quote occurs | none; `locateQuotes` is one call |
 
 Notes and pins need no behaviour: they are attachments a caller renders itself. A comparison screen is not shipped

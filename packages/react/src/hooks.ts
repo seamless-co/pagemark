@@ -6,6 +6,7 @@ import {
   hoveredLine,
   type HoveredLine,
   hoverMarks,
+  linkViewers,
   type LoadedReading,
   loadReading,
   type PageSource,
@@ -29,7 +30,7 @@ import {
   type WordSelection,
 } from "pagemark-behaviours";
 import { compareParagraphs, compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
-import type { PagePoint, ViewerDrag } from "pagemark-viewer";
+import type { PagePoint, Viewer, ViewerDrag } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 /**
@@ -162,4 +163,17 @@ export function useParagraphComparison(before: Reading | null, after: Reading | 
   const marksAfter = useMemo(() => paragraphMarks(changes, "after"), [changes]);
   const focusOf = useCallback((change: number, side: Side) => paragraphMarkIds(changes, change, side), [changes]);
   return { changes, marksBefore, marksAfter, focusOf };
+}
+
+/**
+ * NOTE: keeps viewers side by side in step: a zoom in one is the same zoom in the others, and a reader's scroll in
+ * one moves the others as far, each keeping its own place. `scroll: false` links the zoom alone.
+ * CONSTRAINT: the list holds the same number of viewers on every render; one that is not built yet is null.
+ */
+export function useLinkedViewers(viewers: ReadonlyArray<Viewer | null>, options: { scroll?: boolean } = {}): void {
+  const { scroll } = options;
+  useEffect(() => {
+    const built = viewers.filter((viewer) => viewer !== null);
+    return built.length > 1 ? linkViewers(built, { scroll }) : undefined;
+  }, [...viewers, scroll]);
 }

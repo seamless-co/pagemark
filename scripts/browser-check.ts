@@ -500,6 +500,52 @@ await check("a reworded sentence is one change, and a line that moved is lit whe
   assert.equal(await page.locator(".pane:nth-child(2) .pm-mark-added.pm-mark-focused").count(), 1);
 });
 
+await check("side by side, a zoom or a scroll in one pane is the same in the other, and each keeps its own place", async (page) => {
+  await open(page, "profile-after.pdf");
+  await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "profile-before.pdf" });
+  await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
+  await page.waitForTimeout(600);
+  const widths = () => page.locator('.pane .pm-page[data-page="0"]').evaluateAll((pages) => pages.map((each) => each.getBoundingClientRect().width));
+  const tops = () => page.locator(".pane .pm-scroll").evaluateAll((panes) => panes.map((pane) => pane.scrollTop));
+  const fitted = await widths();
+
+  for (let press = 0; press < 5; press += 1) await page.click('.stage.compare button[aria-label="Zoom in"]');
+  await page.waitForTimeout(500);
+  const [earlier = 0, later = 0] = await widths();
+  assert.ok(later > (fitted[1] ?? 0) * 1.5, "the pane that was zoomed is larger");
+  assert.ok(Math.abs(earlier - later) < 1, `the other pane zoomed as far: ${earlier} against ${later}`);
+
+  const second = await boxOf(page.locator(".pane:nth-child(2) .pm-scroll"));
+  await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
+  const before = await tops();
+  await page.mouse.wheel(0, 240);
+  await page.waitForTimeout(500);
+  const after = await tops();
+  assert.ok(Math.abs((after[1] ?? 0) - (before[1] ?? 0) - 240) < 3, "the pane under the wheel scrolled");
+  assert.ok(Math.abs((after[0] ?? 0) - (before[0] ?? 0) - 240) < 3, `the other pane scrolled as far: ${(after[0] ?? 0) - (before[0] ?? 0)}`);
+
+  await page.click(".changes li:nth-child(7) button");
+  await page.waitForTimeout(1200);
+  for (const pane of [1, 2]) assert.ok(await isInPane(page, page.locator(`.pane:nth-child(${pane}) .pm-mark-moved.pm-mark-focused`).first()), `each pane went to its own place for the change: pane ${pane}`);
+  const apart = await tops();
+  assert.ok(Math.abs((apart[0] ?? 0) - (apart[1] ?? 0)) > 20, "which is not the same place, since the line moved");
+
+  const first = await boxOf(page.locator(".pane:nth-child(1) .pm-scroll"));
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.wheel(0, -90);
+  await page.waitForTimeout(500);
+  const moved = await tops();
+  assert.ok(Math.abs((moved[0] ?? 0) - (apart[0] ?? 0) + 90) < 3, "the pane under the wheel scrolled back");
+  assert.ok(Math.abs((moved[1] ?? 0) - (apart[1] ?? 0) + 90) < 3, "and the other with it, still as far apart as they were");
+
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 30);
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(500);
+  const [narrower = 0, same = 0] = await widths();
+  assert.ok(narrower < earlier - 5 && Math.abs(narrower - same) < 1, "a zoom with the wheel in the first pane is the same zoom in the second");
+});
+
 await check("pages drawn by this browser carry the same marks", async (page) => {
   const id = await open(page, "agreement-digital.pdf", "browser");
   assert.ok((await page.locator(".pm-page .pm-image[data-scale]").first().getAttribute("src"))?.startsWith("blob:"), "the picture was made here");

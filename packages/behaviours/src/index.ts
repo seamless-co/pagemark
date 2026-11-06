@@ -8,6 +8,8 @@ export { createPageSource } from "./page-source.ts";
 export type { DrawMode, LocalDrawer, PageSource, PageSourceOptions, PageSourceState } from "./page-source.ts";
 export { locateQuotes } from "./quotes.ts";
 export type { LocatedQuote } from "./quotes.ts";
+export { linkViewers } from "./linked-viewers.ts";
+export type { LinkableViewer } from "./linked-viewers.ts";
 export { loadReading } from "./reading-loader.ts";
 export type { LoadedReading, LoadReadingOptions, ReadingLoader, ReadingSource } from "./reading-loader.ts";
 export { regionFromDrag, regionMarks, regionReading } from "./region.ts";

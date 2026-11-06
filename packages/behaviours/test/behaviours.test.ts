@@ -14,6 +14,7 @@ import {
   hiddenReason,
   hoveredLine,
   hoverMarks,
+  linkViewers,
   loadReading,
   locateQuotes,
   type LocalDrawer,
@@ -473,4 +474,75 @@ test("a paragraph change is one mark on each page it touches, and is lit and nam
   assert.equal(paragraphNote(moved, "before"), "Moved from here");
   assert.equal(paragraphNote(moved, "after"), "Moved here");
   assert.equal(paragraphNote(removed, "before"), "Removed");
+});
+
+/** NOTE: a stand-in for a viewer: it keeps a zoom and a place, tells its watchers of each change as a viewer does, and notes what it was told to do. */
+function fakeViewer() {
+  const watchers = new Set<(move: { zoom: number; x: number; y: number; byReader: boolean }) => void>();
+  const viewer = {
+    zoom: 1,
+    place: { x: 0, y: 0 },
+    told: [] as string[],
+    zoomTo(zoom: number) {
+      viewer.told.push(`zoom ${zoom}`);
+      viewer.zoom = zoom;
+      for (const watcher of watchers) watcher({ zoom, x: 0, y: 0, byReader: true });
+    },
+    moveBy(x: number, y: number) {
+      viewer.told.push(`move ${x},${y}`);
+      viewer.place = { x: viewer.place.x + x, y: viewer.place.y + y };
+      for (const watcher of watchers) watcher({ zoom: viewer.zoom, x, y, byReader: false });
+    },
+    watchView(watcher: (move: { zoom: number; x: number; y: number; byReader: boolean }) => void) {
+      watchers.add(watcher);
+      return () => watchers.delete(watcher);
+    },
+    /** NOTE: what a reader does with the wheel, the scroll bar or two fingers. */
+    readerScrolls(x: number, y: number) {
+      viewer.place = { x: viewer.place.x + x, y: viewer.place.y + y };
+      for (const watcher of watchers) watcher({ zoom: viewer.zoom, x, y, byReader: true });
+    },
+    readerZooms(zoom: number) {
+      viewer.zoom = zoom;
+      for (const watcher of watchers) watcher({ zoom, x: 0, y: 0, byReader: true });
+    },
+    /** NOTE: what a viewer does itself when a mark is brought into view. */
+    glides(x: number, y: number) {
+      viewer.place = { x: viewer.place.x + x, y: viewer.place.y + y };
+      for (const watcher of watchers) watcher({ zoom: viewer.zoom, x, y, byReader: false });
+    },
+    watching: () => watchers.size,
+  };
+  return viewer;
+}
+
+test("linked viewers zoom together and move together, each keeping its own place", () => {
+  const [before, after, third] = [fakeViewer(), fakeViewer(), fakeViewer()];
+  after.place = { x: 0, y: 40 };
+  const unlink = linkViewers([before, after, third]);
+
+  before.readerScrolls(0, 120);
+  assert.deepEqual([after.told, third.told, before.told], [["move 0,120"], ["move 0,120"], []], "a reader's scroll in one is the same distance in the others, and is not sent back");
+  assert.deepEqual(after.place, { x: 0, y: 160 }, "the others keep the distance they were apart");
+
+  after.readerZooms(2.5);
+  assert.deepEqual([before.zoom, third.zoom], [2.5, 2.5]);
+  assert.deepEqual(after.told, ["move 0,120"], "the one that zoomed is not told to zoom again by the others following it");
+  assert.deepEqual(before.told, ["zoom 2.5"]);
+
+  before.glides(0, -300);
+  assert.deepEqual(after.told, ["move 0,120"], "a viewer bringing its own mark into view takes nobody with it");
+
+  unlink();
+  assert.deepEqual([before.watching(), after.watching(), third.watching()], [0, 0, 0]);
+  before.readerScrolls(0, 10);
+  assert.deepEqual(after.told, ["move 0,120"], "once unlinked, each goes its own way");
+});
+
+test("viewers linked for zoom alone do not scroll together", () => {
+  const [before, after] = [fakeViewer(), fakeViewer()];
+  linkViewers([before, after], { scroll: false });
+  before.readerScrolls(0, 120);
+  before.readerZooms(3);
+  assert.deepEqual(after.told, ["zoom 3"]);
 });

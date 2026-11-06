@@ -260,6 +260,13 @@ where no word differs still has a mark over the paragraph (tone `place`, or `mov
 change. `paragraphMarks`, `paragraphMarkIds`, `paragraphChangeOf` and `paragraphNote` in `pagemark-behaviours` are
 the same without React, and `apps/demo/src/compare.tsx` is a comparison screen built from them in 100 lines.
 
+Two viewers side by side are kept in step with `useLinkedViewers([first, second])`, or `linkViewers` without React:
+a zoom in one is the same zoom in the other, and a reader's scroll in one moves the other the same distance on the
+page. Each keeps its own place, so when a change is brought into view, each viewer goes to where that change is on
+its own version, and the two then scroll together from there. `{ scroll: false }` links the zoom alone. It is built
+on two calls every viewer has: `watchView(listener)`, told of each zoom and move and whether a reader made it, and
+`moveBy(x, y)`.
+
 `paragraphs(page)` is how a page's paragraphs are found, from where its lines sit and how they begin, since a file
 does not say. A line starts a paragraph when it begins with a list marker (a bullet, a dash, `2.`, `(a)`) or with a
 label ending in a colon (`Backend: ...`), when it sits further below the last line than lines of that print usually

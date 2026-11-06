@@ -2,7 +2,7 @@ import { createLayers } from "./layers.ts";
 import { createPictures } from "./pictures.ts";
 import { createPointer } from "./pointer.ts";
 import { createStage } from "./stage.ts";
-import type { Viewer, ViewerOptions } from "./types.ts";
+import type { Viewer, ViewerOptions, ViewMove } from "./types.ts";
 import { createViewport } from "./viewport.ts";
 
 const DEFAULT_LAYER = "marks";
@@ -19,14 +19,16 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
   const layers = createLayers(stage, viewport);
   const pointer = createPointer(stage, viewport, layers, options);
   const pictures = createPictures(stage, viewport, options);
+  const watchers = new Set<(move: ViewMove) => void>();
 
-  viewport.onChange((reason) => {
+  viewport.onChange((reason, shift) => {
     if (reason === "scroll") pointer.report();
     layers.placeFloats();
     if (reason === "zoom") options.onZoom?.(viewport.zoom);
     options.onViewChange?.();
     if (reason === "zoom" || reason === "resize") pictures.sharpenSoon();
     if (reason === "scroll") pictures.sharpen();
+    for (const watcher of watchers) watcher({ zoom: viewport.zoom, ...shift });
   });
   options.onZoom?.(viewport.zoom);
   viewport.reportPageInView();
@@ -47,8 +49,16 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     zoomOut: viewport.zoomOut,
     zoomTo: viewport.zoomTo,
     fitWidth: viewport.fitWidth,
+    moveBy: viewport.moveBy,
+    watchView(listener) {
+      watchers.add(listener);
+      return () => {
+        watchers.delete(listener);
+      };
+    },
 
     destroy() {
+      watchers.clear();
       pictures.destroy();
       pointer.destroy();
       layers.destroy();

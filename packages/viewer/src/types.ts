@@ -42,6 +42,17 @@ export type Attachment = {
 
 export type ScreenBox = { left: number; top: number; width: number; height: number };
 
+/** NOTE: one change of what the pane shows. */
+export type ViewMove = {
+  /** NOTE: screen pixels per page unit, after the change. */
+  zoom: number;
+  /** NOTE: how far the pages moved under the pane, in page units; both are 0 for a zoom or a resize. */
+  x: number;
+  y: number;
+  /** NOTE: false for a move the viewer made itself: bringing a mark into view, going to a page, or `moveBy`. */
+  byReader: boolean;
+};
+
 export type ViewerOptions = {
   pages: ReadonlyArray<ViewerPage>;
   /**
@@ -94,5 +105,9 @@ export type Viewer = {
   zoomOut(): void;
   zoomTo(zoom: number, anchor?: { x: number; y: number }): void;
   fitWidth(): void;
+  /** NOTE: moves the pages under the pane by a distance in page units, at once and without gliding. */
+  moveBy(x: number, y: number): void;
+  /** NOTE: calls `listener` after every zoom, scroll and resize, until the function it returns is called; how two viewers are kept in step. */
+  watchView(listener: (move: ViewMove) => void): () => void;
   destroy(): void;
 };
