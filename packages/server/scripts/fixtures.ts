@@ -243,6 +243,132 @@ async function resume(version: ResumeVersion, options: { hasHiddenWords?: boolea
   return pdf.save();
 }
 
+type ProfileRole = { title: string; dates: string; bullets: string[] };
+type ProfileVersion = { summary: string[]; roles: ProfileRole[]; skills: Array<[label: string, items: string]>; education: string };
+
+/**
+ * NOTE: a second made-up resume, laid out the ways that make paragraphs hard to tell apart: bullets whose second line
+ * hangs under the first, a block of lines that share a left edge and each begin with a bold label, a heading with
+ * its dates at the far edge of the same line, and a new role that follows a bullet with no more room than a bullet gets.
+ */
+const PROFILE_BEFORE: ProfileVersion = {
+  summary: [
+    "Platform engineer with nine years building invoicing and reconciliation systems for regional wholesalers, from the first schema to the on-call rota.",
+    "Works best close to the people who use the software: the finance clerks, the warehouse leads and the auditors who read every line.",
+  ],
+  roles: [
+    {
+      title: "Harbor & Pine Supply Co., Principal Engineer",
+      dates: "2028 to 2031",
+      bullets: [
+        "Raised invoice match accuracy to 97% by checking every rule change against a sample set",
+        "Replaced the nightly reconciliation batch with a stream that settles each delivery note within a minute of arrival at the dock",
+        "Wrote the runbook for month-end close",
+        "Trained six clerks to read the exception queue without an engineer beside them",
+      ],
+    },
+    {
+      title: "Quill Freight Cooperative, Senior Engineer",
+      dates: "2024 to 2028",
+      bullets: [
+        "Moved the rating engine from spreadsheets to a tested service used by forty depots",
+        "Kept the legacy tariff importer alive through two carrier mergers",
+      ],
+    },
+  ],
+  skills: [
+    ["Backend:", "TypeScript, Node.js, PostgreSQL"],
+    ["Messaging:", "Kafka, outbox tables, idempotent consumers"],
+    ["Data Platforms & Sources:", "warehouse scanners, carrier feeds, bank statement files in three national formats, supplier portals and the ledger's own change stream"],
+    ["Testing:", "contract tests, sample sets, replayed production traffic"],
+    ["Practices:", "runbooks, blameless reviews, pairing"],
+  ],
+  education: "B.Sc. Applied Mathematics, Example Polytechnic, 2022",
+};
+
+const PROFILE_AFTER: ProfileVersion = {
+  summary: [
+    "Platform engineer with nine years building invoicing, payments and reconciliation systems for regional wholesalers, from the first schema to the on-call rota.",
+    "Works best close to the people who use the software: the finance clerks, the warehouse leads and the auditors who read every line.",
+  ],
+  roles: [
+    {
+      title: "Harbor & Pine Supply Co., Principal Engineer",
+      dates: "2028 to 2032",
+      bullets: [
+        "Reached 97% match accuracy on supplier invoices with typed rules and a sample set checking every rule change",
+        "Replaced the nightly reconciliation batch with a stream that settles each delivery note within a minute of arrival at the dock",
+        "Trained six clerks to read the exception queue without an engineer beside them",
+        "Cut the month-end close from five days to two",
+      ],
+    },
+    {
+      title: "Quill Freight Cooperative, Senior Engineer",
+      dates: "2024 to 2028",
+      bullets: [
+        "Kept the legacy tariff importer alive through three carrier mergers",
+        "Moved the rating engine from spreadsheets to a tested service used by forty depots",
+      ],
+    },
+  ],
+  skills: [
+    ["Backend:", "TypeScript, Node.js, PostgreSQL"],
+    ["Data Platforms & Sources:", "warehouse scanners, carrier feeds, bank statement files in three national formats, supplier portals and the ledger's own change stream"],
+    ["Testing:", "contract tests, sample sets, replayed production traffic"],
+    ["Messaging:", "Kafka, outbox tables, idempotent consumers"],
+    ["Practices:", "runbooks, blameless reviews, pairing, written decisions"],
+  ],
+  education: "B.Sc. Applied Mathematics, Example Polytechnic, 2022",
+};
+
+async function profile(version: ProfileVersion): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const page = pdf.addPage(LETTER);
+  const size = 10;
+  const leading = size * 1.4;
+  const left = 56;
+  const right = 556;
+  const heading = (text: string, y: number) => {
+    page.drawText(text, { x: left, y, size: 11, font: bold, color: rgb(0.2, 0.35, 0.6) });
+    return y - 20;
+  };
+  const lines = (font: PDFFont, text: string, x: number, y: number, width: number) => {
+    let at = y;
+    for (const line of wrap(font, text, size, width)) {
+      page.drawText(line, { x, y: at, size, font, color: INK });
+      at -= leading;
+    }
+    return at;
+  };
+  page.drawText("Morgan Example", { x: left, y: 730, size: 22, font: bold, color: INK });
+  page.drawText("Platform Engineer · morgan.example@example.com · Fort Sample, WA", { x: left, y: 712, size: size, font: regular, color: INK });
+  let y = heading("SUMMARY", 684);
+  for (const text of version.summary) y = lines(regular, text, left, y, right - left) - 6;
+  y = heading("EXPERIENCE", y - 6);
+  for (const role of version.roles) {
+    page.drawText(role.title, { x: left, y, size, font: bold, color: INK });
+    page.drawText(role.dates, { x: right - regular.widthOfTextAtSize(role.dates, size), y, size, font: regular, color: INK });
+    y -= leading;
+    for (const bullet of role.bullets) {
+      page.drawText("•", { x: left + 6, y, size, font: regular, color: INK });
+      y = lines(regular, bullet, left + 18, y, 330);
+    }
+  }
+  y = heading("SKILLS", y - 12);
+  for (const [label, items] of version.skills) {
+    const [first = "", ...rest] = wrap(regular, items, size, right - left - bold.widthOfTextAtSize(`${label} `, size));
+    page.drawText(label, { x: left, y, size, font: bold, color: INK });
+    page.drawText(first, { x: left + bold.widthOfTextAtSize(`${label} `, size), y, size, font: regular, color: INK });
+    y -= leading;
+    if (rest.length > 0) y = lines(regular, rest.join(" "), left, y, right - left);
+  }
+  y = heading("EDUCATION", y - 12);
+  page.drawText(version.education, { x: left, y, size, font: regular, color: INK });
+  return pdf.save();
+}
+
 async function twoColumns(): Promise<Uint8Array> {
   const pdf = await PDFDocument.create(SAME_EVERY_TIME);
   const serif = await pdf.embedFont(StandardFonts.TimesRoman);
@@ -420,6 +546,8 @@ await writeFile(path.join(OUT, "agreement-long.pdf"), await longAgreement(120));
 await writeFile(path.join(OUT, "resume-before.pdf"), await resume(RESUME_BEFORE));
 await writeFile(path.join(OUT, "resume-after.pdf"), await resume(RESUME_AFTER));
 await writeFile(path.join(OUT, "resume-hidden.pdf"), await resume(RESUME_AFTER, { hasHiddenWords: true }));
+await writeFile(path.join(OUT, "profile-before.pdf"), await profile(PROFILE_BEFORE));
+await writeFile(path.join(OUT, "profile-after.pdf"), await profile(PROFILE_AFTER));
 await writeFile(path.join(OUT, "agreement-scan-layer.pdf"), await scanWithLayer(agreementBytes));
 await writeFile(path.join(OUT, "report-page-breaks.pdf"), await reportOverPageBreaks());
 await writeFile(path.join(OUT, "letter-page-breaks.pdf"), await letterOverPageBreaks());

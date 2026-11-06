@@ -17,6 +17,7 @@ const TONES: Record<string, Look> = {
   quote: { fill: "#78dc96", opacity: 0.45, edge: "#2f9a55" },
   added: { fill: "#64d287", opacity: 0.5, edge: "#2c8f4e" },
   removed: { fill: "#ff7d7d", opacity: 0.45, edge: "#c63d3d" },
+  moved: { fill: "#8c7bff", opacity: 0.4, edge: "#5a48d6" },
   selection: { fill: "#4084ff", opacity: 0.32, edge: "#2f5fd0" },
   region: { fill: "#14966e", opacity: 0.08, edge: "#14966e" },
   hover: { fill: "#2f5fd0", opacity: 0.1, edge: "#2f5fd0" },

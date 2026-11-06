@@ -160,3 +160,7 @@
 .pm-mark-removed {
   background: var(--pm-removed, rgb(255 125 125 / 0.45));
 }
+
+.pm-mark-moved {
+  background: var(--pm-moved, rgb(140 123 255 / 0.4));
+}

@@ -39,6 +39,10 @@ _Avoid_: Invisible text, white text, keyword stuffing
 The words that sit side by side on one row of a page.
 _Avoid_: Row, sentence, block
 
+**Paragraph**:
+A run of lines that belong together on a page: a paragraph of prose, one item of a list, a heading.
+_Avoid_: Block, section, chunk
+
 **Box**:
 A rectangle on one page, measured from the top-left corner of the page as a reader sees it.
 _Avoid_: Rect, bbox, region, coordinates
@@ -93,5 +97,7 @@ The list of changes between two versions of the same document.
 _Avoid_: Diff, delta, redline
 
 **Change**:
-One difference in a comparison: words added, words removed, or words replaced by others.
+One difference in a comparison: words added, words removed, words replaced by others, or words moved to another
+place. A comparison is told by words, where each run of words that differs is a change, or by paragraph, where
+everything that differs inside one paragraph is a change.
 _Avoid_: Edit, hunk, revision

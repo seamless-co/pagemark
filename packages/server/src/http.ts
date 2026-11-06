@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
-import { type Box, compareReadings, findQuote, hiddenRuns, matchParts, type PageReading, readRegion } from "pagemark-core";
+import { type Box, compareParagraphs, compareReadings, findQuote, hiddenRuns, matchParts, type PageReading, readRegion } from "pagemark-core";
 
 import { EngineStopped } from "pagemark-reader";
 
@@ -151,10 +151,16 @@ export function createApp(documents: Documents, options: AppOptions = {}): Hono 
   /** NOTE: for a caller that is not a browser: what the document says that a reader cannot see, with where and why. */
   app.get("/api/documents/:id/hidden", (context) => context.json(hiddenRuns(documents.reading(context.req.param("id")).pages)));
 
+  /**
+   * NOTE: what changed between two documents. By `word`, the default, each run of words that differs is a change; by
+   * `paragraph`, every difference inside a paragraph is one change, with the paragraph's wording before and after.
+   */
   app.get("/api/compare", (context) => {
     const before = documents.reading(context.req.query("before") ?? "");
     const after = documents.reading(context.req.query("after") ?? "");
-    return context.json(compareReadings(before.pages, after.pages));
+    const by = context.req.query("by") ?? "word";
+    if (by !== "word" && by !== "paragraph") throw new BadRequest("`by` must be `word` or `paragraph`.");
+    return context.json(by === "paragraph" ? compareParagraphs(before.pages, after.pages) : compareReadings(before.pages, after.pages));
   });
 
   /** NOTE: for a caller that is not a browser: what was read inside a box on a page. */

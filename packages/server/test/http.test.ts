@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { Box, Match, Reading } from "pagemark-core";
+import { type Box, type Change, type Match, type ParagraphChange, paragraphs, type Reading } from "pagemark-core";
 import { openPdf } from "pagemark-engine";
 import type { OcrEngine } from "pagemark-reader";
 import sharp from "sharp";
@@ -315,4 +315,48 @@ test("a quote over a page break is answered with both parts, and each page's ima
   }
   const elsewhere = await app.request(`/api/documents/${letter.id}/pages/2/marked?quote=${encodeURIComponent(quote)}`);
   assert.equal(elsewhere.headers.get("Pagemark-Marks"), "0");
+});
+
+test("two versions are compared by paragraph, each difference with both wordings and both places", async () => {
+  const [before, after] = [await upload("profile-before.pdf"), await upload("profile-after.pdf")];
+  assert.equal(paragraphs(before.pages[0] ?? assert.fail("the page was read")).length, 22, "the page's paragraphs are told apart: headings, a heading with its dates, list items, labelled lines");
+
+  const response = await app.request(`/api/compare?before=${before.id}&after=${after.id}&by=paragraph`);
+  assert.equal(response.status, 200);
+  const changes = (await response.json()) as ParagraphChange[];
+  assert.deepEqual(
+    changes.map((change) => [change.kind, change.before.text.slice(0, 44), change.after.text.slice(0, 44)]),
+    [
+      ["changed", "Platform engineer with nine years building i", "Platform engineer with nine years building i"],
+      ["changed", "Harbor & Pine Supply Co., Principal Engineer", "Harbor & Pine Supply Co., Principal Engineer"],
+      ["changed", "Raised invoice match accuracy to 97% by chec", "Reached 97% match accuracy on supplier invoi"],
+      ["removed", "Wrote the runbook for month-end close", ""],
+      ["added", "", "Cut the month-end close from five days to tw"],
+      ["changed", "Kept the legacy tariff importer alive throug", "Kept the legacy tariff importer alive throug"],
+      ["moved", "Messaging: Kafka, outbox tables, idempotent ", "Messaging: Kafka, outbox tables, idempotent "],
+      ["changed", "Practices: runbooks, blameless reviews, pair", "Practices: runbooks, blameless reviews, pair"],
+    ],
+  );
+  const words = (side: ParagraphChange["before"]) => side.spans.map((span) => span.text);
+  const [, heading, reworded, , , swapped, moved] = changes;
+  assert.deepEqual([words(heading?.before ?? assert.fail()), words(heading?.after ?? assert.fail())], [["2031"], ["2032"]], "a heading with its dates at the far edge is one line of one paragraph");
+  assert.equal(reworded?.before.text, "Raised invoice match accuracy to 97% by checking every rule change against a sample set");
+  assert.equal(reworded?.after.text, "Reached 97% match accuracy on supplier invoices with typed rules and a sample set checking every rule change");
+  assert.ok((reworded?.before.spans.length ?? 0) >= 2, "a reworded sentence is one difference though its words differ in several places");
+  assert.deepEqual([words(swapped?.before ?? assert.fail()), words(swapped?.after ?? assert.fail())], [["two"], ["three"]], "a list item that moved and changed says what changed");
+  assert.ok((swapped?.before.paragraphs[0]?.box.y ?? 0) > (swapped?.after.paragraphs[0]?.box.y ?? 0), "and where it was and is: lower before, higher now");
+  assert.deepEqual([moved?.before.spans, moved?.after.spans, moved?.before.paragraphs.length, moved?.after.paragraphs.length], [[], [], 1, 1]);
+  assert.ok((moved?.before.paragraphs[0]?.box.y ?? 0) < (moved?.after.paragraphs[0]?.box.y ?? 0));
+
+  const byWords = (await (await app.request(`/api/compare?before=${before.id}&after=${after.id}`)).json()) as Change[];
+  assert.ok(byWords.length > changes.length, "the same differences by words are more, and smaller");
+  assert.deepEqual(
+    byWords.filter((change) => change.kind === "moved").map((change) => change.beforeText),
+    ["Messaging: Kafka, outbox tables, idempotent consumers"],
+  );
+  assert.deepEqual((await (await app.request(`/api/compare?before=${before.id}&after=${after.id}&by=word`)).json()) as Change[], byWords);
+
+  const refused = await app.request(`/api/compare?before=${before.id}&after=${after.id}&by=sentence`);
+  assert.equal(refused.status, 400);
+  assert.match(((await refused.json()) as { error: string }).error, /`word` or `paragraph`/);
 });

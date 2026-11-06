@@ -77,7 +77,7 @@ photograph, which is to say no join can be seen.
 | Layer | For | Offers |
 |---|---|---|
 | HTTP API | any backend or agent | upload, the reading, page images, one box of a page drawn as sharp as asked, quotes to boxes, what was read inside a box, a page image with marks drawn in, the words a document hides, a comparison of two documents |
-| `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `hiddenRuns`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
+| `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `compareParagraphs`, `paragraphs`, `hiddenRuns`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
 | `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom that stays sharp at any depth, and pointer, drag, press and marks-under-pointer events |
 | `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, hidden-word marks, comparison marks, words on demand, who draws the pages |
 | `pagemark-react` | a React UI | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour |
@@ -195,13 +195,16 @@ curl -s -X POST "localhost:8787/api/documents/$ID/pages/0/marked" -H 'Content-Ty
 # what changed between two documents, with the boxes of each change on both
 curl -s "localhost:8787/api/compare?before=$EARLIER&after=$ID"
 
+# the same told by paragraph: each paragraph that differs, with its wording and its place before and after
+curl -s "localhost:8787/api/compare?before=$EARLIER&after=$ID&by=paragraph"
+
 # what the document says that a reader cannot see: each stretch of hidden words, its page, boxes and why
 curl -s "localhost:8787/api/documents/$ID/hidden"
 ```
 
 A marked page image is for a caller that looks at pictures, such as a model checking where its edit landed:
 
-- A mark is `rects` (boxes in page units), and optionally a `tone` (`focused`, `quote`, `added`, `removed`,
+- A mark is `rects` (boxes in page units), and optionally a `tone` (`focused`, `quote`, `added`, `removed`, `moved`,
   `selection`, `region`, `hover`, `hidden`; the viewer's default looks), a `color` as `#rrggbb` instead of a tone, and a `label`,
   a whole number from 0 to 999 drawn beside the mark where it covers no word if there is room.
 - `POST` takes `marks`, `quotes`, or both. `GET` takes `quote` as often as needed.
@@ -230,6 +233,35 @@ those is found as well, since the pages are first tried as they stand.
 Over 344 real PDFs from a private collection, counting only: 292 have two or more pages, and in 15 a sentence plainly runs over a page break.
 Quoting the words either side of each such break finds 20 of 21; the one left is a three-line foot the count itself
 took for a sentence. Quotes wholly on one page are counted exactly as before at all 568 breaks tried.
+
+## Comparing two versions
+
+`compareReadings(before, after)` tells what changed by words: each run of words that was added, removed or replaced
+is a `Change` with its boxes on both sides. Words taken out of one place and put in another, three or more of them,
+are one change of kind `moved`, with both places.
+
+A sentence reworded in several places comes out of that as several changes, which mark the page well and read badly
+as a list. `compareParagraphs(before, after)` tells the same differences by paragraph: everything that differs inside
+one paragraph is one `ParagraphChange`, and each side of it has
+
+- `paragraphs`: where the paragraph is, its page, its box and a box for each line, also on a side where no word in it
+  changed, so both sides can be shown and brought into view;
+- `text`: the paragraph's whole wording, without its list marker;
+- `spans`: the words in it that differ, each with its boxes.
+
+A paragraph taken out in one place and put in another is one change too: `moved` when its words are the same, with
+no spans, and `changed` when they are not, with the words that differ and both places.
+
+`paragraphs(page)` is how a page's paragraphs are found, from where its lines sit and how they begin, since a file
+does not say. A line starts a paragraph when it begins with a list marker (a bullet, a dash, `2.`, `(a)`) or with a
+label ending in a colon (`Backend: ...`), when it sits further below the last line than lines of that print usually
+do on the page, when it is in larger or smaller print, when it starts a new column, or when it leaves the left edge
+the paragraph keeps. A list item takes the lines that hang under its words or wrap back under its marker; a first
+line of prose may be set in. A heading with its dates at the far edge of the same line is one line of one paragraph.
+
+On the made-up pair `profile-before.pdf` and `profile-after.pdf`, a resume with a reworded list item, a line that
+moved, a list item that moved and changed, and one taken out and one put in, the page is 22 paragraphs, and the
+comparison is 10 changes by words and 8 by paragraph, each of the 8 the one a reader would name.
 
 ## Words a reader cannot see
 
@@ -351,6 +383,7 @@ How the viewer keeps the cost down:
 | `agreement-scan.pdf` | Page images with no text layer |
 | `agreement-scan-layer.pdf` | The same page images with an earlier OCR's words written over them, two of them misread |
 | `resume-hidden.pdf` | A resume with words hidden six ways, and a pale grey line that can be read |
+| `profile-before.pdf`, `profile-after.pdf` | Two versions of a resume laid out the ways that make paragraphs hard to tell apart: list items whose second line hangs under the first, lines that share an edge and each begin with a label, a heading with its dates at the far edge, and a new heading right under a list |
 | `report-page-breaks.pdf` | Sentences that run over page breaks, with a heading above and a page number below every page |
 | `letter-page-breaks.pdf` | Sentences that run over page breaks with nothing between, and with a lone page number between |
 | `invoice-photo.jpg` | A tilted, blurred photograph of a page |
@@ -371,6 +404,11 @@ Not made yet: a digital page with words inside a picture.
   this repository's releases and is not in the npm registry; it is marked private so it is not published there by
   accident.
 - A selection cannot run from one page onto the next.
+- Paragraphs are found from the layout of made-up pages only; they have not been checked against real files, which
+  set lists and headings in more ways than these. A paragraph that runs onto the next page counts as two, and lines
+  with nothing to tell them apart (the same edge, the same spacing, no marker and no label) count as one.
+- A paragraph that moved and changed is recognised when it keeps six words in ten; reworded further, it is told as
+  one paragraph taken out and another put in.
 - On a touch screen words cannot be selected and a box cannot be dragged, since one finger scrolls. Touch was tried
   with touches sent to desktop Chromium, not on a phone or a tablet.
 - A quote over a page break is not found when a heading that appears on that one page only stands in between, or when

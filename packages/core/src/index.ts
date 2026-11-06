@@ -4,5 +4,7 @@ export { lineAt, lineText, nearestWord, rangeRects, readRegion, wordRangeRects, 
 export type { RegionReading } from "./locate.ts";
 export { hiddenRuns } from "./hidden.ts";
 export type { HiddenRun } from "./hidden.ts";
-export { compareReadings } from "./compare.ts";
-export type { Change, Span } from "./compare.ts";
+export { compareParagraphs, compareReadings } from "./compare.ts";
+export type { Change, ParagraphChange, ParagraphSide, Span } from "./compare.ts";
+export { paragraphs } from "./paragraphs.ts";
+export type { Paragraph } from "./paragraphs.ts";
