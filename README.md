@@ -141,12 +141,12 @@ What has to be served: the application's own files, and `pdfium.wasm` from the `
 
 `pnpm build:package` writes `dist/pagemark-<version>.tgz`: the parts that run in a browser as plain JavaScript modules with
 type declarations, in one package. Each release of this repository carries it, so a project pins it by address, or
-by file once downloaded (`"file:vendor/pagemark-0.1.0.tgz"`), with nothing linked to this folder:
+by file once downloaded (`"file:vendor/pagemark-0.2.0.tgz"`), with nothing linked to this folder:
 
 ```json
 {
   "dependencies": {
-    "pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.1.0/pagemark-0.1.0.tgz",
+    "pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.2.0/pagemark-0.2.0.tgz",
     "@hyzyla/pdfium": "3.0.0"
   }
 }
