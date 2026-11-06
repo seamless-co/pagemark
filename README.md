@@ -140,17 +140,20 @@ What has to be served: the application's own files, and `pdfium.wasm` from the `
 ## Using it from another project
 
 `pnpm build:package` writes `dist/pagemark-<version>.tgz`: the parts that run in a browser as plain JavaScript modules with
-type declarations, in one package. Each release of this repository carries it, so a project pins it by address, or
-by file once downloaded (`"file:vendor/pagemark-0.2.0.tgz"`), with nothing linked to this folder:
+type declarations, in one package. A project copies that file into its own folder and pins it there, with nothing
+linked to this one:
 
 ```json
 {
   "dependencies": {
-    "pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.2.0/pagemark-0.2.0.tgz",
+    "pagemark": "file:vendor/pagemark-0.2.0.tgz",
     "@hyzyla/pdfium": "3.0.0"
   }
 }
 ```
+
+Each release of this repository carries the same file. The repository is private, so its address answers only those
+signed in to it, which a build on another machine usually is not; a copy in the project needs no sign-in.
 
 ```ts
 import { findQuote } from "pagemark/core";
@@ -416,8 +419,8 @@ Not made yet: a digital page with words inside a picture.
 - A scan fed in sideways is read as it lies; nothing turns it upright.
 - Turned text, such as a diagonal stamp, gets a loose box and each of its words becomes its own line.
 - The tarball holds the browser side only. Reading with OCR and the HTTP server are not packaged. It is attached to
-  this repository's releases and is not in the npm registry; it is marked private so it is not published there by
-  accident.
+  this repository's releases, which are private, and is not in the npm registry; it is marked private so it is not
+  published there by accident.
 - A selection cannot run from one page onto the next.
 - Paragraphs are found from the layout of made-up pages only; they have not been checked against real files, which
   set lists and headings in more ways than these. A paragraph that runs onto the next page counts as two, and lines
