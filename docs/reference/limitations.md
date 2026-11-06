@@ -1,0 +1,88 @@
+# Limitations
+
+What pagemark does not do, and what it does only within bounds. Read this before you rely on a behaviour that your
+use depends on.
+
+## Reading
+
+- **Scans are read only on a server.** A browser has no OCR. A page it cannot read comes back with no words and the
+  reason.
+- **OCR reads one language at a time.** It is English unless the server is set to another language whose data is
+  installed. Only English has been tried.
+- **A scan fed in sideways is read as it lies.** Nothing turns it upright.
+- **Words inside a picture on a digital page are missed.** A page whose text layer is trusted is not also read by
+  OCR.
+- **The trust check's thresholds are first settings.** They have not been tuned on real files, so a page may be sent
+  to OCR that did not need it, or kept when its text layer is subtly wrong.
+- **Turned text gets a loose box.** Each word of a diagonal stamp becomes its own line.
+- **A password-protected PDF is refused.** There is no way to give a password.
+- **Only PDF, PNG and JPEG are read.** Word files and others need a converter, and none ships.
+- **A word hidden behind a photograph is taken for seen**, since the photograph gives its place something to show.
+  Print fainter than about one part in eight is taken for unseen.
+- **Inside a word read by OCR, the letter boundaries are estimates.** A quote that ends inside such a word may be
+  boxed a little wide or narrow.
+
+## Locating
+
+- **A quote that runs over more than one page break is not found.** Neither is one with a heading between its
+  halves that appears on that page only.
+- **A selection cannot run from one page onto the next.**
+- **Matching is by letters and digits.** It does not know that two different words mean the same.
+
+## Comparing
+
+- **Only words are compared.** A changed picture, a moved table rule or a new font is not a change.
+- **Paragraphs are told apart by layout alone.** A reading carries no fonts, so bold or italic print is not a cue.
+  Lines with nothing to tell them apart count as one paragraph: the same edge, the same spacing, a full line above,
+  no marker and no label.
+- **A paragraph ends with its page.** One that runs onto the next page counts as two.
+- **A paragraph that moved and changed is paired only if it kept six words in ten.** Reworded further, it is told as
+  one paragraph removed and another added.
+- **A heading in ordinary letters, set midway between its neighbours, is not known for a heading.**
+- **Paragraphs were built on made-up pages.** They were then tried by one other project on two resumes of its own.
+  Other kinds of document set lists and headings in more ways than these.
+
+## The viewer
+
+- **The page is an image.** There is no text for a screen reader, and the browser's own selection and find do not
+  apply. Marks are not reachable by keyboard.
+- **The zoom stops at 8 screen pixels for each page unit**, about 600% as other readers count it.
+- **Touch covers scrolling, zooming and tapping.** Words cannot be selected and a box cannot be dragged with a
+  finger. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
+- **There is no rotation, no fit-to-page, and no two-page spread.**
+- **Only Chromium has been tried.** Firefox and Safari have not.
+- **A letter that lies across two tiles can sit one pixel apart in each.** It has not been seen on screen.
+- **When a match that runs over a page break is in focus, only its part on the first page is drawn as focused.**
+
+## The server
+
+- **There is no sign-in.** Anyone who can reach the server can read every document it keeps. Put it behind your own
+  application.
+- **Nothing deletes a document.** There is no endpoint for it, and no expiry.
+- **Documents are kept in a folder.** A bucket or a database needs a store of your own.
+- **The engine's memory is not bounded.** The time limit stops a slow page, but not a file built to use up memory.
+- **Every open file has an engine thread of its own**, which is simple, and wasteful when many documents are open.
+- **A tile already being drawn is finished** even when the browser no longer wants it.
+- **A marked page image is of a whole page.** Marks cannot be drawn into one box of it.
+- **A document read by an earlier version keeps its old reading** until it is read again. The reading carries no
+  version.
+
+## Packaging
+
+- **The package holds the browser side only.** The server, the reader with OCR, and the Tesseract engine are used
+  from inside this repository.
+- **The package is not in a registry.** A project copies the file in and pins it.
+- **There is no licence.** The repository is private.
+- **No check runs on its own.** The tests and the browser checks are run by hand before a commit.
+
+## What has not been proven
+
+- The engine's time limit is proven with stand-ins that hang or die, not with a real PDF built to be slow.
+- The largest document tried has 120 pages.
+- Costs were measured on one machine. Refer to [Performance](performance.md#what-these-figures-stand-on).
+
+## Related
+
+- [Extend pagemark](../guides/extend-pagemark.md#find-where-a-feature-attaches) shows where several of these would
+  be added.
+- Return to the [documentation map](../../README.md#documentation).

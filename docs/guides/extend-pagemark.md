@@ -1,0 +1,106 @@
+# Extend pagemark
+
+This guide replaces one of pagemark's parts with your own, or adds a feature in the place made for it. Each
+replaceable part sits behind a seam: a small shape that pagemark owns and you implement.
+
+[Architecture](../explanation/architecture.md#what-sits-behind-a-seam) explains why these parts are separate.
+
+## Use your own OCR
+
+Implement `OcrEngine` from `pagemark-reader` and pass it as `ocr`.
+
+```ts
+import type { OcrEngine } from "pagemark-reader";
+
+const ocr: OcrEngine = {
+  name: "my-ocr",
+  async recognize(image) {
+    const lines = await myService.read(image);
+    return lines.map((line) => line.words.map((word) => ({ text: word.text, box: word.box, confidence: word.confidence })));
+  },
+  close: async () => undefined,
+};
+```
+
+`recognize` is given an encoded page image and returns lines of words. Each word has its text and its box in the
+image's pixels. `confidence`, from 0 to 100, and `edges`, the x of each boundary between its letters, are optional.
+
+## Keep documents somewhere else
+
+Implement `Store` from `pagemark-server` and pass it as `store`. A store keeps named pieces under a document's id.
+
+```ts
+import type { Store } from "pagemark-server";
+
+const store: Store = {
+  ids: () => bucket.listFolders(),
+  get: (id, key) => bucket.read(`${id}/${key}`),
+  put: (id, key, bytes) => bucket.write(`${id}/${key}`, bytes),
+};
+```
+
+`get` returns `null` for a piece that is not there.
+
+## Read files that are not PDFs or pictures
+
+Implement `Converter` from `pagemark-reader` and pass it as `converter`. The reader calls it first for a file that
+is neither a PDF nor a picture, then reads the PDF it returns.
+
+```ts
+import type { Converter } from "pagemark-reader";
+
+const converter: Converter = {
+  accepts: (_bytes, name) => name.endsWith(".docx"),
+  toPdf: (bytes) => office.convert(bytes),
+};
+```
+
+No converter ships with pagemark. The pages are drawn from the converted PDF, so they look as your converter made
+them.
+
+## Use another PDF engine
+
+Implement `PdfEngine` from `pagemark-reader`: a function that opens a file's bytes and returns its page count and
+four calls.
+
+| Call | Returns |
+|---|---|
+| `pageSize(index)` | The page's width and height in page units |
+| `readPage(index)` | Every character of the text layer, boxed in page units from the top-left of the upright page |
+| `drawPage(index, scale, part?)` | The page, or one box of it, as RGBA pixels at `scale` pixels for each page unit |
+| `close()` | Nothing. It frees the file. |
+
+Each call may answer at once or with a promise. Use one engine on the server and in the browser, so that boxes and
+page images agree.
+
+## Add a behaviour
+
+A behaviour is what a screen does with a reading, such as search or selection. Write it once with no framework,
+then wrap it.
+
+1. Add plain functions to `packages/behaviours`. Take a reading and what the reader did, and return marks and
+   whatever the screen needs. Keep state out, or keep it in a `writable` store.
+2. Test it in `packages/behaviours/test`. Behaviours run without a browser.
+3. Wrap it in a hook in `packages/react/src/hooks.ts`. The hook holds state and memoises, and nothing more.
+
+## Add a package
+
+Give a new package its place in `test/layers.test.ts`, which lists what each package may import. The test fails for
+a package that is not listed, and for one that imports what it may not.
+
+## Find where a feature attaches
+
+| Feature | Attaches to |
+|---|---|
+| Word files as input | A converter, as above |
+| Another OCR, or more languages | An OCR engine, as above |
+| A bucket in place of a folder | A store, as above |
+| Masking sensitive regions | A step in the reader that runs before any page is drawn or kept |
+| Selecting with a finger | The viewer's Pointer part |
+| Rotating a page, fitting a page to the pane | The viewer's Viewport part |
+| Writing marks into the PDF itself | A new package beside the reader, using the engine |
+
+## Related
+
+- [Contribute](contribute.md) covers the tests a change has to pass.
+- Return to the [documentation map](../../README.md#documentation).

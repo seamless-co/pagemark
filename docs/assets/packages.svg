@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 650" width="980" height="650" role="img" aria-labelledby="title desc">
+  <title id="title">The packages and what each is built on</title>
+  <desc id="desc">On the screen side, pagemark-react wraps pagemark-behaviours, which makes marks for pagemark-viewer, which places boxes from pagemark-core. On the reading side, pagemark-browser and pagemark-server run pagemark-engine, and the server also uses pagemark-ocr-tesseract. The engine and the OCR each implement a shape that pagemark-reader owns, and the reader builds readings in the format pagemark-core defines.</desc>
+  <style>
+    svg {
+      --bg: #ffffff;
+      --person: #08427b;
+      --container: #1168bd;
+      --component: #85bbf0;
+      --external: #6b7280;
+      --line: #4b5563;
+      --label: #374151;
+      --boundary: #6b7280;
+      --band: #d1d5db;
+      --band-label: #6b7280;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117;
+        --external: #57606a;
+        --line: #9ca3af;
+        --label: #d1d5db;
+        --boundary: #8b949e;
+        --band: #30363d;
+        --band-label: #8b949e;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .person { fill: var(--person); }
+    .container { fill: var(--container); }
+    .component { fill: var(--component); }
+    .external { fill: var(--external); }
+    .planned { fill: none; stroke: var(--container); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .rim { fill: none; stroke: #ffffff; stroke-opacity: 0.55; stroke-width: 1.5; }
+    .name { fill: #ffffff; font-size: 16px; font-weight: 700; text-anchor: middle; }
+    .name.small { font-size: 14px; }
+    .type { fill: #ffffff; fill-opacity: 0.85; font-size: 11px; text-anchor: middle; }
+    .text { fill: #ffffff; font-size: 12.5px; text-anchor: middle; }
+    .on-light { fill: #000000; fill-opacity: 1; }
+    .boundary { fill: none; stroke: var(--boundary); stroke-width: 1.5; stroke-dasharray: 8 5; }
+    .boundary-name { fill: var(--label); font-size: 14px; font-weight: 700; }
+    .boundary-type { fill: var(--band-label); font-size: 11px; }
+    .band { fill: none; stroke: var(--band); stroke-width: 1.25; }
+    .band-label { fill: var(--band-label); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+    .rel { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .rel.async { stroke-dasharray: 6 4; }
+    .arrowhead { fill: var(--line); }
+    .label { fill: var(--label); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+    .label.tech { font-size: 11px; fill-opacity: 0.8; }
+    .decision { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .decision-text { fill: var(--label); font-size: 12.5px; text-anchor: middle; }
+    .lifeline { fill: none; stroke: var(--band-label); stroke-width: 1.25; stroke-dasharray: 3 5; }
+    .note { fill: var(--bg); stroke: var(--band-label); stroke-width: 1.25; }
+    .note-text { fill: var(--label); font-size: 12px; text-anchor: middle; }
+    .start { fill: var(--line); }
+    .entity { fill: var(--bg); stroke: var(--container); stroke-width: 1.5; }
+    .field { fill: var(--label); font-size: 12px; }
+    .field.key { font-weight: 700; }
+    .foot { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="980" height="650"/>
+<rect class="band" x="20" y="16" width="370" height="484" rx="8"/>
+<text class="band-label" x="34" y="36">ON SCREEN</text>
+<rect class="band" x="410" y="16" width="550" height="484" rx="8"/>
+<text class="band-label" x="424" y="36">READING AND DRAWING</text>
+<rect class="component" x="60" y="48" width="290" height="104" rx="10"/>
+<text class="name small on-light" x="205.0" y="78">pagemark-react</text>
+<text class="type on-light" x="205.0" y="96">[Component: bindings]</text>
+<text class="text on-light" x="205.0" y="118">A component, an attachment</text>
+<text class="text on-light" x="205.0" y="135">and a hook for each behaviour</text>
+<rect class="component" x="60" y="204" width="290" height="104" rx="10"/>
+<text class="name small on-light" x="205.0" y="234">pagemark-behaviours</text>
+<text class="type on-light" x="205.0" y="252">[Component: no framework]</text>
+<text class="text on-light" x="205.0" y="274">Search, hover, select, compare,</text>
+<text class="text on-light" x="205.0" y="291">words on demand, page source</text>
+<rect class="component" x="60" y="360" width="290" height="104" rx="10"/>
+<text class="name small on-light" x="205.0" y="390">pagemark-viewer</text>
+<text class="type on-light" x="205.0" y="408">[Component: no framework]</text>
+<text class="text on-light" x="205.0" y="430">Page images, tiles, marks,</text>
+<text class="text on-light" x="205.0" y="447">attachments, zoom and pointer</text>
+<rect class="component" x="430" y="48" width="245" height="104" rx="10"/>
+<text class="name small on-light" x="552.5" y="78">pagemark-browser</text>
+<text class="type on-light" x="552.5" y="96">[Component: delivery]</text>
+<text class="text on-light" x="552.5" y="118">Opens a PDF in the reader's</text>
+<text class="text on-light" x="552.5" y="135">own browser</text>
+<rect class="component" x="695" y="48" width="245" height="104" rx="10"/>
+<text class="name small on-light" x="817.5" y="78">pagemark-server</text>
+<text class="type on-light" x="817.5" y="96">[Component: delivery]</text>
+<text class="text on-light" x="817.5" y="118">The HTTP API and the</text>
+<text class="text on-light" x="817.5" y="135">documents it keeps</text>
+<rect class="component" x="430" y="204" width="245" height="104" rx="10"/>
+<text class="name small on-light" x="552.5" y="234">pagemark-engine</text>
+<text class="type on-light" x="552.5" y="252">[Component: PDFium]</text>
+<text class="text on-light" x="552.5" y="274">Reads characters, draws pages</text>
+<text class="text on-light" x="552.5" y="291">and parts of pages</text>
+<rect class="component" x="695" y="204" width="245" height="104" rx="10"/>
+<text class="name small on-light" x="817.5" y="234">pagemark-ocr-tesseract</text>
+<text class="type on-light" x="817.5" y="252">[Component: Tesseract]</text>
+<text class="text on-light" x="817.5" y="274">Reads the words on a</text>
+<text class="text on-light" x="817.5" y="291">page image</text>
+<rect class="component" x="562" y="360" width="246" height="104" rx="10"/>
+<text class="name small on-light" x="685.0" y="390">pagemark-reader</text>
+<text class="type on-light" x="685.0" y="408">[Component: reading]</text>
+<text class="text on-light" x="685.0" y="430">Text layer to words, trust check,</text>
+<text class="text on-light" x="685.0" y="447">hidden words, OCR when needed</text>
+<rect class="component" x="250" y="530" width="480" height="104" rx="10"/>
+<text class="name small on-light" x="490.0" y="560">pagemark-core</text>
+<text class="type on-light" x="490.0" y="578">[Component: no dependencies]</text>
+<text class="text on-light" x="490.0" y="600">The reading format. Find a quote, locate, compare, paragraphs.</text>
+<path class="rel" d="M205,152 V202" marker-end="url(#arrow)"/>
+<text class="label" x="217" y="182">Wraps each as a hook</text>
+<path class="rel" d="M205,308 V358" marker-end="url(#arrow)"/>
+<text class="label" x="217" y="338">Makes marks for</text>
+<path class="rel" d="M205,464 L330,528" marker-end="url(#arrow)"/>
+<text class="label" x="322" y="519">Places boxes from</text>
+<path class="rel" d="M552,152 V202" marker-end="url(#arrow)"/>
+<text class="label" x="540" y="182" text-anchor="end">Runs in a worker</text>
+<path class="rel" d="M760,152 L650,202" marker-end="url(#arrow)"/>
+<text class="label" x="684" y="172" text-anchor="end">Runs in a thread</text>
+<path class="rel" d="M830,152 V202" marker-end="url(#arrow)"/>
+<text class="label" x="842" y="182">Reads with</text>
+<path class="rel" d="M552,308 L640,358" marker-end="url(#arrow)"/>
+<text class="label" x="578" y="340" text-anchor="end">Implements PdfEngine</text>
+<path class="rel" d="M830,308 L742,358" marker-end="url(#arrow)"/>
+<text class="label" x="804" y="340">Implements OcrEngine</text>
+<path class="rel" d="M670,464 L620,528" marker-end="url(#arrow)"/>
+<text class="label" x="640" y="519">Builds readings in its format</text>
+</svg>

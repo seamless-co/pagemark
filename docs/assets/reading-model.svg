@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" width="980" height="540" role="img" aria-labelledby="title desc">
+  <title id="title">The reading and what is worked out from it</title>
+  <desc id="desc">A reading has many page readings. A page reading has many words and many lines. A line points at its first and last word. A match and a paragraph are worked out from a reading: each names a page by its index, a match names a range of words, and a paragraph names a range of lines.</desc>
+  <style>
+    svg {
+      --bg: #ffffff;
+      --person: #08427b;
+      --container: #1168bd;
+      --component: #85bbf0;
+      --external: #6b7280;
+      --line: #4b5563;
+      --label: #374151;
+      --boundary: #6b7280;
+      --band: #d1d5db;
+      --band-label: #6b7280;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117;
+        --external: #57606a;
+        --line: #9ca3af;
+        --label: #d1d5db;
+        --boundary: #8b949e;
+        --band: #30363d;
+        --band-label: #8b949e;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .person { fill: var(--person); }
+    .container { fill: var(--container); }
+    .component { fill: var(--component); }
+    .external { fill: var(--external); }
+    .planned { fill: none; stroke: var(--container); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .rim { fill: none; stroke: #ffffff; stroke-opacity: 0.55; stroke-width: 1.5; }
+    .name { fill: #ffffff; font-size: 16px; font-weight: 700; text-anchor: middle; }
+    .name.small { font-size: 14px; }
+    .type { fill: #ffffff; fill-opacity: 0.85; font-size: 11px; text-anchor: middle; }
+    .text { fill: #ffffff; font-size: 12.5px; text-anchor: middle; }
+    .on-light { fill: #000000; fill-opacity: 1; }
+    .boundary { fill: none; stroke: var(--boundary); stroke-width: 1.5; stroke-dasharray: 8 5; }
+    .boundary-name { fill: var(--label); font-size: 14px; font-weight: 700; }
+    .boundary-type { fill: var(--band-label); font-size: 11px; }
+    .band { fill: none; stroke: var(--band); stroke-width: 1.25; }
+    .band-label { fill: var(--band-label); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+    .rel { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .rel.async { stroke-dasharray: 6 4; }
+    .arrowhead { fill: var(--line); }
+    .label { fill: var(--label); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+    .label.tech { font-size: 11px; fill-opacity: 0.8; }
+    .decision { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .decision-text { fill: var(--label); font-size: 12.5px; text-anchor: middle; }
+    .lifeline { fill: none; stroke: var(--band-label); stroke-width: 1.25; stroke-dasharray: 3 5; }
+    .note { fill: var(--bg); stroke: var(--band-label); stroke-width: 1.25; }
+    .note-text { fill: var(--label); font-size: 12px; text-anchor: middle; }
+    .start { fill: var(--line); }
+    .entity { fill: var(--bg); stroke: var(--container); stroke-width: 1.5; }
+    .field { fill: var(--label); font-size: 12px; }
+    .field.key { font-weight: 700; }
+    .foot { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="980" height="540"/>
+<rect class="entity" x="30" y="30" width="200" height="194" rx="8"/>
+<path class="container" d="M30,64 v-26 a8,8 0 0 1 8,-8 h184 a8,8 0 0 1 8,8 v26 z"/>
+<text class="name small" x="130.0" y="53">Reading</text>
+<text class="field key" x="42" y="83">id</text>
+<text class="field" x="42" y="102">name</text>
+<text class="field" x="42" y="121">kind: pdf | image</text>
+<text class="field" x="42" y="140">status</text>
+<text class="field" x="42" y="159">error?</text>
+<text class="field" x="42" y="178">pageCount</text>
+<text class="field" x="42" y="197">pagesRead</text>
+<text class="field key" x="42" y="216">pages</text>
+<rect class="entity" x="330" y="30" width="220" height="213" rx="8"/>
+<path class="container" d="M330,64 v-26 a8,8 0 0 1 8,-8 h204 a8,8 0 0 1 8,8 v26 z"/>
+<text class="name small" x="440.0" y="53">PageReading</text>
+<text class="field key" x="342" y="83">index</text>
+<text class="field" x="342" y="102">width, height</text>
+<text class="field" x="342" y="121">source: layer | ocr</text>
+<text class="field" x="342" y="140">sourceReason?</text>
+<text class="field" x="342" y="159">hiddenWords?</text>
+<text class="field" x="342" y="178">unread?</text>
+<text class="field" x="342" y="197">text</text>
+<text class="field key" x="342" y="216">words</text>
+<text class="field key" x="342" y="235">lines</text>
+<rect class="entity" x="660" y="30" width="290" height="175" rx="8"/>
+<path class="container" d="M660,64 v-26 a8,8 0 0 1 8,-8 h274 a8,8 0 0 1 8,8 v26 z"/>
+<text class="name small" x="805.0" y="53">Word</text>
+<text class="field" x="672" y="83">text</text>
+<text class="field" x="672" y="102">box</text>
+<text class="field" x="672" y="121">edges?</text>
+<text class="field key" x="672" y="140">line</text>
+<text class="field" x="672" y="159">start, end</text>
+<text class="field" x="672" y="178">confidence?</text>
+<text class="field" x="672" y="197">hidden?: unseen | tiny</text>
+<rect class="entity" x="660" y="268" width="290" height="99" rx="8"/>
+<path class="container" d="M660,302 v-26 a8,8 0 0 1 8,-8 h274 a8,8 0 0 1 8,8 v26 z"/>
+<text class="name small" x="805.0" y="291">Line</text>
+<text class="field" x="672" y="321">box</text>
+<text class="field key" x="672" y="340">firstWord</text>
+<text class="field key" x="672" y="359">lastWord</text>
+<rect class="entity" x="30" y="350" width="250" height="118" rx="8"/>
+<path class="container" d="M30,384 v-26 a8,8 0 0 1 8,-8 h234 a8,8 0 0 1 8,8 v26 z"/>
+<text class="name small" x="155.0" y="373">Match</text>
+<text class="field key" x="42" y="403">page</text>
+<text class="field key" x="42" y="422">firstWord, lastWord</text>
+<text class="field" x="42" y="441">rects</text>
+<text class="field" x="42" y="460">continued?</text>
+<rect class="entity" x="330" y="350" width="290" height="156" rx="8"/>
+<path class="container" d="M330,384 v-26 a8,8 0 0 1 8,-8 h274 a8,8 0 0 1 8,8 v26 z"/>
+<text class="name small" x="475.0" y="373">Paragraph</text>
+<text class="field key" x="342" y="403">page</text>
+<text class="field key" x="342" y="422">firstLine, lastLine</text>
+<text class="field" x="342" y="441">firstWord, lastWord</text>
+<text class="field" x="342" y="460">box, rects</text>
+<text class="field" x="342" y="479">text</text>
+<text class="field" x="342" y="498">marker?, heading?</text>
+<path class="rel" d="M230,110 H330"/>
+<path class="foot" d="M238,103 V117"/>
+<path class="foot" d="M318,110 L330,103 M318,110 L330,117"/>
+<text class="label" x="280" y="100" text-anchor="middle">pages</text>
+<path class="rel" d="M550,110 H660"/>
+<path class="foot" d="M558,103 V117"/>
+<path class="foot" d="M648,110 L660,103 M648,110 L660,117"/>
+<text class="label" x="605" y="100" text-anchor="middle">words</text>
+<path class="rel" d="M550,210 H605 V310 H660"/>
+<path class="foot" d="M558,203 V217"/>
+<path class="foot" d="M648,310 L660,303 M648,310 L660,317"/>
+<text class="label" x="617" y="262">lines</text>
+<path class="rel async" d="M805,268 V207" marker-end="url(#arrow)"/>
+<text class="label" x="817" y="250">first and last word</text>
+<path class="rel async" d="M155,350 V304 H400 V245" marker-end="url(#arrow)"/>
+<text class="label" x="277" y="294" text-anchor="middle">on a page, by its index</text>
+<path class="rel async" d="M475,350 V245" marker-end="url(#arrow)"/>
+<text class="label" x="487" y="320">on a page</text>
+</svg>

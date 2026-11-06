@@ -1,0 +1,90 @@
+# Performance
+
+What reading, drawing and zooming cost, and how right the readings are, as measured. Use these figures to judge
+whether pagemark fits a use, and the commands at the end to measure your own files.
+
+## What these figures stand on
+
+Every figure was measured on one Apple silicon Mac, in Chromium, on the made-up files in `fixtures/out` unless the
+row says otherwise. They show the order of a cost, not a promise for other machines, browsers or documents. Two
+figures come from a private collection of 344 real PDFs, from which only counts were taken.
+
+## Reading
+
+| What | Cost |
+|---|---|
+| Reading a digital page from its text layer | About 5 ms, of which about 3 ms is drawing the page once to look for hidden words |
+| Reading a 120-page digital PDF | About 550 ms |
+| Opening a file in the engine's own thread | About 30 ms |
+| The longest the server's own thread pauses while a document is read | 4 ms |
+
+A scanned page costs the time OCR takes, which depends on the page. In one trial, a photograph of 18 megapixels was
+read in about 4 seconds.
+
+## Page images and tiles
+
+| What | Time on the server | Size |
+|---|---|---|
+| One tile of a digital page | About 4 ms to draw and pack | Up to 13 KB |
+| One tile of a photograph | About 8 ms | Up to 13 KB |
+| One tile of a scanned PDF page | About 17 ms | Up to 13 KB |
+| A whole Letter page at 6 pixels for each page unit | 16 to 124 ms to draw, and about 235 ms to pack | About 520 KB |
+
+## In the browser
+
+Measured in a window of 1440 by 900 pixels on a screen of density 2, on `agreement-digital.pdf`.
+
+| What | Drawn by the server | Drawn by the browser |
+|---|---|---|
+| Memory with the document fitted to the pane | About 65 MB | About 142 MB |
+| Memory zoomed all the way in | About 80 MB | About 200 MB |
+| Share of the page on screen that has the screen's own pixels, zoomed all the way in | All of it | All of it |
+
+Drawing in the browser costs about 100 MB more, for the engine and the file it holds. The engine's file is 5.3 MB,
+and 2.5 MB compressed, fetched once and then cached. On a slow mobile connection that first fetch takes about 40
+seconds, which is why the `auto` mode starts with the server.
+
+Where two tiles meet, the line of pixels on the join differs from its neighbours by 0.01 of a grey level on a
+photograph. No join can be seen.
+
+## How right the readings are
+
+| What | Result | Measured on |
+|---|---|---|
+| Boundaries between the letters of a word read by OCR | About 4 in 100 are more than 1.5 page units off. None is off between a word and the punctuation after it. | Two scanned files, against their digital originals |
+| Hidden words | 6 files carry hidden words, 31 words in all. A second renderer agreed on every word taken for seen, and on the hidden ones in all but one file, whose print is very faint. | 344 real PDFs |
+| A sentence that runs over a page break | 20 of 21 found | The 292 of those PDFs that have two or more pages |
+| Changes told by paragraph | The eight changes a reader would name | The made-up pair `profile-before.pdf` and `profile-after.pdf` |
+
+## Measure it yourself
+
+Start pagemark with `pnpm dev` first.
+
+```sh
+# Sharpness, images held and memory while zooming all the way in. The mode is server or browser.
+node scripts/zoom.ts agreement-digital.pdf server
+
+# What running the engine in its own thread costs, against running it in the caller's thread.
+node packages/server/scripts/stall.ts
+```
+
+To measure time, bytes and memory in a browser on a production build, build the demo and serve the build, then run
+the measuring script:
+
+```sh
+pnpm --filter pagemark-demo exec vite build
+pnpm --filter pagemark-demo exec vite preview   # listens on port 5184
+
+node scripts/measure.ts open agreement-long.pdf   # time and bytes to open, on four connection speeds
+node scripts/measure.ts use agreement-long.pdf    # memory and main-thread work while searching, scrolling and zooming
+```
+
+`PAGEMARK_DRAW=browser` or `auto` measures the other drawing modes. The scripts run the full browser, because the
+headless shell draws in software and overstates memory several times over. Memory is the footprint macOS charges to
+the page's process.
+
+## Related
+
+- [How pages are drawn](../explanation/how-pages-are-drawn.md) explains what keeps these costs down.
+- [Limitations](limitations.md) lists what has not been measured.
+- Return to the [documentation map](../../README.md#documentation).

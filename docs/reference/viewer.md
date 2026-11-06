@@ -1,0 +1,132 @@
+# Viewer
+
+The viewer's options, the calls it offers, its marks and its styles. `createViewer` is exported from
+`pagemark/viewer`, and `PagemarkViewer` and `PagemarkAttachment` from `pagemark/react`. To build a screen with it,
+follow [Show a document](../guides/show-a-document.md).
+
+## `createViewer(element, options)`
+
+Builds a viewer inside `element` and returns a `Viewer`. The viewer fills the element, so give the element a height.
+
+### Options
+
+| Option | Type | Meaning |
+|---|---|---|
+| `pages` | `ViewerPage[]` | Required. Each page's `width` and `height` in page units, and optionally `sharpest`. |
+| `imageUrl` | `(page, scale, signal) => string \| Promise<string>` | Required. The address of a page image drawn at `scale` pixels for each page unit. |
+| `tileUrl` | `(page, scale, box, signal) => string \| Promise<string>` | The address of one box of a page, drawn at exactly `scale`. With it, the page stays sharp at any zoom. |
+| `releaseImage` | `(url) => void` | Called when the viewer stops using an address, so a source can free what it made. |
+| `scales` | `number[]` | The scales whole pages are asked for at. Default `0.5, 1, 1.5, 2, 2.5, 3, 4, 6`. |
+| `onZoom` | `(zoom) => void` | Called after each zoom, with screen pixels for each page unit |
+| `onPageInView` | `(page) => void` | Called when the page at the middle of the pane changes |
+| `onPointer` | `(point \| null) => void` | The point under the pointer while no button is held, or `null` once it leaves the pages |
+| `onPress` | `(point, markIds) => void` | A press, by click or tap, that did not become a drag, with the marks under it |
+| `onDrag` | `(drag) => void` | A drag: its `phase`, its page, and where it started and is now |
+| `onPointerMarks` | `(markIds, point) => void` | Called when the set of marks under the pointer changes |
+| `onViewChange` | `() => void` | Called after each zoom, scroll or resize |
+| `onIdle` | `() => void` | Called each time every page on screen has become as sharp as it needs to be |
+
+`signal` aborts once the page or the tile is no longer wanted.
+
+`ViewerPage.sharpest` is the most pixels for each page unit the page has to show. Set it to 1 for a picture file,
+whose page units are its own pixels. Leave it out for a PDF.
+
+A `PagePoint` is `{ page, x, y }` in page units. A `ViewerDrag` is `{ phase, page, from, to }`, where `phase` is
+`"start"`, `"move"` or `"end"` and `to` is held inside the page the drag started on.
+
+### Calls
+
+| Call | Does |
+|---|---|
+| `zoom` | Reads the zoom: screen pixels for each page unit |
+| `setMarks(marks)` | Replaces the marks of the default layer |
+| `setLayer(layer, marks)` | Replaces the marks of one named layer |
+| `focusMark(id, { reveal })` | Draws a mark in the focus colour. `id` is one id, a list of ids, or `null`. `reveal` scrolls the first into view. |
+| `revealRect(page, rect)` | Scrolls a box to the middle of the pane |
+| `goToPage(page)` | Scrolls to a page |
+| `attach(element, place, { placement, gap })` | Keeps your element at a place. Returns `{ move(place), remove() }`. |
+| `toScreen(page, box)` | Where a place is on screen now, in the window's coordinates, or `null` |
+| `toPage(clientX, clientY)` | The page point under a screen position, or `null` |
+| `zoomIn()`, `zoomOut()` | Zoom by a step of 1.25 about the middle of the pane |
+| `zoomTo(zoom, anchor)` | Zoom to a value, about a point in the pane or its middle |
+| `fitWidth()` | Fit the widest page to the pane, and keep it fitted when the pane resizes |
+| `moveBy(x, y)` | Move the pages under the pane by a distance in page units, at once |
+| `watchView(listener)` | Calls `listener` after each zoom, scroll and resize. Returns the function that stops it. |
+| `destroy()` | Removes the viewer and frees what it holds |
+
+The zoom runs from 0.15 to 8 screen pixels for each page unit. A reader zooms with Ctrl or Cmd and the wheel, or
+with two fingers on a touch screen.
+
+`watchView`'s listener is given a `ViewMove`: `{ zoom, x, y, byReader }`. `x` and `y` are how far the pages moved,
+in page units. `byReader` is false for a move the viewer made itself, such as bringing a mark into view.
+
+## Marks and styles
+
+A `ViewerMark` is:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | Names the mark, for focus and for events |
+| `page` | number | The page it is on |
+| `rects` | `Box[]` | Its boxes, in page units |
+| `tone` | string, optional | Names its look |
+
+Each box of a mark is an element with the class `pm-mark`, and `pm-mark-<tone>` when it has a tone. It carries the
+mark's id in `data-mark-id`. A mark in focus also has `pm-mark-focused`.
+
+The stylesheet gives these tones a look. Set the variable on the viewer's element, or any element above it, to
+change one.
+
+| Tone | Used for | Variable |
+|---|---|---|
+| none | A match | `--pm-mark` |
+| `quote` | A quote from a list | `--pm-quote` |
+| `added`, `removed`, `moved` | Changes in a comparison | `--pm-added`, `--pm-removed`, `--pm-moved` |
+| `place` | A paragraph on the side of a comparison where no word differs | `--pm-place` |
+| `selection` | Selected words | `--pm-selection` |
+| `region` | A dragged box | `--pm-region`, `--pm-region-ring` |
+| `hover` | The line under the pointer | `--pm-hover`, `--pm-hover-ring` |
+| `hidden` | Words a reader cannot see | `--pm-hidden`, `--pm-hidden-ring`, `--pm-hidden-focused` |
+| in focus | The mark in focus | `--pm-mark-focused`, `--pm-mark-focused-ring` |
+
+`--pm-backdrop` is the colour behind the pages. A tone of your own needs only a rule for `.pm-mark-<tone>`.
+
+## Attachments
+
+`attach` and `PagemarkAttachment` keep an element of yours at a place, which is `{ page, box }`.
+
+| `placement` | The element |
+|---|---|
+| `over`, the default | Covers the box and scales with the page |
+| `above`, `below`, `left`, `right` | Sits beside the box at its own size, `gap` pixels away. It flips to the other side when its own side would leave the pane. |
+
+## `PagemarkViewer`
+
+The React component takes every option above as a prop, and these:
+
+| Prop | Type | Meaning |
+|---|---|---|
+| `marks` | `ViewerMark[]` | The default layer |
+| `layers` | `Record<string, ViewerMark[]>` | Further named layers, each replaced on its own when its list changes |
+| `focusedMarkId` | string, string[] or `null` | The mark, or marks, in focus. The first is scrolled into view. |
+| `onViewer` | `(viewer \| null) => void` | Called with the `Viewer` once built, and with `null` when it is removed |
+| `className` | string | The class of the viewer's element |
+
+`pages`, `imageUrl`, `tileUrl` and `scales` must keep their identity between renders. A new one builds the viewer
+again. The other props may change freely.
+
+## `PagemarkAttachment`
+
+| Prop | Type | Meaning |
+|---|---|---|
+| `viewer` | `Viewer \| null` | The viewer from `onViewer` |
+| `page`, `box` | number, `Box` | The place |
+| `placement`, `gap` | As above | Where the element sits |
+| `children` | React nodes | What to show there |
+
+## Related
+
+- [How pages are drawn](../explanation/how-pages-are-drawn.md) explains when the viewer calls `imageUrl` and
+  `tileUrl`.
+- [Behaviours and hooks](behaviours-and-hooks.md) lists what makes marks for the viewer.
+- Return to the [documentation map](../../README.md#documentation).

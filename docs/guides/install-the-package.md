@@ -1,0 +1,84 @@
+# Install the package
+
+This guide puts pagemark's browser side into another project. You build one package file, copy it into your project,
+and pin it there. Nothing links back to this repository.
+
+The package holds the parts that run in a browser. The server and OCR are not in it. Refer to
+[Limitations](../reference/limitations.md#packaging) for what that leaves out.
+
+## Build the package
+
+From this repository's root:
+
+```sh
+pnpm build:package
+```
+
+This writes `dist/pagemark-<version>.tgz`. To prove the file stands alone, run `pnpm check:package`. It installs the
+file in a fresh project elsewhere, type-checks and builds that project, and runs it in a browser.
+
+> Use `pnpm build:package`, not `pnpm pack`. `pnpm pack` is pnpm's own command and packs the whole repository.
+
+## Pin it in your project
+
+1. Copy the file into your project, for example into `vendor/`.
+
+2. Add it to your `package.json`, with the engine at the exact version the package depends on.
+
+   ```json
+   {
+     "dependencies": {
+       "pagemark": "file:vendor/pagemark-0.2.1.tgz",
+       "@hyzyla/pdfium": "3.0.0"
+     }
+   }
+   ```
+
+3. Install. Your lockfile records the file's hash, so a clean checkout installs the same bytes.
+
+Commit the file with your project. This repository is private, so a build on another machine cannot fetch it from
+here.
+
+## Import what you need
+
+The package has a path for each part.
+
+```ts
+import { compareParagraphs, findQuote } from "pagemark/core";
+import { localReading, openLocalPdf } from "pagemark/browser";
+import { createViewer } from "pagemark/viewer";
+import { linkViewers, quoteSearch } from "pagemark/behaviours";
+import { PagemarkViewer, useReading } from "pagemark/react";
+import "pagemark/viewer.css";
+```
+
+| Path | For |
+|---|---|
+| `pagemark/core` | The reading format, and finding, locating and comparing |
+| `pagemark/viewer` and `pagemark/viewer.css` | The viewer, with no framework |
+| `pagemark/behaviours` | Search, hover, selection, comparison and the rest, with no framework |
+| `pagemark/react` | The React component and hooks. React is needed only if you import this. |
+| `pagemark/browser` | Opening a PDF in the reader's own browser |
+| `pagemark/reader`, `pagemark/engine` | What `pagemark/browser` is built on |
+
+## Serve the engine's file
+
+Only `pagemark/browser` needs this. The engine is a WebAssembly file, `pdfium.wasm`, in `@hyzyla/pdfium`. Your
+bundler has to copy it to your output and give you its address. With Vite:
+
+```ts
+import wasmUrl from "@hyzyla/pdfium/pdfium.wasm?url";
+```
+
+The worker fetches it as plain bytes, so any static file server will do. Follow
+[Read a PDF in the browser](read-in-the-browser.md) to use it.
+
+## Move to a newer version
+
+Build the package again, replace the file in your project, and change the file name in `package.json`. Read the
+release's notes for anything that changed shape.
+
+## Related
+
+- [Show a document](show-a-document.md) is the next step for most projects.
+- Return to the [documentation map](../../README.md#documentation).

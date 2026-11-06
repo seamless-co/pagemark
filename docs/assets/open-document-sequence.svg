@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 672" width="960" height="672" role="img" aria-labelledby="title desc">
+  <title id="title">Opening a document</title>
+  <desc id="desc">The application uploads a file and the server answers at once with an id while it goes on reading the pages with the engine and OCR. The application asks for the outline until the document is ready, then for the words of the first pages, and builds the viewer. The viewer fetches a small page image and then a sharp one, tells the application once the pages on screen are sharp, and the application fetches the rest of the words.</desc>
+  <style>
+    svg {
+      --bg: #ffffff;
+      --person: #08427b;
+      --container: #1168bd;
+      --component: #85bbf0;
+      --external: #6b7280;
+      --line: #4b5563;
+      --label: #374151;
+      --boundary: #6b7280;
+      --band: #d1d5db;
+      --band-label: #6b7280;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117;
+        --external: #57606a;
+        --line: #9ca3af;
+        --label: #d1d5db;
+        --boundary: #8b949e;
+        --band: #30363d;
+        --band-label: #8b949e;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .person { fill: var(--person); }
+    .container { fill: var(--container); }
+    .component { fill: var(--component); }
+    .external { fill: var(--external); }
+    .planned { fill: none; stroke: var(--container); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .rim { fill: none; stroke: #ffffff; stroke-opacity: 0.55; stroke-width: 1.5; }
+    .name { fill: #ffffff; font-size: 16px; font-weight: 700; text-anchor: middle; }
+    .name.small { font-size: 14px; }
+    .type { fill: #ffffff; fill-opacity: 0.85; font-size: 11px; text-anchor: middle; }
+    .text { fill: #ffffff; font-size: 12.5px; text-anchor: middle; }
+    .on-light { fill: #000000; fill-opacity: 1; }
+    .boundary { fill: none; stroke: var(--boundary); stroke-width: 1.5; stroke-dasharray: 8 5; }
+    .boundary-name { fill: var(--label); font-size: 14px; font-weight: 700; }
+    .boundary-type { fill: var(--band-label); font-size: 11px; }
+    .band { fill: none; stroke: var(--band); stroke-width: 1.25; }
+    .band-label { fill: var(--band-label); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+    .rel { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .rel.async { stroke-dasharray: 6 4; }
+    .arrowhead { fill: var(--line); }
+    .label { fill: var(--label); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+    .label.tech { font-size: 11px; fill-opacity: 0.8; }
+    .decision { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .decision-text { fill: var(--label); font-size: 12.5px; text-anchor: middle; }
+    .lifeline { fill: none; stroke: var(--band-label); stroke-width: 1.25; stroke-dasharray: 3 5; }
+    .note { fill: var(--bg); stroke: var(--band-label); stroke-width: 1.25; }
+    .note-text { fill: var(--label); font-size: 12px; text-anchor: middle; }
+    .start { fill: var(--line); }
+    .entity { fill: var(--bg); stroke: var(--container); stroke-width: 1.5; }
+    .field { fill: var(--label); font-size: 12px; }
+    .field.key { font-weight: 700; }
+    .foot { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="960" height="672"/>
+<path class="lifeline" d="M105.0,74 V652"/>
+<rect class="external" x="20" y="20" width="170" height="54" rx="10"/>
+<text class="name small" x="105.0" y="43">Your application</text>
+<text class="type" x="105.0" y="60">[External system]</text>
+<path class="lifeline" d="M355.0,74 V652"/>
+<rect class="container" x="270" y="20" width="170" height="54" rx="10"/>
+<text class="name small" x="355.0" y="43">Viewer</text>
+<text class="type" x="355.0" y="60">[Container]</text>
+<path class="lifeline" d="M605.0,74 V652"/>
+<rect class="container" x="520" y="20" width="170" height="54" rx="10"/>
+<text class="name small" x="605.0" y="43">Server</text>
+<text class="type" x="605.0" y="60">[Container]</text>
+<path class="lifeline" d="M855.0,74 V652"/>
+<rect class="container" x="770" y="20" width="170" height="54" rx="10"/>
+<text class="name small" x="855.0" y="43">Engine and OCR</text>
+<text class="type" x="855.0" y="60">[Container]</text>
+<path class="rel" d="M105,112 H603" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="104" text-anchor="middle">POST /api/documents, with the file</text>
+<path class="rel async" d="M605,150 H107" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="142" text-anchor="middle">201: its id, status “reading”</text>
+<path class="rel async" d="M605,192 H853" marker-end="url(#arrow)"/>
+<text class="label" x="730.0" y="184" text-anchor="middle">Reads each page</text>
+<rect class="note" x="700" y="204" width="240" height="30" rx="6"/>
+<text class="note-text" x="820.0" y="223.0">Reading goes on after the answer</text>
+<path class="rel" d="M105,272 H603" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="264" text-anchor="middle">GET /api/documents/:id</text>
+<path class="rel async" d="M605,310 H107" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="302" text-anchor="middle">The outline: status and page sizes</text>
+<rect class="note" x="118" y="322" width="216" height="30" rx="6"/>
+<text class="note-text" x="226.0" y="341.0">Repeated until status is “ready”</text>
+<path class="rel" d="M105,388 H603" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="380" text-anchor="middle">GET …/pages?from=0&amp;count=10</text>
+<path class="rel async" d="M605,426 H107" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="418" text-anchor="middle">The words of the first ten pages</text>
+<path class="rel" d="M105,468 H353" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="460" text-anchor="middle">createViewer(pages, imageUrl, …)</text>
+<path class="rel" d="M355,510 H603" marker-end="url(#arrow)"/>
+<text class="label" x="480.0" y="502" text-anchor="middle">GET …/pages/0/image?scale=0.5</text>
+<path class="rel async" d="M605,548 H357" marker-end="url(#arrow)"/>
+<text class="label" x="480.0" y="540" text-anchor="middle">A small page image, then a sharp one</text>
+<path class="rel" d="M355,590 H107" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="582" text-anchor="middle">onIdle: the pages on screen are sharp</text>
+<path class="rel" d="M105,632 H603" marker-end="url(#arrow)"/>
+<text class="label" x="230.0" y="624" text-anchor="middle">GET …/pages?from=10, the other words</text>
+</svg>

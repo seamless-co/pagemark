@@ -7,7 +7,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 /**
  * NOTE: the architecture's first rule, written down so a test can hold the code to it: what each package may import.
- * A package that is not listed fails, so a new one has to be given its place here and in `docs/ARCHITECTURE.md`.
+ * A package that is not listed fails, so a new one has to be given its place here and in `docs/explanation/architecture.md`.
  */
 const MAY_USE: Record<string, ReadonlyArray<string>> = {
   "pagemark-core": [],

@@ -11,6 +11,10 @@ application that shows documents beside data taken from them.
 What the library knows about a document after reading it: every page's words, their boxes and how they were obtained.
 _Avoid_: Extraction, parse, text layer
 
+**Outline**:
+A reading without its words: the document's state and every page's size, enough to lay the pages out.
+_Avoid_: Summary, metadata, skeleton
+
 **Text layer**:
 The text a PDF file itself carries for a page, which may be absent or wrong.
 _Avoid_: Embedded text, hidden text
@@ -48,7 +52,7 @@ A rectangle on one page, measured from the top-left corner of the page as a read
 _Avoid_: Rect, bbox, region, coordinates
 
 **Engine**:
-The program that opens a PDF, reads its text layer and draws its pages; the same one wherever it runs.
+The program that opens a PDF, reads its text layer and draws its pages. It is the same one wherever it runs.
 _Avoid_: Renderer, parser, PDF library
 
 **Page image**:
@@ -56,9 +60,13 @@ A page drawn as a picture at a given sharpness, which is what a reader is shown.
 _Avoid_: Render, raster, thumbnail, preview
 
 **Tile**:
-One square piece of a page drawn as a picture at a given sharpness; tiles side by side show the part of a page on
+One square piece of a page drawn as a picture at a given sharpness. Tiles side by side show the part of a page on
 screen far sharper than a page image of the whole page could be held.
 _Avoid_: Chunk, patch, crop, slice
+
+**Page source**:
+Whoever answers the viewer when it asks for a page image or a tile: a server, the reader's own browser, or both.
+_Avoid_: Renderer, image provider, loader
 
 ### Locating
 
@@ -91,6 +99,10 @@ _Avoid_: Location, position, coordinates, anchor
 **Attachment**:
 Something the calling application supplies and the viewer keeps at a place, such as a note, a pin or a button.
 _Avoid_: Tooltip, popover, overlay, widget
+
+**Behaviour**:
+What a screen does with a reading, written once with no framework: search, hover, selection, comparison.
+_Avoid_: Feature, plugin, controller
 
 **Comparison**:
 The list of changes between two versions of the same document.

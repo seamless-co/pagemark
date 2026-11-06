@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 826" width="1000" height="826" role="img" aria-labelledby="title desc">
+  <title id="title">The parts of pagemark and who uses them</title>
+  <desc id="desc">A reader uses the viewer and behaviours in a browser. The viewer asks either a browser engine, in the same browser, or the server for page images, tiles and words. A backend or agent calls the server over HTTP. The server reads and draws pages with an engine thread, reads untrusted pages with OCR, and keeps readings, page images and files in a store.</desc>
+  <style>
+    svg {
+      --bg: #ffffff;
+      --person: #08427b;
+      --container: #1168bd;
+      --component: #85bbf0;
+      --external: #6b7280;
+      --line: #4b5563;
+      --label: #374151;
+      --boundary: #6b7280;
+      --band: #d1d5db;
+      --band-label: #6b7280;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117;
+        --external: #57606a;
+        --line: #9ca3af;
+        --label: #d1d5db;
+        --boundary: #8b949e;
+        --band: #30363d;
+        --band-label: #8b949e;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .person { fill: var(--person); }
+    .container { fill: var(--container); }
+    .component { fill: var(--component); }
+    .external { fill: var(--external); }
+    .planned { fill: none; stroke: var(--container); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .rim { fill: none; stroke: #ffffff; stroke-opacity: 0.55; stroke-width: 1.5; }
+    .name { fill: #ffffff; font-size: 16px; font-weight: 700; text-anchor: middle; }
+    .name.small { font-size: 14px; }
+    .type { fill: #ffffff; fill-opacity: 0.85; font-size: 11px; text-anchor: middle; }
+    .text { fill: #ffffff; font-size: 12.5px; text-anchor: middle; }
+    .on-light { fill: #000000; fill-opacity: 1; }
+    .boundary { fill: none; stroke: var(--boundary); stroke-width: 1.5; stroke-dasharray: 8 5; }
+    .boundary-name { fill: var(--label); font-size: 14px; font-weight: 700; }
+    .boundary-type { fill: var(--band-label); font-size: 11px; }
+    .band { fill: none; stroke: var(--band); stroke-width: 1.25; }
+    .band-label { fill: var(--band-label); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+    .rel { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .rel.async { stroke-dasharray: 6 4; }
+    .arrowhead { fill: var(--line); }
+    .label { fill: var(--label); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+    .label.tech { font-size: 11px; fill-opacity: 0.8; }
+    .decision { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .decision-text { fill: var(--label); font-size: 12.5px; text-anchor: middle; }
+    .lifeline { fill: none; stroke: var(--band-label); stroke-width: 1.25; stroke-dasharray: 3 5; }
+    .note { fill: var(--bg); stroke: var(--band-label); stroke-width: 1.25; }
+    .note-text { fill: var(--label); font-size: 12px; text-anchor: middle; }
+    .start { fill: var(--line); }
+    .entity { fill: var(--bg); stroke: var(--container); stroke-width: 1.5; }
+    .field { fill: var(--label); font-size: 12px; }
+    .field.key { font-weight: 700; }
+    .foot { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="1000" height="826"/>
+<circle class="person" cx="520.0" cy="30" r="22"/>
+<rect class="person" x="400" y="50" width="240" height="92" rx="20"/>
+<text class="name" x="520.0" y="84">Reader</text>
+<text class="type" x="520.0" y="102">[Person]</text>
+<text class="text" x="520.0" y="124">Reads a document beside the data</text>
+<text class="text" x="520.0" y="141">that was taken from it</text>
+<rect class="boundary" x="20" y="188" width="660" height="626" rx="12"/>
+<text class="boundary-name" x="36" y="784">pagemark</text>
+<text class="boundary-type" x="36" y="801">[Software System]</text>
+<rect class="band" x="36" y="204" width="628" height="184" rx="8"/>
+<text class="band-label" x="50" y="224">IN THE READER'S BROWSER</text>
+<rect class="container" x="400" y="240" width="240" height="124" rx="10"/>
+<text class="name" x="520.0" y="270">Viewer and behaviours</text>
+<text class="type" x="520.0" y="288">[Container: TypeScript in the page]</text>
+<text class="text" x="520.0" y="310">Shows page images, marks and</text>
+<text class="text" x="520.0" y="327">attachments. Finds and compares.</text>
+<rect class="container" x="50" y="240" width="200" height="124" rx="10"/>
+<text class="name" x="150.0" y="270">Browser engine</text>
+<text class="type" x="150.0" y="288">[Container: PDFium in a worker]</text>
+<text class="text" x="150.0" y="310">Draws pages and reads text</text>
+<text class="text" x="150.0" y="327">layers with no server</text>
+<rect class="band" x="36" y="420" width="628" height="332" rx="8"/>
+<text class="band-label" x="50" y="440">ON A SERVER</text>
+<rect class="container" x="400" y="456" width="240" height="124" rx="10"/>
+<text class="name" x="520.0" y="486">Server</text>
+<text class="type" x="520.0" y="504">[Container: Hono on Node.js]</text>
+<text class="text" x="520.0" y="526">Reads uploads, says where quotes</text>
+<text class="text" x="520.0" y="543">are, draws page images</text>
+<rect class="container" x="50" y="456" width="200" height="124" rx="10"/>
+<text class="name" x="150.0" y="486">Engine thread</text>
+<text class="type" x="150.0" y="504">[Container: PDFium, own thread]</text>
+<text class="text" x="150.0" y="526">Reads and draws pages.</text>
+<text class="text" x="150.0" y="543">Ended if a page stalls.</text>
+<rect class="container" x="50" y="612" width="200" height="118" rx="10"/>
+<text class="name" x="150.0" y="642">OCR</text>
+<text class="type" x="150.0" y="660">[Container: Tesseract]</text>
+<text class="text" x="150.0" y="682">Reads the words on pages</text>
+<text class="text" x="150.0" y="699">whose text is not trusted</text>
+<path class="container" d="M450,638 a95.0,12 0 0 1 190,0 v88 a95.0,12 0 0 1 -190,0 z"/>
+<path class="rim" d="M450,638 a95.0,12 0 0 0 190,0"/>
+<text class="name" x="545.0" y="670">Store</text>
+<text class="type" x="545.0" y="688">[Data store: folder]</text>
+<text class="text" x="545.0" y="710">Readings, images, files</text>
+<rect class="external" x="790" y="456" width="200" height="124" rx="10"/>
+<text class="name" x="890.0" y="486">Backend or agent</text>
+<text class="type" x="890.0" y="504">[External system]</text>
+<text class="text" x="890.0" y="526">Asks where text is and</text>
+<text class="text" x="890.0" y="543">looks at page images</text>
+<path class="rel" d="M520,142 V238" marker-end="url(#arrow)"/>
+<text class="label" x="532" y="176">Reads, searches, zooms</text>
+<path class="rel" d="M400,302 H252" marker-end="url(#arrow)"/>
+<text class="label" x="325" y="276" text-anchor="middle">Asks for images,</text>
+<text class="label" x="325" y="291" text-anchor="middle">tiles and words</text>
+<text class="label tech" x="325" y="320" text-anchor="middle">[Worker messages]</text>
+<path class="rel" d="M520,364 V454" marker-end="url(#arrow)"/>
+<text class="label" x="508" y="408" text-anchor="end">Fetches readings, page images and tiles [HTTP]</text>
+<path class="rel" d="M400,518 H252" marker-end="url(#arrow)"/>
+<text class="label" x="325" y="506" text-anchor="middle">Reads and draws</text>
+<text class="label tech" x="325" y="536" text-anchor="middle">[Thread messages]</text>
+<path class="rel" d="M420,580 V671 H252" marker-end="url(#arrow)"/>
+<text class="label" x="336" y="661" text-anchor="middle">Sends page images</text>
+<path class="rel" d="M545,580 V628" marker-end="url(#arrow)"/>
+<text class="label" x="557" y="610">Reads, writes</text>
+<path class="rel" d="M790,518 H642" marker-end="url(#arrow)"/>
+<text class="label" x="688" y="506">Uploads, asks</text>
+<text class="label tech" x="688" y="536">[HTTP]</text>
+</svg>

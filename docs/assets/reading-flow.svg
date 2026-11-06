@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 716" width="900" height="716" role="img" aria-labelledby="title desc">
+  <title id="title">Where a page's words come from</title>
+  <desc id="desc">A picture file is read by OCR. A PDF page with no text layer, or with a text layer that fails the trust check, is read by OCR. A scan layer is read by OCR only when scan layers are set to be read again. Every other page takes its words from its text layer, and each word is checked against the drawn page.</desc>
+  <style>
+    svg {
+      --bg: #ffffff;
+      --person: #08427b;
+      --container: #1168bd;
+      --component: #85bbf0;
+      --external: #6b7280;
+      --line: #4b5563;
+      --label: #374151;
+      --boundary: #6b7280;
+      --band: #d1d5db;
+      --band-label: #6b7280;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117;
+        --external: #57606a;
+        --line: #9ca3af;
+        --label: #d1d5db;
+        --boundary: #8b949e;
+        --band: #30363d;
+        --band-label: #8b949e;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .person { fill: var(--person); }
+    .container { fill: var(--container); }
+    .component { fill: var(--component); }
+    .external { fill: var(--external); }
+    .planned { fill: none; stroke: var(--container); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .rim { fill: none; stroke: #ffffff; stroke-opacity: 0.55; stroke-width: 1.5; }
+    .name { fill: #ffffff; font-size: 16px; font-weight: 700; text-anchor: middle; }
+    .name.small { font-size: 14px; }
+    .type { fill: #ffffff; fill-opacity: 0.85; font-size: 11px; text-anchor: middle; }
+    .text { fill: #ffffff; font-size: 12.5px; text-anchor: middle; }
+    .on-light { fill: #000000; fill-opacity: 1; }
+    .boundary { fill: none; stroke: var(--boundary); stroke-width: 1.5; stroke-dasharray: 8 5; }
+    .boundary-name { fill: var(--label); font-size: 14px; font-weight: 700; }
+    .boundary-type { fill: var(--band-label); font-size: 11px; }
+    .band { fill: none; stroke: var(--band); stroke-width: 1.25; }
+    .band-label { fill: var(--band-label); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+    .rel { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .rel.async { stroke-dasharray: 6 4; }
+    .arrowhead { fill: var(--line); }
+    .label { fill: var(--label); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+    .label.tech { font-size: 11px; fill-opacity: 0.8; }
+    .decision { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .decision-text { fill: var(--label); font-size: 12.5px; text-anchor: middle; }
+    .lifeline { fill: none; stroke: var(--band-label); stroke-width: 1.25; stroke-dasharray: 3 5; }
+    .note { fill: var(--bg); stroke: var(--band-label); stroke-width: 1.25; }
+    .note-text { fill: var(--label); font-size: 12px; text-anchor: middle; }
+    .start { fill: var(--line); }
+    .entity { fill: var(--bg); stroke: var(--container); stroke-width: 1.5; }
+    .field { fill: var(--label); font-size: 12px; }
+    .field.key { font-weight: 700; }
+    .foot { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="900" height="716"/>
+<rect class="component" x="190" y="16" width="220" height="44" rx="10"/>
+<text class="text on-light" x="300.0" y="42.5">A page of the file</text>
+<polygon class="decision" points="300,84.0 450.0,126 300,168.0 150.0,126"/>
+<text class="decision-text" x="300" y="130.0">Is the file a picture?</text>
+<polygon class="decision" points="300,204.0 450.0,246 300,288.0 150.0,246"/>
+<text class="decision-text" x="300" y="241.5">Does the page have</text>
+<text class="decision-text" x="300" y="258.5">a text layer?</text>
+<polygon class="decision" points="300,324.0 450.0,366 300,408.0 150.0,366"/>
+<text class="decision-text" x="300" y="370.0">Does the trust check pass?</text>
+<polygon class="decision" points="300,444.0 450.0,486 300,528.0 150.0,486"/>
+<text class="decision-text" x="300" y="481.5">Is it a scan layer, with</text>
+<text class="decision-text" x="300" y="498.5">scan layers set to reread?</text>
+<rect class="container" x="620" y="228" width="250" height="100" rx="10"/>
+<text class="name small" x="745.0" y="265.5">source: "ocr"</text>
+<text class="text" x="745.0" y="282.5">The page is drawn and</text>
+<text class="text" x="745.0" y="299.5">OCR reads its words</text>
+<rect class="container" x="150" y="590" width="300" height="104" rx="10"/>
+<text class="name small" x="300.0" y="629.5">source: "layer"</text>
+<text class="text" x="300.0" y="646.5">Words come from the text layer.</text>
+<text class="text" x="300.0" y="663.5">Each is checked against the page.</text>
+<path class="rel" d="M300,60 V82" marker-end="url(#arrow)"/>
+<path class="rel" d="M450,126 H745 V226" marker-end="url(#arrow)"/>
+<text class="label" x="462" y="116">Yes, reason “picture”</text>
+<path class="rel" d="M300,168 V202" marker-end="url(#arrow)"/>
+<text class="label" x="312" y="190">No</text>
+<path class="rel" d="M450,246 H618" marker-end="url(#arrow)"/>
+<text class="label" x="462" y="236">No, “no text layer”</text>
+<path class="rel" d="M300,288 V322" marker-end="url(#arrow)"/>
+<text class="label" x="312" y="310">Yes</text>
+<path class="rel" d="M450,366 H700 V330" marker-end="url(#arrow)"/>
+<text class="label" x="462" y="356">No, “garbled text layer”</text>
+<path class="rel" d="M300,408 V442" marker-end="url(#arrow)"/>
+<text class="label" x="312" y="430">Yes</text>
+<path class="rel" d="M450,486 H800 V330" marker-end="url(#arrow)"/>
+<text class="label" x="462" y="476">Yes, “earlier OCR's text layer set aside”</text>
+<path class="rel" d="M300,528 V588" marker-end="url(#arrow)"/>
+<text class="label" x="312" y="562">No</text>
+</svg>
