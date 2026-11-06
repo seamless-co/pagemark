@@ -16,7 +16,7 @@ type Float = { element: HTMLElement; place: Place; placement: Exclude<Placement,
  */
 export type Layers = {
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
-  focusMark(id: string | null, options?: { reveal?: boolean }): void;
+  focusMark(id: string | ReadonlyArray<string> | null, options?: { reveal?: boolean }): void;
   marksAt(point: PagePoint): string[];
   attach(node: HTMLElement, place: Place, options?: { placement?: Placement; gap?: number }): Attachment;
   placeFloats(): void;
@@ -27,7 +27,8 @@ export function createLayers(stage: Stage, viewport: Viewport): Layers {
   const layers = new Map<string, Map<string, DrawnMark>>();
   const hosts = stage.pages.map(() => new Map<string, HTMLElement>());
   const floats = new Set<Float>();
-  let focusedId: string | null = null;
+  /** NOTE: what the caller asked to have in focus, kept whether or not each mark is drawn yet, so a mark whose layer arrives later is lit when it does. */
+  let focusedIds: ReadonlyArray<string> = [];
 
   /** NOTE: beside its place at its own size; it flips to the other side when its side would leave the pane. */
   const placeFloat = (float: Float) => {
@@ -73,13 +74,13 @@ export function createLayers(stage: Stage, viewport: Viewport): Layers {
   };
 
   const focusMark: Layers["focusMark"] = (id, options) => {
-    if (focusedId) for (const node of findMark(focusedId)?.nodes ?? []) node.classList.remove("pm-mark-focused");
-    const target = id ? findMark(id) : undefined;
-    focusedId = target ? id : null;
-    if (!target) return;
-    for (const node of target.nodes) node.classList.add("pm-mark-focused");
-    const area = unionOf(target.mark.rects);
-    if (options?.reveal && area) viewport.revealRect(target.mark.page, area);
+    for (const focused of focusedIds) for (const node of findMark(focused)?.nodes ?? []) node.classList.remove("pm-mark-focused");
+    focusedIds = id === null ? [] : typeof id === "string" ? [id] : [...id];
+    const targets = focusedIds.flatMap((focused) => findMark(focused) ?? []);
+    for (const target of targets) for (const node of target.nodes) node.classList.add("pm-mark-focused");
+    const first = targets[0];
+    const area = first ? unionOf(first.mark.rects) : null;
+    if (options?.reveal && first && area) viewport.revealRect(first.mark.page, area);
   };
 
   return {
@@ -111,9 +112,7 @@ export function createLayers(stage: Stage, viewport: Viewport): Layers {
         drawn.set(mark.id, { mark, nodes });
       }
       layers.set(layer, drawn);
-      const kept = focusedId;
-      focusedId = null;
-      if (kept) focusMark(kept);
+      focusMark(focusedIds);
     },
 
     marksAt(point) {

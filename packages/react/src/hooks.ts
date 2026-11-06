@@ -11,6 +11,8 @@ import {
   type PageSource,
   type PageSourceOptions,
   type PageSourceState,
+  paragraphMarkIds,
+  paragraphMarks,
   quoteSearch,
   type Readable,
   type ReadingLoader,
@@ -22,10 +24,11 @@ import {
   selectionFromDrag,
   selectionMarks,
   selectionText,
+  type Side,
   stepFocus,
   type WordSelection,
 } from "pagemark-behaviours";
-import { compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
+import { compareParagraphs, compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
 import type { PagePoint, ViewerDrag } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -141,10 +144,22 @@ export function useHiddenWords(pages: ReadonlyArray<PageReading>) {
   return { runs, marks, count };
 }
 
-/** NOTE: what changed between two versions of a document, and each side's marks. */
+/** NOTE: what changed between two versions of a document, by words, and each side's marks. */
 export function useComparison(before: Reading | null, after: Reading | null) {
   const changes = useMemo(() => (before && after ? compareReadings(before.pages, after.pages) : []), [before, after]);
   const marksBefore = useMemo(() => comparisonMarks(changes, "before"), [changes]);
   const marksAfter = useMemo(() => comparisonMarks(changes, "after"), [changes]);
   return { changes, marksBefore, marksAfter };
+}
+
+/**
+ * NOTE: what changed between two versions of a document, by paragraph, and each side's marks. `focusOf(change, side)`
+ * gives the ids to hand that side's viewer as `focusedMarkId`, so the change is lit whole and brought into view.
+ */
+export function useParagraphComparison(before: Reading | null, after: Reading | null) {
+  const changes = useMemo(() => (before && after ? compareParagraphs(before.pages, after.pages) : []), [before, after]);
+  const marksBefore = useMemo(() => paragraphMarks(changes, "before"), [changes]);
+  const marksAfter = useMemo(() => paragraphMarks(changes, "after"), [changes]);
+  const focusOf = useCallback((change: number, side: Side) => paragraphMarkIds(changes, change, side), [changes]);
+  return { changes, marksBefore, marksAfter, focusOf };
 }

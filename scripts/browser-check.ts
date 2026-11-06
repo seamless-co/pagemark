@@ -74,8 +74,9 @@ async function onScreen(page: Page, pageIndex: number, pageWidth: number, place:
   return placeOnScreen(await boxOf(page.locator(`.pm-page[data-page="${pageIndex}"]`)), pageWidth, place);
 }
 
-async function isInPane(page: Page, locator: Locator): Promise<boolean> {
-  const pane = await boxOf(page.locator(".pm-scroll").first());
+/** NOTE: whether something drawn in a viewer is inside that viewer's own pane, of which a comparison has two. */
+async function isInPane(_page: Page, locator: Locator): Promise<boolean> {
+  const pane = await boxOf(locator.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' pm-scroll ')]").first());
   const box = await boxOf(locator);
   return box.x < pane.x + pane.width && box.x + box.width > pane.x && box.y < pane.y + pane.height && box.y + box.height > pane.y;
 }
@@ -446,19 +447,57 @@ await check("dragging across words selects exactly those words", async (page) =>
   assert.ok(shown.includes(squash(wordRangeText(first, startIndex, endIndex))), `the panel holds the selection: ${shown}`);
 });
 
-await check("two versions are compared, and a change says what it replaced", async (page) => {
+await check("two versions are compared by paragraph, and a change says what it replaced", async (page) => {
   await open(page, "resume-after.pdf");
   await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "resume-before.pdf" });
   await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
   await page.waitForTimeout(600);
-  assert.equal(await page.locator(".changes li").count(), 6);
+  assert.equal(await page.locator(".changes li").count(), 5);
+  assert.ok((await page.locator(".pane:nth-child(1) .pm-mark-place.pm-mark-focused").count()) > 0, "a paragraph that only gained words is lit on the earlier side too, where no word differs");
+
   await page.click(".changes li:nth-child(2) button");
   await page.waitForTimeout(600);
+  assert.ok((await page.locator(".pane:nth-child(2) .pm-mark-added.pm-mark-focused").count()) >= 2, "both places the sentence changed are lit on the later side");
+  assert.ok((await page.locator(".pane:nth-child(1) .pm-mark-removed.pm-mark-focused").count()) >= 2, "and on the earlier side");
   const mark = await boxOf(page.locator(".pane:nth-child(2) .pm-mark-focused").first());
   await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
   await page.waitForTimeout(400);
-  assert.equal(squash(await page.locator(".tip").first().innerText()), "Was: 5");
-  assert.ok((await page.locator(".pane:nth-child(1) .pm-mark-removed").count()) > 0, "the earlier version marks what was removed");
+  assert.equal(squash(await page.locator(".tip").first().innerText()), "Was: Led a team of 5 engineers to rebuild the billing service.");
+});
+
+await check("a reworded sentence is one change, and a line that moved is lit where it was and where it is", async (page) => {
+  await open(page, "profile-after.pdf");
+  await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "profile-before.pdf" });
+  await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
+  await page.waitForTimeout(600);
+  assert.deepEqual(
+    (await page.locator(".changes li .meta").allInnerTexts()).map((kind) => kind.toLowerCase()),
+    ["changed", "changed", "changed", "removed", "added", "changed", "moved", "changed"],
+  );
+
+  await page.click(".changes li:nth-child(3) button");
+  await page.waitForTimeout(700);
+  const reworded = squash(await page.locator(".changes li:nth-child(3) button").innerText());
+  assert.ok(reworded.includes("Raised invoice match accuracy to 97% by checking every rule change against a sample set"), "the row carries the whole wording before");
+  assert.ok(reworded.includes("Reached 97% match accuracy on supplier invoices with typed rules and a sample set checking every rule change"), "and after");
+  assert.ok((await page.locator(".pane:nth-child(1) .pm-mark-focused").count()) >= 3, "every run of words that differs is lit on the earlier page");
+  assert.ok((await page.locator(".pane:nth-child(2) .pm-mark-focused").count()) >= 2, "and on the later one");
+
+  await page.click(".changes li:nth-child(7) button");
+  await page.waitForTimeout(900);
+  for (const pane of [1, 2]) {
+    const lit = page.locator(`.pane:nth-child(${pane}) .pm-mark-moved.pm-mark-focused`).first();
+    assert.ok(await isInPane(page, lit), `the line that moved is lit and in view in pane ${pane}`);
+  }
+  const [was, is] = await boxesOf(page, [".pane:nth-child(1) .pm-mark-moved.pm-mark-focused", ".pane:nth-child(2) .pm-mark-moved.pm-mark-focused"]);
+  const [earlierPage, laterPage] = await boxesOf(page, ['.pane:nth-child(1) .pm-page[data-page="0"]', '.pane:nth-child(2) .pm-page[data-page="0"]']);
+  assert.ok(was && is && earlierPage && laterPage);
+  assert.ok(was.y - earlierPage.y < is.y - laterPage.y - 10, "it sits lower on the later page than on the earlier one");
+
+  await page.click(".changes li:nth-child(6) button");
+  await page.waitForTimeout(700);
+  assert.ok((await page.locator(".pane:nth-child(1) .pm-mark-removed.pm-mark-focused").count()) === 1, "a list item that moved and changed is lit at the word that changed");
+  assert.equal(await page.locator(".pane:nth-child(2) .pm-mark-added.pm-mark-focused").count(), 1);
 });
 
 await check("pages drawn by this browser carry the same marks", async (page) => {

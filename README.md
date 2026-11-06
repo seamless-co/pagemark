@@ -28,7 +28,8 @@ Open the demo and drop a PDF, PNG or JPEG on the upload box.
 - On a touch screen one finger scrolls, two fingers zoom about the place between them, and a tap shows what was read
   on a line or presses the mark under it.
 - Point at a marked quote to see a note above it; the numbered pins beside a quote's places are buttons.
-- Choose an earlier version in "Compare with" to see both side by side, with every change listed and marked.
+- Choose an earlier version in "Compare with" to see both side by side, with every change listed by paragraph and
+  marked; `profile-after.pdf` against `profile-before.pdf` has a reworded sentence and a line that moved.
 
 ## Who draws the pages
 
@@ -78,8 +79,8 @@ photograph, which is to say no join can be seen.
 |---|---|---|
 | HTTP API | any backend or agent | upload, the reading, page images, one box of a page drawn as sharp as asked, quotes to boxes, what was read inside a box, a page image with marks drawn in, the words a document hides, a comparison of two documents |
 | `pagemark-core` | browser or Node code | `findQuote`, `compareReadings`, `compareParagraphs`, `paragraphs`, `hiddenRuns`, `lineAt`, `nearestWord`, `readRegion`, word-range text and boxes |
-| `pagemark-viewer` | a UI in any framework | marks in named layers, focus and scroll-to, zoom that stays sharp at any depth, and pointer, drag, press and marks-under-pointer events |
-| `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, hidden-word marks, comparison marks, words on demand, who draws the pages |
+| `pagemark-viewer` | a UI in any framework | marks in named layers, focus on one mark or several and scroll-to, zoom that stays sharp at any depth, and pointer, drag, press and marks-under-pointer events |
+| `pagemark-behaviours` | a UI in any framework | search and step, hover a line, select, read a box, hidden-word marks, comparison marks by words or by paragraph, words on demand, who draws the pages |
 | `pagemark-react` | a React UI | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour |
 
 The viewer draws nothing of its own beyond marks. `viewer.attach(element, place, { placement })` holds any element the
@@ -251,6 +252,13 @@ one paragraph is one `ParagraphChange`, and each side of it has
 
 A paragraph taken out in one place and put in another is one change too: `moved` when its words are the same, with
 no spans, and `changed` when they are not, with the words that differ and both places.
+
+On a screen, `useParagraphComparison(before, after)` gives the changes, each side's marks and `focusOf(change, side)`,
+the ids to hand that side's viewer as `focusedMarkId`. A viewer takes several marks in focus at once, so the change
+in hand is lit in every place it differs, on every page it touches, and the first is brought into view. A side
+where no word differs still has a mark over the paragraph (tone `place`, or `moved`), so both viewers go to the
+change. `paragraphMarks`, `paragraphMarkIds`, `paragraphChangeOf` and `paragraphNote` in `pagemark-behaviours` are
+the same without React, and `apps/demo/src/compare.tsx` is a comparison screen built from them in 100 lines.
 
 `paragraphs(page)` is how a page's paragraphs are found, from where its lines sit and how they begin, since a file
 does not say. A line starts a paragraph when it begins with a list marker (a bullet, a dash, `2.`, `(a)`) or with a

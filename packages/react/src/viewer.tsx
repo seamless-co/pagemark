@@ -8,8 +8,8 @@ export type PagemarkViewerProps = ViewerOptions & {
   marks?: ReadonlyArray<ViewerMark>;
   /** NOTE: further named layers of marks, each replaced on its own when its list changes. */
   layers?: Readonly<Record<string, ReadonlyArray<ViewerMark>>>;
-  /** NOTE: the mark drawn in the focus colour and scrolled to the middle of the pane. */
-  focusedMarkId?: string | null;
+  /** NOTE: the mark, or the marks, drawn in the focus colour; the first is scrolled to the middle of the pane. */
+  focusedMarkId?: string | ReadonlyArray<string> | null;
   onViewer?: (viewer: Viewer | null) => void;
   className?: string;
 };
@@ -70,9 +70,11 @@ export function PagemarkViewer({ pages, imageUrl, tileUrl, scales, marks, layers
     }
   }, [layers, pages, imageUrl, tileUrl, scales]);
 
+  /** NOTE: a list of ids is a new list on every render, so the focus follows what the ids are and not which list holds them. */
+  const focusKey = typeof focusedMarkId === "string" ? focusedMarkId : (focusedMarkId ?? []).join("\n");
   useEffect(() => {
-    viewer.current?.focusMark(focusedMarkId ?? null, { reveal: true });
-  }, [focusedMarkId, marks, pages, imageUrl, tileUrl, scales]);
+    viewer.current?.focusMark(focusKey === "" ? null : focusKey.split("\n"), { reveal: true });
+  }, [focusKey, marks, pages, imageUrl, tileUrl, scales]);
 
   return <div ref={host} className={className} />;
 }

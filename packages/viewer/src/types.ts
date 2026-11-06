@@ -80,7 +80,8 @@ export type Viewer = {
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
   setMarks(marks: ReadonlyArray<ViewerMark>): void;
-  focusMark(id: string | null, options?: { reveal?: boolean }): void;
+  /** NOTE: several marks may be in focus at once, as the pieces of one change are; `reveal` brings the first into view. */
+  focusMark(id: string | ReadonlyArray<string> | null, options?: { reveal?: boolean }): void;
   revealRect(page: number, rect: Box): void;
   /** NOTE: puts the caller's element at a place on a page and keeps it there; the element's content and behaviour stay the caller's. */
   attach(element: HTMLElement, place: Place, options?: { placement?: Placement; gap?: number }): Attachment;

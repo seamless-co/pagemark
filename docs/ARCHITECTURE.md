@@ -73,7 +73,7 @@ browser, which is how `packages/behaviours/test` checks them. `pagemark-react` w
 | Hover a line | a reading and the pointer's place | the line under the pointer, its mark and what was read there | `useHoverLine` |
 | Select and copy | a reading and a drag | the selected words, their text and their mark | `useSelection` |
 | Read a box | a reading and a drag | the box, the words inside it, their marks | `useRegion` |
-| Compare | two readings | the changes and each side's marks | `useComparison` |
+| Compare | two readings | the changes, by words or by paragraph, each side's marks, and the marks that light one change whole | `useComparison`, `useParagraphComparison` |
 | Hidden words | a reading | every stretch of words a reader cannot see, and a mark for each | `useHiddenWords` |
 | Quote list | a reading and quotes, one per line | every place each quote occurs | none; `locateQuotes` is one call |
 

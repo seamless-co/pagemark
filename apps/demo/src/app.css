@@ -507,6 +507,10 @@ body,
   border-left-color: #cf4b4b;
 }
 
+.changes button.is-moved {
+  border-left-color: #6a5ae0;
+}
+
 .changes button[aria-current="true"] {
   border-color: var(--accent);
   border-left-width: 3px;
@@ -524,4 +528,13 @@ body,
 .changes .text {
   display: block;
   overflow-wrap: anywhere;
+}
+
+.changes .text.was {
+  color: var(--muted);
+}
+
+.changes .is-changed .text.was {
+  text-decoration: line-through;
+  text-decoration-color: rgb(207 75 75 / 0.55);
 }

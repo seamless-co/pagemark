@@ -1,4 +1,4 @@
-export { changeMarkId, changeNote, changeOf, changeSummary, comparisonMarks } from "./comparison.ts";
+export { changeMarkId, changeNote, changeOf, changeSummary, comparisonMarks, paragraphChangeOf, paragraphMarkId, paragraphMarkIds, paragraphMarks, paragraphNote } from "./comparison.ts";
 export type { Side } from "./comparison.ts";
 export { HIDDEN_MARKS, hiddenMarks, hiddenReason } from "./hidden.ts";
 export { describeLine, hoveredLine, hoverMarks } from "./hover.ts";

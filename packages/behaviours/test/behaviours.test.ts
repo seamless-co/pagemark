@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Change, PageReading, Reading } from "pagemark-core";
+import type { Change, PageReading, ParagraphChange, ParagraphSide, Reading } from "pagemark-core";
 
 import {
   changeMarkId,
@@ -19,6 +19,10 @@ import {
   type LocalDrawer,
   markOrder,
   matchMarks,
+  paragraphChangeOf,
+  paragraphMarkIds,
+  paragraphMarks,
+  paragraphNote,
   quoteSearch,
   regionFromDrag,
   regionMarks,
@@ -418,4 +422,55 @@ test("every page's words are fetched at once when all are asked for", async () =
   assert.equal(loader.get().isComplete, true);
   assert.equal(loader.get().reading?.pages[4]?.text, "page 4");
   loader.stop();
+});
+
+test("a paragraph change is one mark on each page it touches, and is lit and named as a whole", () => {
+  const rect = (y: number) => ({ x: 50, y, width: 100, height: 12 });
+  const span = (pageIndex: number, y: number, text: string) => ({ page: pageIndex, firstWord: 0, lastWord: 0, rects: [rect(y)], text });
+  const paragraph = (pageIndex: number, y: number, text: string) => ({ page: pageIndex, firstLine: 0, lastLine: 1, firstWord: 0, lastWord: 5, box: rect(y), rects: [rect(y), rect(y + 14)], text });
+  const side = (paragraphs: ParagraphSide["paragraphs"], spans: ParagraphSide["spans"]): ParagraphSide => ({ paragraphs, text: paragraphs.map((each) => each.text).join("\n"), spans });
+  const nothing = side([], []);
+  const changes: ParagraphChange[] = [
+    { kind: "changed", before: side([paragraph(0, 100, "Raised accuracy by checking rules")], [span(0, 100, "Raised"), span(0, 114, "by checking")]), after: side([paragraph(0, 100, "Reached accuracy with typed rules")], [span(0, 100, "Reached"), span(1, 60, "with typed")]) },
+    { kind: "changed", before: side([paragraph(0, 200, "Practices: pairing")], []), after: side([paragraph(0, 200, "Practices: pairing, reviews")], [span(0, 200, "reviews")]) },
+    { kind: "moved", before: side([paragraph(0, 300, "Messaging: Kafka")], []), after: side([paragraph(1, 80, "Messaging: Kafka")], []) },
+    { kind: "removed", before: side([paragraph(0, 400, "Wrote the runbook")], [span(0, 400, "Wrote the runbook")]), after: nothing },
+  ];
+
+  const before = paragraphMarks(changes, "before");
+  const after = paragraphMarks(changes, "after");
+  assert.deepEqual(
+    before.map((mark) => [mark.id, mark.page, mark.tone, mark.rects.length]),
+    [
+      ["paragraph-0-0", 0, "removed", 2],
+      ["paragraph-1-0", 0, "place", 2],
+      ["paragraph-2-0", 0, "moved", 2],
+      ["paragraph-3-0", 0, "removed", 1],
+    ],
+    "words that differ on one page are one mark; a side where none differ marks the paragraph's own place",
+  );
+  assert.deepEqual(
+    after.map((mark) => [mark.id, mark.page, mark.tone, mark.rects.length]),
+    [
+      ["paragraph-0-0", 0, "added", 1],
+      ["paragraph-0-1", 1, "added", 1],
+      ["paragraph-1-0", 0, "added", 1],
+      ["paragraph-2-1", 1, "moved", 2],
+    ],
+    "a change that runs onto a second page has a mark there, and a side with nothing has none",
+  );
+
+  assert.deepEqual(paragraphMarkIds(changes, 0, "after"), ["paragraph-0-0", "paragraph-0-1"], "every mark of a change, to light it whole");
+  assert.deepEqual(paragraphMarkIds(changes, 3, "after"), []);
+  assert.deepEqual(paragraphMarkIds(changes, 9, "before"), []);
+  assert.equal(paragraphChangeOf(["hover", "paragraph-2-1"]), 2);
+  assert.equal(paragraphChangeOf(["hover"]), null);
+
+  const [reworded, , moved, removed] = changes;
+  assert.ok(reworded && moved && removed);
+  assert.equal(paragraphNote(reworded, "after"), "Was: Raised accuracy by checking rules");
+  assert.equal(paragraphNote(reworded, "before"), "Now: Reached accuracy with typed rules");
+  assert.equal(paragraphNote(moved, "before"), "Moved from here");
+  assert.equal(paragraphNote(moved, "after"), "Moved here");
+  assert.equal(paragraphNote(removed, "before"), "Removed");
 });
