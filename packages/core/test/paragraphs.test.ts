@@ -73,8 +73,8 @@ test("lines that each begin with a label are each a paragraph, and a wrapped one
 });
 
 test("a colon further along a line, or after a small letter, does not start a paragraph", () => {
-  const page = pageOf(stacked(["Works best close to the people", "who use the software every day: the clerks", "and auditors: all of them"]));
-  assert.deepEqual(textsOf(page), ["Works best close to the people who use the software every day: the clerks and auditors: all of them"]);
+  const page = pageOf(stacked(["Works best close to the people who use it", "in the software every day: the clerks", "and auditors: all of them"]));
+  assert.deepEqual(textsOf(page), ["Works best close to the people who use it in the software every day: the clerks and auditors: all of them"]);
 });
 
 test("a first line set in from the margin begins a paragraph of prose", () => {
@@ -104,4 +104,84 @@ test("a second column begins a paragraph, however its first line sits against th
 test("a page with no lines has no paragraphs, and one line is one paragraph", () => {
   assert.deepEqual(paragraphs(pageOf([])), []);
   assert.deepEqual(textsOf(pageOf([{ x: 56, y: 100, text: "Alone" }])), ["Alone"]);
+});
+
+test("a short line is a paragraph of its own when the next line's first word had room beside it, however close the two are set", () => {
+  const tight = stacked(["Summary", "Staff engineer with seven years building products from job queues to", "access control and evaluation sets", "Skills", "Backend: TypeScript, Node.js"], 13);
+  assert.deepEqual(textsOf(pageOf(tight)), [
+    "Summary",
+    "Staff engineer with seven years building products from job queues to access control and evaluation sets",
+    "Skills",
+    "Backend: TypeScript, Node.js",
+  ]);
+});
+
+test("a line left a little short is still followed by the rest of its paragraph", () => {
+  const page = pageOf(stacked(["A paragraph set by a program that evens out", "its lines may leave one a word short of the edge and", "carry on below."]));
+  assert.equal(paragraphs(page).length, 1, "a short word would have fitted on the first line, and it is one paragraph all the same");
+});
+
+test("a short line set nearer to what follows than to what came before is a heading", () => {
+  const laid = [
+    { x: 56, y: 100, text: "Morgan Example", height: 20 },
+    { x: 56, y: 130, text: "Platform Engineer, morgan@example.com, Fort Sample, Washington, United States of America" },
+    { x: 56, y: 158, text: "Summary" },
+    { x: 56, y: 175, text: "Platform engineer with nine years building invoicing and reconciliation systems for" },
+    { x: 56, y: 188, text: "regional wholesalers." },
+    { x: 56, y: 208, text: "Experience" },
+    { x: 56, y: 225, text: "Harbor Supply, Principal Engineer, Fort Sample, Washington 2028 to 2031" },
+    { x: 62, y: 238, text: "• Wrote the runbook" },
+    { x: 62, y: 251, text: "• Trained six clerks" },
+    { x: 56, y: 271, text: "Skills" },
+    { x: 56, y: 288, text: "Backend: TypeScript" },
+    { x: 56, y: 308, text: "Thanks for reading." },
+    { x: 62, y: 321, text: "• One more item" },
+    { x: 56, y: 334, text: "References on request" },
+  ];
+  assert.deepEqual(
+    paragraphs(pageOf(laid)).map((paragraph) => [paragraph.text.slice(0, 22), paragraph.heading ?? false]),
+    [
+      ["Morgan Example", true],
+      ["Platform Engineer, mor", false],
+      ["Summary", true],
+      ["Platform engineer with", false],
+      ["Experience", true],
+      ["Harbor Supply, Princip", false],
+      ["Wrote the runbook", false],
+      ["Trained six clerks", false],
+      ["Skills", true],
+      ["Backend: TypeScript", false],
+      ["Thanks for reading.", false],
+      ["One more item", false],
+      ["References on request", false],
+    ],
+    "a title and section headings are; a wide line, a list item, a labelled line, a sentence and the last line are not",
+  );
+});
+
+test("a short line in capitals is a heading even when it stands midway between its neighbours", () => {
+  const page = pageOf([
+    { x: 56, y: 100, text: "Backend engineer with eight years building payment" },
+    { x: 56, y: 114, text: "systems for merchants." },
+    { x: 56, y: 138, text: "EXPERIENCE" },
+    { x: 56, y: 162, text: "Juniper Ledger, Staff Engineer, Port Example, Oregon 2027 to 2031" },
+    { x: 62, y: 176, text: "• Led a team" },
+    { x: 62, y: 190, text: "• Cut settlement time" },
+    { x: 56, y: 214, text: "Usa" },
+    { x: 56, y: 238, text: "Go, PostgreSQL, Kafka and Terraform on most days of the working week" },
+    { x: 56, y: 252, text: "and more besides." },
+  ]);
+  assert.deepEqual(
+    paragraphs(page).map((paragraph) => [paragraph.text.slice(0, 10), paragraph.heading ?? false]),
+    [
+      ["Backend en", false],
+      ["EXPERIENCE", true],
+      ["Juniper Le", false],
+      ["Led a team", false],
+      ["Cut settle", false],
+      ["Usa", false],
+      ["Go, Postgr", false],
+    ],
+    "capitals make the heading; a short line in small letters, just as far from both neighbours, is not one",
+  );
 });

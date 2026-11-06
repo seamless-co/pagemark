@@ -114,7 +114,8 @@ Words arrive on demand: the pages' sizes first, then the words of the first ten 
 is called, which the example does once the pages on screen are sharp. A document of ten pages or fewer is therefore
 complete after the first run. A caller that needs every word before anything else, as a comparison does, asks for
 them at once with `useReading(source, { all: true })`, or `loadReading(source, { all: true })`, and waits for
-`isComplete`.
+`isComplete`. That options object may be written in place: only what `all` says is looked at, so it need not keep
+its identity between renders as `source` must.
 
 ## With no server at all
 
@@ -273,9 +274,16 @@ on two calls every viewer has: `watchView(listener)`, told of each zoom and move
 `paragraphs(page)` is how a page's paragraphs are found, from where its lines sit and how they begin, since a file
 does not say. A line starts a paragraph when it begins with a list marker (a bullet, a dash, `2.`, `(a)`) or with a
 label ending in a colon (`Backend: ...`), when it sits further below the last line than lines of that print usually
-do on the page, when it is in larger or smaller print, when it starts a new column, or when it leaves the left edge
-the paragraph keeps. A list item takes the lines that hang under its words or wrap back under its marker; a first
+do on the page, when the line before it had plenty of room left for its first word, when it is in larger or smaller
+print, when it starts a new column, or when it leaves the left edge the paragraph keeps. A list item takes the lines that hang under its words or wrap back under its marker; a first
 line of prose may be set in. A heading with its dates at the far edge of the same line is one line of one paragraph.
+
+A section heading is always a paragraph of its own, however tightly the page is set, and is told as one: `heading`
+is true on a paragraph that is one short line, not a list item, a labelled line or a sentence, and that stands
+nearer to the line under it than to the line over it, is in capitals or larger print, or has nothing over it. A new
+section therefore comes out of a comparison as two changes, its heading and its paragraph, and a caller listing
+changes can leave out the one whose `paragraphs[0].heading` is true. It is a reading of the layout, since a reading
+carries no fonts: a heading set midway between its neighbours in ordinary letters is not known for one.
 
 On the made-up pair `profile-before.pdf` and `profile-after.pdf`, a resume with a reworded list item, a line that
 moved, a list item that moved and changed, and one taken out and one put in, the page is 22 paragraphs, and the
@@ -422,9 +430,11 @@ Not made yet: a digital page with words inside a picture.
   this repository's releases, which are private, and is not in the npm registry; it is marked private so it is not
   published there by accident.
 - A selection cannot run from one page onto the next.
-- Paragraphs are found from the layout of made-up pages only; they have not been checked against real files, which
-  set lists and headings in more ways than these. A paragraph that runs onto the next page counts as two, and lines
-  with nothing to tell them apart (the same edge, the same spacing, no marker and no label) count as one.
+- Paragraphs are found from layout alone. They were built on made-up pages and then tried by one other project on
+  two resumes of its own, where every list item and labelled line came out right; other kinds of document set lists
+  and headings in more ways than these. A paragraph that runs onto the next page counts as two, and lines with
+  nothing to tell them apart (the same edge, the same spacing, a full line above, no marker and no label) count as
+  one.
 - A paragraph that moved and changed is recognised when it keeps six words in ten; reworded further, it is told as
   one paragraph taken out and another put in.
 - On a touch screen words cannot be selected and a box cannot be dragged, since one finger scrolls. Touch was tried

@@ -19,6 +19,13 @@ export type Paragraph = {
   text: string;
   /** NOTE: what a list item begins with, such as a bullet or "2.", when it begins with one. */
   marker?: string;
+  /**
+   * NOTE: true when it is set as a heading is: one short line, not a list item, a labelled line or a sentence, that
+   * stands nearer to the line under it than to the line over it, or is in capitals or in larger print, or has nothing
+   * over it. It is a reading of the layout and not something the file says, so a caller that lists changes can leave
+   * out a heading whose own paragraph is listed too, and should not lean on it for more.
+   */
+  heading?: true;
 };
 
 /** NOTE: a bullet, a dash, a number or a letter set off as a list's does, standing as a word of its own. */
@@ -39,6 +46,19 @@ const LABEL_WORDS = 5;
 /** NOTE: with too few lines to tell the usual pitch from, it is taken as this many times a line's height. */
 const UNKNOWN_PITCH = 1.6;
 const FEWEST_PITCHES = 2;
+/**
+ * NOTE: a line is broken for want of room, so when the first word of the next line had this many line heights of
+ * room to spare beside the last, the next line was not carried over: it starts a paragraph.
+ * TRADEOFF: programs that even out a paragraph's lines sometimes leave one a word short, so a small shortfall is not
+ * taken for the end of a paragraph; a paragraph whose last line is nearly full is then missed when nothing else marks
+ * the next one.
+ */
+const SPARE_ROOM = 3;
+/** NOTE: a heading is at most this share of the page's widest line, and this many times nearer to the line under it than to the line over it. */
+const HEADING_WIDTH = 0.5;
+/** CONSTRAINT: lines of one print start within about a hundredth of the same distance apart, so a twentieth further is a real difference and not the measuring. */
+const NEARER = 1.05;
+const ENDS_A_CLAUSE = /[.,;]$/;
 
 const apart = (first: number, second: number) => Math.max(first, second) / Math.max(Math.min(first, second), Number.EPSILON);
 
@@ -63,8 +83,9 @@ function usualPitch(lines: ReadonlyArray<Line>, height: number): number {
 /**
  * NOTE: the paragraphs of a page, in reading order. A line starts a paragraph when it is not below the last one (a
  * new column), is in other print, begins with a list marker or with a label ending in a colon, sits further below
- * than lines usually do, or leaves the left edge the paragraph keeps. That edge is where a list item's words begin,
- * or its marker; for prose it is the edge of the last line, and a first line may be set in from it.
+ * than lines usually do, follows a line that had plenty of room left for its first word, or leaves the left edge the
+ * paragraph keeps. That edge is where a list item's words begin, or its marker; for prose it is the edge of the last
+ * line, and a first line may be set in from it.
  * CONSTRAINT: a paragraph ends with its page, so one that runs onto the next page is two.
  */
 export function paragraphs(page: PageReading): Paragraph[] {
@@ -81,7 +102,8 @@ export function paragraphs(page: PageReading): Paragraph[] {
     return end !== -1 && end < texts.length - 1;
   };
 
-  type Open = { firstLine: number; lastLine: number; marker?: string; edge: number; wordsEdge: number };
+  type Open = { firstLine: number; lastLine: number; marker?: string; edge: number; wordsEdge: number; farEdge: number };
+  const farEdgeOf = (line: Line) => line.box.x + line.box.width;
   const found: Open[] = [];
   let open: Open | null = null;
 
@@ -91,6 +113,8 @@ export function paragraphs(page: PageReading): Paragraph[] {
     if (markerOf(line) !== undefined || hasLabel(line)) return true;
     const tallest = Math.max(line.box.height, above.box.height);
     if (line.box.y - above.box.y > usualPitch(lines, tallest) * WIDER_GAP) return true;
+    const room = Math.max(current.farEdge, farEdgeOf(line)) - farEdgeOf(above);
+    if (room >= (words[line.firstWord]?.box.width ?? Number.POSITIVE_INFINITY) + tallest * SPARE_ROOM) return true;
     const slack = tallest * EDGE_SLACK;
     if (current.marker !== undefined) return line.box.x < current.edge - slack || line.box.x > current.wordsEdge + slack;
     if (line.box.x > above.box.x + slack) return true;
@@ -101,14 +125,29 @@ export function paragraphs(page: PageReading): Paragraph[] {
     const above = lines[index - 1];
     if (open && above && !startsParagraph(line, above, open)) {
       open.lastLine = index;
+      open.farEdge = Math.max(open.farEdge, farEdgeOf(line));
       return;
     }
     const marker = markerOf(line);
-    open = { firstLine: index, lastLine: index, marker, edge: line.box.x, wordsEdge: marker === undefined ? line.box.x : (words[line.firstWord + 1]?.box.x ?? line.box.x) };
+    open = { firstLine: index, lastLine: index, marker, edge: line.box.x, wordsEdge: marker === undefined ? line.box.x : (words[line.firstWord + 1]?.box.x ?? line.box.x), farEdge: farEdgeOf(line) };
     found.push(open);
   });
 
-  return found.flatMap(({ firstLine, lastLine, marker }) => {
+  const widest = Math.max(0, ...lines.map((line) => line.box.width));
+  const isHeading = ({ firstLine, lastLine, marker }: Open): boolean => {
+    const [over, line, under] = [lines[firstLine - 1], lines[firstLine], lines[firstLine + 1]];
+    if (lastLine !== firstLine || marker !== undefined || !line || !under || under.box.y <= line.box.y) return false;
+    if (hasLabel(line) || line.box.width > widest * HEADING_WIDTH || ENDS_A_CLAUSE.test(words[line.lastWord]?.text ?? "")) return false;
+    if (line.box.height > under.box.height * OTHER_PRINT || !over || over.box.y >= line.box.y) return true;
+    const text = wordsOf(line)
+      .map((word) => word.text)
+      .join("");
+    if (/\p{Lu}.*\p{Lu}/u.test(text) && !/\p{Ll}/u.test(text)) return true;
+    return line.box.y - over.box.y >= (under.box.y - line.box.y) * NEARER;
+  };
+
+  return found.flatMap((paragraph) => {
+    const { firstLine, lastLine, marker } = paragraph;
     const [first, last] = [lines[firstLine], lines[lastLine]];
     if (!first || !last) return [];
     const rects = lines.slice(firstLine, lastLine + 1).map((line) => ({ ...line.box }));
@@ -119,6 +158,7 @@ export function paragraphs(page: PageReading): Paragraph[] {
       .slice(first.firstWord + (marker === undefined ? 0 : 1), last.lastWord + 1)
       .map((word) => word.text)
       .join(" ");
-    return [{ page: page.index, firstLine, lastLine, firstWord: first.firstWord, lastWord: last.lastWord, box, rects, text, ...(marker === undefined ? {} : { marker }) }];
+    const told = { page: page.index, firstLine, lastLine, firstWord: first.firstWord, lastWord: last.lastWord, box, rects, text };
+    return [{ ...told, ...(marker === undefined ? {} : { marker }), ...(isHeading(paragraph) ? { heading: true as const } : {}) }];
   });
 }

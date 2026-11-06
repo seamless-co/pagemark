@@ -319,7 +319,13 @@ test("a quote over a page break is answered with both parts, and each page's ima
 
 test("two versions are compared by paragraph, each difference with both wordings and both places", async () => {
   const [before, after] = [await upload("profile-before.pdf"), await upload("profile-after.pdf")];
-  assert.equal(paragraphs(before.pages[0] ?? assert.fail("the page was read")).length, 22, "the page's paragraphs are told apart: headings, a heading with its dates, list items, labelled lines");
+  const told = paragraphs(before.pages[0] ?? assert.fail("the page was read"));
+  assert.equal(told.length, 22, "the page's paragraphs are told apart: headings, a heading with its dates, list items, labelled lines");
+  assert.deepEqual(
+    told.filter((paragraph) => paragraph.heading).map((paragraph) => paragraph.text),
+    ["Morgan Example", "SUMMARY", "EXPERIENCE", "SKILLS", "EDUCATION"],
+    "the title and the section headings are known for headings; a heading with its dates, a list item and a labelled line are not",
+  );
 
   const response = await app.request(`/api/compare?before=${before.id}&after=${after.id}&by=paragraph`);
   assert.equal(response.status, 200);
