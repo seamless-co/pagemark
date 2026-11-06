@@ -66,7 +66,7 @@ four calls.
 | Call | Returns |
 |---|---|
 | `pageSize(index)` | The page's width and height in page units |
-| `readPage(index)` | Every character of the text layer, boxed in page units from the top-left of the upright page |
+| `readPage(index)` | Every character of the text layer, boxed in page units from the top-left of the upright page. Optionally the page's links, each with its box and its address or page. |
 | `drawPage(index, scale, part?)` | The page, or one box of it, as RGBA pixels at `scale` pixels for each page unit |
 | `close()` | Nothing. It frees the file. |
 

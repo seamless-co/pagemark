@@ -358,16 +358,17 @@ def viewer_parts_diagram():
         580,
         "The parts of the viewer",
         "An application builds the viewer with page sizes and a page source, then sets the lines of text a reader "
-        "can select, and the marks, focus and attachments. Inside the viewer, Pictures asks the page source for page "
-        "images and tiles, and asks the Viewport for the zoom and what is on screen. Text lays each page's words "
-        "over it. Layers asks the Viewport where a place is. Pointer asks the Viewport to turn screen points into "
-        "page points, and asks Layers which marks are under a point.",
+        "can select, the links, and the marks, focus and attachments. Inside the viewer, Pictures asks the page "
+        "source for page images and tiles, and asks the Viewport for the zoom and what is on screen. Text and links "
+        "lay each page's words and links over it, and a link asks the Viewport to go to a page. Layers asks the "
+        "Viewport where a place is. Pointer asks the Viewport to turn screen points into page points, and asks "
+        "Layers which marks are under a point.",
         [
             box("external", 355, 16, 230, 96, "Your application", "[External system]", ["Builds the viewer, sets marks"]),
             box("external", 20, 16, 200, 96, "Page source", "[External system]", ["A server, or this browser"]),
             boundary(250, 160, 670, 404, "pagemark-viewer", "[Container: TypeScript in the page]"),
             part(270, 190, 200, "Pictures", ["Which page image and", "tiles each page shows"]),
-            part(490, 190, 180, "Text", ["The words a reader", "can select and copy"]),
+            part(490, 190, 180, "Text and links", ["Words to select, and", "the file's own links"]),
             part(690, 190, 210, "Layers", ["Marks by named layer,", "attachments at a place"]),
             part(330, 380, 230, "Viewport", ["Page layout, zoom, scroll,", "page units to the screen"]),
             part(690, 380, 200, "Pointer", ["Hover, press and drag,", "told in page units"]),
@@ -376,11 +377,14 @@ def viewer_parts_diagram():
             rel("M430,112 V150 H420 V188"),
             label(408, 180, "Page sizes", "end"),
             rel("M520,112 V188"),
-            label(532, 180, "Lines of text"),
+            label(532, 180, "Text, links"),
             rel("M560,112 V150 H775 V188"),
             label(668, 142, "Marks, focus, attachments", "middle"),
             rel("M395,294 V378"),
-            label(407, 322, "Asks the zoom and what is on screen"),
+            label(383, 332, "Asks the zoom and", "end"),
+            label(383, 347, "what is on screen", "end"),
+            rel("M510,294 V320 H460 V378"),
+            label(522, 312, "Goes to a page"),
             rel("M720,294 V340 H500 V378"),
             label(512, 358, "Asks where a place is"),
             rel("M690,432 H562"),

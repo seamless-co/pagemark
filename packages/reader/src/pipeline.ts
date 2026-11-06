@@ -77,10 +77,11 @@ async function ocrPdfPage(pdf: OpenPdf, index: number, page: PdfPageText, ocr: O
 
 async function readPdfPage(pdf: OpenPdf, index: number, options: ReadOptions): Promise<PageReading> {
   const layer = await readLayerPage(pdf, index);
-  if (!layer.isTrusted) return { ...layer.size, source: "ocr", sourceReason: layer.reason, ...(await ocrPdfPage(pdf, index, layer.text, options.ocr)) };
+  const links = layer.links.length > 0 ? { links: layer.links } : {};
+  if (!layer.isTrusted) return { ...layer.size, source: "ocr", sourceReason: layer.reason, ...links, ...(await ocrPdfPage(pdf, index, layer.text, options.ocr)) };
   if (!layer.isScanLayer || options.scanLayers !== "reread") return layer.reading;
   const { width, height } = layer.reading;
-  return { index, width, height, source: "ocr", sourceReason: "earlier OCR's text layer set aside", ...(await ocrPdfPage(pdf, index, layer.text, options.ocr)) };
+  return { index, width, height, source: "ocr", sourceReason: "earlier OCR's text layer set aside", ...links, ...(await ocrPdfPage(pdf, index, layer.text, options.ocr)) };
 }
 
 function count(value: number): string {

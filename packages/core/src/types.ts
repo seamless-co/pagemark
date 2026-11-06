@@ -30,6 +30,12 @@ export type Line = {
   lastWord: number;
 };
 
+/**
+ * NOTE: a link a PDF lays over a page: where it lies, and where it leads. `url` is an address a browser may follow
+ * safely, as `safeLinkUrl` decides; `page` is another page of the same document, counted from 0.
+ */
+export type PageLink = { box: Box; url: string } | { box: Box; page: number };
+
 export type PageReading = {
   index: number;
   width: number;
@@ -44,6 +50,8 @@ export type PageReading = {
    * a scan. Absent for a page that was read, including one that is simply blank.
    */
   unread?: string;
+  /** NOTE: the links the file lays over the page; absent when it has none. */
+  links?: PageLink[];
   /** NOTE: the page's words joined by spaces and its lines by line breaks. */
   text: string;
   words: Word[];

@@ -40,7 +40,8 @@ async function answer(request: Request): Promise<Answer["result"]> {
   if (request.kind === "read") {
     const page = await readLayerPage(pdf, request.page);
     if (page.isTrusted) return { kind: "read", reading: page.reading, isTrusted: true };
-    return { kind: "read", reading: { ...page.size, source: "layer", unread: page.reason, text: "", words: [], lines: [] }, isTrusted: false, reason: page.reason };
+    const links = page.links.length > 0 ? { links: page.links } : {};
+    return { kind: "read", reading: { ...page.size, source: "layer", unread: page.reason, ...links, text: "", words: [], lines: [] }, isTrusted: false, reason: page.reason };
   }
   await pdf.close();
   pdf = null;

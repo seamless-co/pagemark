@@ -56,7 +56,7 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
   };
 
   const onDown = (event: PointerEvent) => {
-    if (event.target instanceof Element && event.target.closest(".pm-float, .pm-attached")) return;
+    if (event.target instanceof Element && event.target.closest(".pm-float, .pm-attached, .pm-link")) return;
     if (event.pointerType === "touch") {
       finger = event.isPrimary ? { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, downAt: event.timeStamp } : null;
       return;

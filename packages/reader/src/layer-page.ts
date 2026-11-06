@@ -1,6 +1,7 @@
-import type { PageReading } from "pagemark-core";
+import type { PageLink, PageReading } from "pagemark-core";
 
 import { layerWords } from "./layer-words.ts";
+import { pageLinks } from "./links.ts";
 import type { OpenPdf, PdfPageText } from "./seams.ts";
 import { hiddenWords, isUnpaintedLayer } from "./seen.ts";
 import { trustLayer } from "./trust.ts";
@@ -17,11 +18,12 @@ function round(value: number): number {
 /**
  * NOTE: what a page's own text layer gives. Trusted, it is a finished reading, hidden words flagged, and whether it
  * is an earlier OCR's layer over a scan. Not trusted, it is the reason, and the page is left for OCR or left unread.
- * `text` is what the engine read, for a caller that goes on to OCR the page.
+ * `text` is what the engine read, for a caller that goes on to OCR the page. `links` are the page's links either way,
+ * since they lie over the page whatever its words are read from.
  */
 export type LayerPage =
-  | { isTrusted: true; reading: PageReading; isScanLayer: boolean; text: PdfPageText }
-  | { isTrusted: false; reason: string; size: { index: number; width: number; height: number }; text: PdfPageText };
+  | { isTrusted: true; reading: PageReading; isScanLayer: boolean; text: PdfPageText; links: PageLink[] }
+  | { isTrusted: false; reason: string; size: { index: number; width: number; height: number }; text: PdfPageText; links: PageLink[] };
 
 /**
  * NOTE: reads one page from its text layer alone, the same way wherever it runs: on a server before OCR is considered,
@@ -32,7 +34,8 @@ export async function readLayerPage(pdf: OpenPdf, index: number): Promise<LayerP
   const size = { index, width: round(text.width), height: round(text.height) };
   const layer = layerWords(text);
   const trust = trustLayer(text, layer.words);
-  if (!trust.isTrusted) return { isTrusted: false, reason: trust.reason, size, text };
+  const links = pageLinks(text, pdf.pageCount);
+  if (!trust.isTrusted) return { isTrusted: false, reason: trust.reason, size, text, links };
 
   const hidden = hiddenWords(layer.words, text, await pdf.drawPage(index, SEEN_SCALE));
   const hiddenCount = hidden.filter(Boolean).length;
@@ -42,8 +45,9 @@ export async function readLayerPage(pdf: OpenPdf, index: number): Promise<LayerP
     source: "layer",
     ...(isScanLayer ? { sourceReason: "written by an earlier OCR" } : {}),
     ...(hiddenCount > 0 ? { hiddenWords: hiddenCount } : {}),
+    ...(links.length > 0 ? { links } : {}),
     ...layer,
     words: layer.words.map((word, order) => (hidden[order] ? { ...word, hidden: hidden[order] } : word)),
   };
-  return { isTrusted: true, reading, isScanLayer, text };
+  return { isTrusted: true, reading, isScanLayer, text, links };
 }

@@ -1,7 +1,7 @@
 import { type DrawMode, HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, type PageSourceOptions, type ReadingSource, SEARCH_MARKS } from "pagemark-behaviours";
 import { openLocalPdf } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
-import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageSource, useQuoteSearch, useReading, useRegion, useSelectableText, useSelection } from "pagemark-react";
+import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, usePageSource, useQuoteSearch, useReading, useRegion, useSelectableText, useSelection } from "pagemark-react";
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -170,6 +170,7 @@ export function App() {
 
   const hiding = useHiddenWords(words);
   const selectable = useSelectableText(words);
+  const pageLinks = usePageLinks(words);
 
   const layers = useMemo(
     () => ({ hidden: hiding.marks, quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
@@ -444,6 +445,7 @@ export function App() {
             layers={layers}
             focusedMarkId={focusedMarkId}
             text={mode === "text" ? selectable : null}
+            links={pageLinks}
             onZoom={setZoom}
             onPageInView={setPageInView}
             onPointer={hovering.onPointer}

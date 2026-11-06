@@ -105,6 +105,21 @@ A reader now drags across words to select them and copies with the keyboard or t
 too, when its reading came from OCR. Leave `text` out while a tool of your own drags over words, such as a box, because
 a drag that starts on a word belongs to the browser.
 
+## Make the PDF's links work
+
+Hand the viewer the links the reading carries.
+
+```tsx
+import { usePageLinks } from "pagemark/react";
+
+const links = usePageLinks(reading?.pages ?? []);
+
+<PagemarkViewer pages={sizes} imageUrl={imageUrl} links={links} />;
+```
+
+A link to an address opens it in a new tab, and a link to another page goes there. Only web, mail and telephone
+addresses become links. [Reading](../reference/reading.md#pagelink) explains why.
+
 ## Keep your own element at a place
 
 An attachment is an element of yours that the viewer keeps at a place through zoom and scroll: a note, a pin, a

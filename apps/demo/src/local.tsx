@@ -5,7 +5,7 @@ import engineUrl from "@hyzyla/pdfium/pdfium.wasm?url";
 import { hiddenReason, type ReadingSource } from "pagemark-behaviours";
 import { type LocalPdf, localReading, openLocalPdf } from "pagemark-browser";
 import type { PageReading } from "pagemark-core";
-import { PagemarkViewer, useHiddenWords, useHoverLine, useQuoteSearch, useReading, useSelectableText } from "pagemark-react";
+import { PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, useQuoteSearch, useReading, useSelectableText } from "pagemark-react";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -46,6 +46,7 @@ function LocalApp() {
   const hovering = useHoverLine(words, opened);
   const hiding = useHiddenWords(words);
   const selectable = useSelectableText(words);
+  const pageLinks = usePageLinks(words);
   const unread = words.filter((page) => page.unread);
   const focusedMarkId = activeHidden === null ? searching.focusedMarkId : `hidden-${activeHidden}`;
 
@@ -87,6 +88,7 @@ function LocalApp() {
             key={opened.name}
             className="viewer"
             text={selectable}
+            links={pageLinks}
             pages={sizes}
             imageUrl={opened.pdf.imageUrl}
             tileUrl={opened.pdf.tileUrl}

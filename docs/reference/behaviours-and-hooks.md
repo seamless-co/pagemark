@@ -99,6 +99,14 @@ A region is `{ page, box, isFinal }`. `isFinal` is true once the drag has ended.
 Hidden words are left out, since the text stands for what the page shows. A page keeps the same list while its
 reading is the same, so the viewer draws again only the pages whose words arrived.
 
+## Links
+
+| | |
+|---|---|
+| Function | `viewerLinks(pages)` |
+| Hook | `usePageLinks(pages)` |
+| Gives | The links every page's reading carries, for the viewer's `links` |
+
 ## Hidden words
 
 | | |

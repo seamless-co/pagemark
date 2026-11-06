@@ -9,6 +9,7 @@ export type { DrawMode, LocalDrawer, PageSource, PageSourceOptions, PageSourceSt
 export { locateQuotes } from "./quotes.ts";
 export type { LocatedQuote } from "./quotes.ts";
 export { linkViewers } from "./linked-viewers.ts";
+export { viewerLinks } from "./links.ts";
 export type { LinkableViewer } from "./linked-viewers.ts";
 export { loadReading } from "./reading-loader.ts";
 export type { LoadedReading, LoadReadingOptions, ReadingLoader, ReadingSource } from "./reading-loader.ts";

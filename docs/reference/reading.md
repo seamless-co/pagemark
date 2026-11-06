@@ -43,6 +43,7 @@ A `DocumentSummary` is a reading without `pages`. An outline is a reading whose 
 | `sourceReason` | string, optional | Why, in words you can show a reader |
 | `hiddenWords` | number, optional | How many of the page's words a reader cannot see |
 | `unread` | string, optional | Why the page has no words though it may show some |
+| `links` | `PageLink[]`, optional | The links the file lays over the page. Absent when it has none. |
 | `text` | string | The page's words joined by spaces, and its lines by line breaks |
 | `words` | `Word[]` | The words, in reading order |
 | `lines` | `Line[]` | The lines, in reading order |
@@ -59,6 +60,21 @@ A `DocumentSummary` is a reading without `pages`. An outline is a reading whose 
 
 `unread` is set only by a reader that could not read the page, as a browser cannot read a scan. Its value is the
 reason the text layer was not trusted.
+
+## `PageLink`
+
+A link is a box and where it leads. It has `url` or `page`, never both.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `box` | `Box` | Where the link lies |
+| `url` | string | A web, mail or telephone address |
+| `page` | number | A page of the same document, from 0 |
+
+A file is not trusted with where it sends a reader. `safeLinkUrl(address)`, exported from `pagemark/core`, returns
+the address when it starts with `http:`, `https:`, `mailto:` or `tel:`, and `null` for any other, such as one that
+would run a script. An address written as `www.example.com` is taken for a web address. A link whose address fails,
+or that leads to a page the file does not have, is left out of the reading.
 
 ## `Word`
 

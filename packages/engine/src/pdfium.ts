@@ -1,5 +1,5 @@
 import { PDFiumModule } from "@hyzyla/pdfium";
-import type { OpenPdf, PdfChar } from "pagemark-reader";
+import type { OpenPdf, PdfChar, PdfLink } from "pagemark-reader";
 
 type Raw = {
   HEAPU8: Uint8Array;
@@ -34,6 +34,14 @@ type Raw = {
   _FPDFText_HasUnicodeMapError(textPage: number, index: number): number;
   _FPDFText_GetTextObject(textPage: number, index: number): number;
   _FPDFTextObj_GetTextRenderMode(textObject: number): number;
+  _FPDFLink_Enumerate(page: number, position: number, link: number): number;
+  _FPDFLink_GetAnnotRect(link: number, rect: number): number;
+  _FPDFLink_GetDest(document: number, link: number): number;
+  _FPDFLink_GetAction(link: number): number;
+  _FPDFAction_GetType(action: number): number;
+  _FPDFAction_GetDest(document: number, action: number): number;
+  _FPDFAction_GetURIPath(document: number, action: number, buffer: number, size: number): number;
+  _FPDFDest_GetDestPageIndex(document: number, destination: number): number;
   _FPDFBitmap_CreateEx(width: number, height: number, format: number, firstScan: number, stride: number): number;
   _FPDFBitmap_FillRect(bitmap: number, left: number, top: number, width: number, height: number, color: number): void;
   _FPDF_RenderPageBitmap(
@@ -61,6 +69,12 @@ const TEXT_CLIP_ONLY = 7;
 /** NOTE: PDFium reports display positions as whole device pixels, so positions are asked for on a device this many times the page's size. */
 const POSITION_PRECISION = 100;
 const SCRATCH_BYTES = 64;
+/** NOTE: where in the scratch a link is read: how far the enumeration has come, the link it found, and that link's box. */
+const LINK_POSITION = 40;
+const LINK_HANDLE = 44;
+const LINK_RECT = 48;
+const ACTION_GOTO = 1;
+const ACTION_URI = 3;
 
 export type OpenPdfOptions = {
   /** NOTE: the engine's WebAssembly file, which a browser has to fetch and pass in; Node finds it in the package. */
@@ -103,6 +117,32 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
 
   const sizeOf = (page: number) => ({ width: raw._FPDF_GetPageWidthF(page), height: raw._FPDF_GetPageHeightF(page) });
 
+  /** NOTE: an address as the file has it. PDFium says how long it is when asked with no room to write it. */
+  const addressOf = (action: number): string | undefined => {
+    const size = raw._FPDFAction_GetURIPath(document, action, 0, 0);
+    if (size <= 1) return undefined;
+    const buffer = raw._malloc(size);
+    try {
+      raw._FPDFAction_GetURIPath(document, action, buffer, size);
+      return new TextDecoder().decode(raw.HEAPU8.slice(buffer, buffer + size - 1));
+    } finally {
+      raw._free(buffer);
+    }
+  };
+
+  /** NOTE: where a link leads: a page of this file, written as a destination of its own or as an action, or an address. */
+  const leadsTo = (link: number): { url?: string; page?: number } => {
+    let destination = raw._FPDFLink_GetDest(document, link);
+    if (!destination) {
+      const action = raw._FPDFLink_GetAction(link);
+      const type = action ? raw._FPDFAction_GetType(action) : 0;
+      if (type === ACTION_URI) return { url: addressOf(action) };
+      if (type === ACTION_GOTO) destination = raw._FPDFAction_GetDest(document, action);
+    }
+    const page = destination ? raw._FPDFDest_GetDestPageIndex(document, destination) : -1;
+    return page >= 0 ? { page } : {};
+  };
+
   return {
     pageCount: raw._FPDF_GetPageCount(document),
 
@@ -118,9 +158,19 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
           const view = new DataView(raw.HEAPU8.buffer);
           return [view.getInt32(scratch + 32, true) / POSITION_PRECISION, view.getInt32(scratch + 36, true) / POSITION_PRECISION];
         };
+        const links: PdfLink[] = [];
+        new DataView(raw.HEAPU8.buffer).setInt32(scratch + LINK_POSITION, 0, true);
+        while (raw._FPDFLink_Enumerate(page, scratch + LINK_POSITION, scratch + LINK_HANDLE)) {
+          const link = new DataView(raw.HEAPU8.buffer).getUint32(scratch + LINK_HANDLE, true);
+          if (!raw._FPDFLink_GetAnnotRect(link, scratch + LINK_RECT)) continue;
+          const rect = new DataView(raw.HEAPU8.buffer);
+          const [x0, y0] = toDisplay(rect.getFloat32(scratch + LINK_RECT, true), rect.getFloat32(scratch + LINK_RECT + 4, true));
+          const [x1, y1] = toDisplay(rect.getFloat32(scratch + LINK_RECT + 8, true), rect.getFloat32(scratch + LINK_RECT + 12, true));
+          links.push({ left: Math.min(x0, x1), top: Math.min(y0, y1), right: Math.max(x0, x1), bottom: Math.max(y0, y1), ...leadsTo(link) });
+        }
         const chars: PdfChar[] = [];
         const textPage = raw._FPDFText_LoadPage(page);
-        if (!textPage) return { width, height, chars };
+        if (!textPage) return { width, height, chars, links };
         try {
           const count = raw._FPDFText_CountChars(textPage);
           let lastObject = 0;
@@ -154,7 +204,7 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
         } finally {
           raw._FPDFText_ClosePage(textPage);
         }
-        return { width, height, chars };
+        return { width, height, chars, links };
       }),
 
     drawPage: (index, scale, part) =>

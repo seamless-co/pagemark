@@ -95,6 +95,28 @@
   background: transparent;
 }
 
+.pm-links {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pm-link {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.pm-link:hover {
+  background: var(--pm-link-hover, rgb(47 95 208 / 0.12));
+}
+
+.pm-link:focus-visible {
+  outline: 2px solid var(--pm-link-focus, rgb(47 95 208 / 0.9));
+  outline-offset: 1px;
+}
+
 .pm-layer {
   position: absolute;
   inset: 0;

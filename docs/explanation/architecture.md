@@ -22,7 +22,7 @@ package exists for.
 | `pagemark-ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape. |
 | `pagemark-server` | The HTTP API, and `createDocuments`, which reads each upload and keeps readings and page images in a store. |
 | `pagemark-browser` | A worker that draws a PDF's pages and reads its text layer in the reader's own browser. |
-| `pagemark-viewer` | The viewer: page images, tiles, selectable text, marks, attachments, zoom and pointer. |
+| `pagemark-viewer` | The viewer: page images, tiles, selectable text, links, marks, attachments, zoom and pointer. |
 | `pagemark-behaviours` | What a screen does with a reading: search, hover, selection, comparison, words on demand, who draws the pages. |
 | `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour. |
 
@@ -38,8 +38,8 @@ package exists for.
    It runs unchanged in Node.js and in a browser.
 3. **Anything heavy, replaceable or opinionated sits behind a seam.** The reader owns each seam's shape and is handed
    an implementation. It never imports one.
-4. **The viewer draws only what it is handed: page images, lines of text, marks and attachments.** It knows nothing
-   of readings. A feature such as comparison or notes is a behaviour built on top of it.
+4. **The viewer draws only what it is handed: page images, lines of text, links, marks and attachments.** It knows
+   nothing of readings. A feature such as comparison or notes is a behaviour built on top of it.
 5. **A behaviour is written once, with no framework.** A React hook, or any other binding, only wraps it.
 
 ## What sits behind a seam
@@ -58,16 +58,18 @@ its callers. Refer to [Extend pagemark](../guides/extend-pagemark.md) to write a
 
 ## The viewer's parts
 
-![An application builds the viewer and sets its text and marks. Pictures asks the page source for page images and tiles and asks the Viewport for the zoom. Text lays each page's words over it. Layers asks the Viewport where a place is. Pointer asks the Viewport for page points and asks Layers which marks are under a point.](../assets/viewer-parts.svg)
+![An application builds the viewer and sets its text, links and marks. Pictures asks the page source for page images and tiles and asks the Viewport for the zoom. Text and links lay each page's words and links over it, and a link asks the Viewport to go to a page. Layers asks the Viewport where a place is. Pointer asks the Viewport for page points and asks Layers which marks are under a point.](../assets/viewer-parts.svg)
 
-`createViewer` composes five parts over one stage, the scrolling pane with one element for each page. It is the only
-place that knows all five.
+`createViewer` composes six parts over one stage, the scrolling pane with one element for each page. It is the only
+place that knows all six. The diagram draws Text and Links as one box, since both lay what the application hands
+them over a page.
 
 | Part | Owns | Others ask it |
 |---|---|---|
 | Viewport | Page layout, zoom, scroll position, and whether a move was the reader's or its own | Where a place is on screen, which page a point is on, to bring a place into view |
 | Pictures | Which page image each page shows, and the tiles over the part on screen | Nothing. It listens to the viewport. |
 | Text | Each page's words as text laid over the page image, for the browser to select, copy and read aloud | Nothing. The pointer leaves a drag that starts on a word to the browser. |
+| Links | The file's links as anchors over each page, checked before they are drawn | Nothing. A link to a page asks the viewport to go there. |
 | Layers | Marks by named layer, and attachments over or beside a place | Which marks are under a point |
 | Pointer | Hover, press and drag, told in page units | Nothing. It uses the viewport and the layers. |
 

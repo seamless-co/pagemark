@@ -116,7 +116,7 @@ export function createText(stage: Stage): Text {
 
   /** NOTE: a press anywhere but on a word puts the selection down, as a click beside a paragraph does. */
   const onDown = (event: PointerEvent) => {
-    if (event.target instanceof Element && event.target.closest(".pm-word, .pm-float, .pm-attached")) return;
+    if (event.target instanceof Element && event.target.closest(".pm-word, .pm-float, .pm-attached, .pm-link")) return;
     const selection = document.getSelection();
     if (selection && !selection.isCollapsed && pageOf(selection.anchorNode) && pageOf(selection.focusNode)) selection.removeAllRanges();
   };

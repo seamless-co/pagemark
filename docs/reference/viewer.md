@@ -42,6 +42,7 @@ A `PagePoint` is `{ page, x, y }` in page units. A `ViewerDrag` is `{ phase, pag
 | `setMarks(marks)` | Replaces the marks of the default layer |
 | `setLayer(layer, marks)` | Replaces the marks of one named layer |
 | `setText(text)` | Gives the pages text a reader can select. `text` is one list of lines for each page, or `null` for none. |
+| `setLinks(links)` | Lays links over the pages |
 | `focusMark(id, { reveal })` | Draws a mark in the focus colour. `id` is one id, a list of ids, or `null`. `reveal` scrolls the first into view. |
 | `revealRect(page, rect)` | Scrolls a box to the middle of the pane |
 | `goToPage(page)` | Scrolls to a page |
@@ -118,6 +119,25 @@ and copies as on any web page, and a screen reader reads the page.
 `--pm-text-selection` sets the colour of the selection. Give `null` to take the text away, as for a tool that drags a
 box over words.
 
+## Links
+
+`setLinks` takes a list of `ViewerLink`. Each has `url` or `toPage`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `page` | number | The page the link lies on |
+| `box` | `Box` | Where it lies, in page units |
+| `url` | string | An address. It opens in a new tab. |
+| `toPage` | number | A page to go to, from 0 |
+| `label` | string, optional | What a screen reader says for the link. Left out, it is the address, or `Page` and the page's number. |
+
+Each link is an anchor with the class `pm-link`, so a keyboard reaches it and the browser opens it. The viewer checks
+an address with `safeLinkUrl` before it draws the link, and draws none for an address that fails. A press on a link
+is not reported by `onPress`. `--pm-link-hover` and `--pm-link-focus` set its colours.
+
+`viewerLinks` and `usePageLinks` make this list from a reading. Refer to
+[Behaviours and hooks](behaviours-and-hooks.md#links).
+
 ## Attachments
 
 `attach` and `PagemarkAttachment` keep an element of yours at a place, which is `{ page, box }`.
@@ -137,6 +157,7 @@ The React component takes every option above as a prop, and these:
 | `layers` | `Record<string, ViewerMark[]>` | Further named layers, each replaced on its own when its list changes |
 | `focusedMarkId` | string, string[] or `null` | The mark, or marks, in focus. The first is scrolled into view. |
 | `text` | `ViewerTextLine[][]` or `null` | The lines a reader can select, as `setText` takes them |
+| `links` | `ViewerLink[]` | The links over the pages, as `setLinks` takes them |
 | `onViewer` | `(viewer \| null) => void` | Called with the `Viewer` once built, and with `null` when it is removed |
 | `className` | string | The class of the viewer's element |
 

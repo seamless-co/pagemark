@@ -27,6 +27,12 @@ export type ViewerTextLine = {
   words: ReadonlyArray<{ text: string; box: Box }>;
 };
 
+/**
+ * NOTE: a link over a page, as a PDF's own: where it lies, and where it leads, an address or another page counted
+ * from 0. `label` is what a screen reader says for it; left out, it is the address, or the page's number.
+ */
+export type ViewerLink = { page: number; box: Box; label?: string } & ({ url: string } | { toPage: number });
+
 /** NOTE: a place on a page, in page units from the page's top-left corner. */
 export type PagePoint = { page: number; x: number; y: number };
 
@@ -100,6 +106,11 @@ export type Viewer = {
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
   setMarks(marks: ReadonlyArray<ViewerMark>): void;
+  /**
+   * NOTE: lays links over the pages. One with an address opens it in a new tab, and only when the address is a web,
+   * mail or telephone address; one to a page goes there. A press on a link is the browser's and is not reported.
+   */
+  setLinks(links: ReadonlyArray<ViewerLink>): void;
   /**
    * NOTE: gives the pages text a reader can select and copy as on any web page, and a screen reader can read: one
    * list of lines for each page, in page order. A page left out, or `null` for all of them, has none. A drag that

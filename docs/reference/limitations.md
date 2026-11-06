@@ -16,6 +16,8 @@ use depends on.
   to OCR that did not need it, or kept when its text layer is subtly wrong.
 - **Turned text gets a loose box.** Each word of a diagonal stamp becomes its own line.
 - **A password-protected PDF is refused.** There is no way to give a password.
+- **Only the links a file declares are links.** An address written as plain text is not one. A link to a place
+  inside a page goes to the top of that page, and a link to another file is left out.
 - **Only PDF, PNG and JPEG are read.** Word files and others need a converter, and none ships.
 - **A word hidden behind a photograph is taken for seen**, since the photograph gives its place something to show.
   Print fainter than about one part in eight is taken for unseen.

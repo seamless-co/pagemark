@@ -18,7 +18,14 @@ export type PdfChar = {
   isUnpainted?: boolean;
 };
 
-export type PdfPageText = { width: number; height: number; chars: PdfChar[] };
+/**
+ * NOTE: a link the file lays over a page, boxed like a character, and where it leads: an address exactly as the file
+ * has it, or a page of the same file counted from 0. Whether an address is safe to follow is the reader's call.
+ */
+export type PdfLink = { left: number; top: number; right: number; bottom: number; url?: string; page?: number };
+
+/** NOTE: `links` is left out by an engine that reads none. */
+export type PdfPageText = { width: number; height: number; chars: PdfChar[]; links?: PdfLink[] };
 
 export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
 

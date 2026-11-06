@@ -8,6 +8,7 @@ import {
   type PDFFont,
   PDFName,
   type PDFPage,
+  PDFString,
   popGraphicsState,
   pushGraphicsState,
   rgb,
@@ -106,6 +107,42 @@ async function invoice(): Promise<Uint8Array> {
     { x: 56, y: 300, width: 500, size: 10 },
   );
   page.drawText("PAID IN PART", { x: 380, y: 250, size: 26, font: bold, color: rgb(0.75, 0.2, 0.2), rotate: degrees(18), opacity: 0.5 });
+  return pdf.save();
+}
+
+type LinkTarget = { url: string } | { page: PDFPage; isBareDestination?: boolean };
+
+/** NOTE: one line of text with a link laid over it; a link to a page is written as an action or, bare, as a destination, since files do both. */
+function linkedLine(pdf: PDFDocument, page: PDFPage, font: PDFFont, text: string, y: number, target: LinkTarget): void {
+  const size = 12;
+  page.drawText(text, { x: 72, y, size, font, color: rgb(0.1, 0.25, 0.6) });
+  const rect = [72, y - 3, 72 + font.widthOfTextAtSize(text, size), y + 11];
+  const fit = (to: PDFPage) => [to.ref, PDFName.of("Fit")];
+  const leads =
+    "url" in target
+      ? { A: { Type: "Action", S: "URI", URI: PDFString.of(target.url) } }
+      : target.isBareDestination
+        ? { Dest: fit(target.page) }
+        : { A: { Type: "Action", S: "GoTo", D: fit(target.page) } };
+  page.node.addAnnot(pdf.context.register(pdf.context.obj({ Type: "Annot", Subtype: "Link", Rect: rect, Border: [0, 0, 0], ...leads })));
+}
+
+/** NOTE: every kind of link a reader meets: a web address, a mail address, another page two ways, and one no viewer should follow. */
+async function handbookWithLinks(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const first = pdf.addPage(LETTER);
+  const second = pdf.addPage(LETTER);
+  first.drawText("Team Handbook", { x: 72, y: 720, size: 22, font: bold, color: INK });
+  first.drawText("Where to find what the handbook refers to.", { x: 72, y: 696, size: 11, font: regular, color: INK });
+  linkedLine(pdf, first, regular, "Read the terms of service", 660, { url: "https://example.com/terms" });
+  linkedLine(pdf, first, regular, "Write to the handbook team", 636, { url: "mailto:handbook@example.com" });
+  linkedLine(pdf, first, regular, "See the holiday schedule on page 2", 612, { page: second });
+  linkedLine(pdf, first, regular, "Open the staff directory", 588, { url: "javascript:alert(document.domain)" });
+  second.drawText("Holiday schedule", { x: 72, y: 720, size: 22, font: bold, color: INK });
+  second.drawText("The office closes on the first Monday of each quarter.", { x: 72, y: 696, size: 11, font: regular, color: INK });
+  linkedLine(pdf, second, regular, "Back to the first page", 660, { page: first, isBareDestination: true });
   return pdf.save();
 }
 
@@ -537,6 +574,7 @@ await mkdir(OUT, { recursive: true });
 const invoiceBytes = await invoice();
 const agreementBytes = await agreement();
 await writeFile(path.join(OUT, "invoice-digital.pdf"), invoiceBytes);
+await writeFile(path.join(OUT, "handbook-links.pdf"), await handbookWithLinks());
 await writeFile(path.join(OUT, "agreement-digital.pdf"), agreementBytes);
 await writeFile(path.join(OUT, "invoice-garbled.pdf"), await garbled(invoiceBytes));
 await writeFile(path.join(OUT, "agreement-scan.pdf"), await scan(agreementBytes));

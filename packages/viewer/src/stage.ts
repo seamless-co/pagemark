@@ -3,8 +3,9 @@ import type { ViewerPage } from "./types.ts";
 
 /**
  * NOTE: one page's place in the document: the element sized to it, and the layers over its picture.
- * INVARIANT: the layers stand in this order, bottom to top: the picture and its tiles, then `text`, `marks` and
- * `attached`. A part that adds a layer of its own puts it before `text`, so the text a reader selects is never under it.
+ * INVARIANT: the layers stand in this order, bottom to top: the picture and its tiles, then `text`, the links,
+ * `marks` and `attached`. A part that draws the page puts its layer before `text`, so the text a reader selects is
+ * never under it. One a reader presses, as a link, goes before `marks`, which take no pointer.
  */
 export type StagePage = {
   index: number;

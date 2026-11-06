@@ -2,7 +2,7 @@ import type { Box } from "pagemark-core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { createViewer, type Placement, type Viewer, type ViewerMark, type ViewerOptions, type ViewerTextLine } from "pagemark-viewer";
+import { createViewer, type Placement, type Viewer, type ViewerLink, type ViewerMark, type ViewerOptions, type ViewerTextLine } from "pagemark-viewer";
 
 export type PagemarkViewerProps = ViewerOptions & {
   marks?: ReadonlyArray<ViewerMark>;
@@ -12,12 +12,14 @@ export type PagemarkViewerProps = ViewerOptions & {
   focusedMarkId?: string | ReadonlyArray<string> | null;
   /** NOTE: the lines of each page a reader can select and copy, as `useSelectableText` gives them; left out, the pages have no text to select. */
   text?: ReadonlyArray<ReadonlyArray<ViewerTextLine> | undefined> | null;
+  /** NOTE: the links laid over the pages, as `usePageLinks` gives them. */
+  links?: ReadonlyArray<ViewerLink>;
   onViewer?: (viewer: Viewer | null) => void;
   className?: string;
 };
 
 /** CONSTRAINT: `pages`, `imageUrl` and `tileUrl` must keep their identity between renders, since a new one builds the viewer again. */
-export function PagemarkViewer({ pages, imageUrl, tileUrl, scales, marks, layers, focusedMarkId, text, onViewer, className, ...events }: PagemarkViewerProps) {
+export function PagemarkViewer({ pages, imageUrl, tileUrl, scales, marks, layers, focusedMarkId, text, links, onViewer, className, ...events }: PagemarkViewerProps) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const drawnLayers = useRef(new Map<string, ReadonlyArray<ViewerMark>>());
@@ -75,6 +77,10 @@ export function PagemarkViewer({ pages, imageUrl, tileUrl, scales, marks, layers
   useEffect(() => {
     viewer.current?.setText(text ?? null);
   }, [text, pages, imageUrl, tileUrl, scales]);
+
+  useEffect(() => {
+    viewer.current?.setLinks(links ?? []);
+  }, [links, pages, imageUrl, tileUrl, scales]);
 
   /** NOTE: a list of ids is a new list on every render, so the focus follows what the ids are and not which list holds them. */
   const focusKey = typeof focusedMarkId === "string" ? focusedMarkId : (focusedMarkId ?? []).join("\n");

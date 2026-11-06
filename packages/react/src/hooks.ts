@@ -28,6 +28,7 @@ import {
   type Side,
   stepFocus,
   textLines,
+  viewerLinks,
   type WordSelection,
 } from "pagemark-behaviours";
 import { compareParagraphs, compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
@@ -142,6 +143,11 @@ export function useRegion(pages: ReadonlyArray<PageReading>, resetKey?: unknown)
 /** NOTE: every page's words as lines for `PagemarkViewer`'s `text`, so a reader can select and copy them. */
 export function useSelectableText(pages: ReadonlyArray<PageReading>) {
   return useMemo(() => textLines(pages), [pages]);
+}
+
+/** NOTE: the links the pages' readings carry, for `PagemarkViewer`'s `links`. */
+export function usePageLinks(pages: ReadonlyArray<PageReading>) {
+  return useMemo(() => viewerLinks(pages), [pages]);
 }
 
 export function useHiddenWords(pages: ReadonlyArray<PageReading>) {
