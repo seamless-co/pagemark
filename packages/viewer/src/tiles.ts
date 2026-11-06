@@ -70,7 +70,7 @@ export function createTiles(stage: Stage, viewport: Viewport, options: TileOptio
     const known = layers.get(index);
     if (known) return known;
     const layer = element("pm-tiles");
-    page.node.insertBefore(layer, page.marks);
+    page.node.insertBefore(layer, page.text);
     layers.set(index, layer);
     return layer;
   };

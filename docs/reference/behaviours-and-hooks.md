@@ -88,6 +88,17 @@ A selection is `{ page, first, last }`, a range of words on one page.
 
 A region is `{ page, box, isFinal }`. `isFinal` is true once the drag has ended. `read` is `{ text, rects, wordCount }`.
 
+## Selectable text
+
+| | |
+|---|---|
+| Function | `textLines(pages)` |
+| Hook | `useSelectableText(pages)` |
+| Gives | One list of lines for each page, for the viewer's `text` |
+
+Hidden words are left out, since the text stands for what the page shows. A page keeps the same list while its
+reading is the same, so the viewer draws again only the pages whose words arrived.
+
 ## Hidden words
 
 | | |

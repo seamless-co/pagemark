@@ -357,27 +357,31 @@ def viewer_parts_diagram():
         940,
         580,
         "The parts of the viewer",
-        "An application builds the viewer with page sizes and a page source, then sets marks, focus and attachments. "
-        "Inside the viewer, Pictures asks the page source for page images and tiles, and asks the Viewport for the "
-        "zoom and what is on screen. Layers asks the Viewport where a place is. Pointer asks the Viewport to turn "
-        "screen points into page points, and asks Layers which marks are under a point.",
+        "An application builds the viewer with page sizes and a page source, then sets the lines of text a reader "
+        "can select, and the marks, focus and attachments. Inside the viewer, Pictures asks the page source for page "
+        "images and tiles, and asks the Viewport for the zoom and what is on screen. Text lays each page's words "
+        "over it. Layers asks the Viewport where a place is. Pointer asks the Viewport to turn screen points into "
+        "page points, and asks Layers which marks are under a point.",
         [
             box("external", 355, 16, 230, 96, "Your application", "[External system]", ["Builds the viewer, sets marks"]),
             box("external", 20, 16, 200, 96, "Page source", "[External system]", ["A server, or this browser"]),
             boundary(250, 160, 670, 404, "pagemark-viewer", "[Container: TypeScript in the page]"),
-            part(280, 190, 230, "Pictures", ["Which page image and tiles", "each page shows"]),
-            part(660, 190, 230, "Layers", ["Marks by named layer,", "attachments at a place"]),
+            part(270, 190, 200, "Pictures", ["Which page image and", "tiles each page shows"]),
+            part(490, 190, 180, "Text", ["The words a reader", "can select and copy"]),
+            part(690, 190, 210, "Layers", ["Marks by named layer,", "attachments at a place"]),
             part(330, 380, 230, "Viewport", ["Page layout, zoom, scroll,", "page units to the screen"]),
             part(690, 380, 200, "Pointer", ["Hover, press and drag,", "told in page units"]),
             rel("M320,188 V136 H120 V114"),
             label(220, 128, "Asks for page images and tiles", "middle"),
             rel("M430,112 V150 H420 V188"),
-            label(442, 180, "Page sizes"),
-            rel("M510,112 V150 H775 V188"),
-            label(765, 180, "Marks, focus, attachments", "end"),
+            label(408, 180, "Page sizes", "end"),
+            rel("M520,112 V188"),
+            label(532, 180, "Lines of text"),
+            rel("M560,112 V150 H775 V188"),
+            label(668, 142, "Marks, focus, attachments", "middle"),
             rel("M395,294 V378"),
             label(407, 322, "Asks the zoom and what is on screen"),
-            rel("M690,294 V340 H500 V378"),
+            rel("M720,294 V340 H500 V378"),
             label(512, 358, "Asks where a place is"),
             rel("M690,432 H562"),
             label(626, 406, "Turns screen points", "middle"),

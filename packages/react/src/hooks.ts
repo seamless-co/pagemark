@@ -27,6 +27,7 @@ import {
   selectionText,
   type Side,
   stepFocus,
+  textLines,
   type WordSelection,
 } from "pagemark-behaviours";
 import { compareParagraphs, compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
@@ -138,6 +139,11 @@ export function useRegion(pages: ReadonlyArray<PageReading>, resetKey?: unknown)
 }
 
 /** NOTE: everything the document carries that a reader cannot see, and a mark for each stretch of it. */
+/** NOTE: every page's words as lines for `PagemarkViewer`'s `text`, so a reader can select and copy them. */
+export function useSelectableText(pages: ReadonlyArray<PageReading>) {
+  return useMemo(() => textLines(pages), [pages]);
+}
+
 export function useHiddenWords(pages: ReadonlyArray<PageReading>) {
   const runs = useMemo(() => hiddenRuns(pages), [pages]);
   const marks = useMemo(() => hiddenMarks(runs), [runs]);

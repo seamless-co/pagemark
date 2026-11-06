@@ -439,12 +439,149 @@ await check("dragging across words selects exactly those words", async (page) =>
   const start = first?.words[startIndex];
   const end = first?.words[endIndex];
   assert.ok(first && start && end);
+  await page.click("text=Mark words");
   await page.waitForTimeout(600);
   const a = await onScreen(page, 0, first.width, start.box);
   const b = await onScreen(page, 0, first.width, end.box);
   await drag(page, { x: a.x + 1, y: a.y + a.height / 2 }, { x: b.x + b.width - 1, y: b.y + b.height / 2 });
   const shown = await panel(page, "Selection");
   assert.ok(shown.includes(squash(wordRangeText(first, startIndex, endIndex))), `the panel holds the selection: ${shown}`);
+});
+
+/** NOTE: what a copy puts on the clipboard, read from the copy itself so no clipboard permission is needed. */
+async function copiedText(page: Page): Promise<string> {
+  await page.evaluate(() => {
+    const held = window as unknown as { pagemarkCopied?: string };
+    held.pagemarkCopied = undefined;
+    document.addEventListener("copy", (event) => (held.pagemarkCopied = event.clipboardData?.getData("text/plain") ?? ""), { once: true });
+  });
+  await page.keyboard.press("ControlOrMeta+KeyC");
+  const read = () => page.evaluate(() => (window as unknown as { pagemarkCopied?: string }).pagemarkCopied);
+  if ((await read()) === undefined) await page.evaluate(() => document.execCommand("copy"));
+  const copied = await read();
+  assert.ok(copied !== undefined, "a copy was made");
+  return copied;
+}
+
+const selectedText = (page: Page) => page.evaluate(() => String(document.getSelection()));
+
+/** NOTE: the element holding one word of a page's selectable text, named by its line and its place on that line. */
+const wordNode = (pageIndex: number, line: number, word: number) => `.pm-page[data-page="${pageIndex}"] .pm-word[data-line="${line}"][data-word="${word}"]`;
+
+await check("a reader selects text as on any web page, and copies exactly those words", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const startIndex = (first?.lines[1]?.firstWord ?? 0) + 3;
+  const endIndex = (first?.lines[4]?.firstWord ?? 0) + 1;
+  const start = first?.words[startIndex];
+  const end = first?.words[endIndex];
+  assert.ok(first && start && end);
+  await page.waitForSelector(".pm-word");
+  const a = await onScreen(page, 0, first.width, start.box);
+  const b = await onScreen(page, 0, first.width, end.box);
+  const along = first.words[startIndex + 3];
+  assert.ok(along && along.line === start.line, "the fourth word on is on the same line");
+  const c = await onScreen(page, 0, first.width, along.box);
+  await drag(page, { x: a.x + 0.5, y: a.y + a.height / 2 }, { x: c.x + c.width - 0.5, y: c.y + c.height / 2 });
+  assert.equal(squash(await selectedText(page)), squash(wordRangeText(first, startIndex, startIndex + 3)), "a drag along one line selects the words it passes");
+  await drag(page, { x: a.x + 0.5, y: a.y + a.height / 2 }, { x: b.x + b.width - 0.5, y: b.y + b.height / 2 });
+  const wanted = wordRangeText(first, startIndex, endIndex);
+  assert.equal(squash(await selectedText(page)), squash(wanted), "the browser's own selection runs from the first word to the last");
+  assert.equal(await copiedText(page), wanted, "the copy has the words, with a line break where the page has one");
+  assert.equal(await page.locator('[data-mark-id^="selection"]').count(), 0, "the drag was the browser's, so the page marked nothing of its own");
+
+  const margin = await boxOf(page.locator('.pm-page[data-page="0"]'));
+  await page.mouse.click(margin.x + 12, margin.y + 12);
+  assert.equal(await selectedText(page), "", "a press beside the text puts the selection down");
+
+  await page.mouse.move(a.x + 0.5, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(margin.x + margin.width - 6, b.y + b.height / 2, { steps: 12 });
+  const held = squash(await selectedText(page));
+  await page.mouse.up();
+  const upTo = squash(wordRangeText(first, startIndex, first.lines[4]?.lastWord ?? endIndex));
+  assert.ok(held.length > 0 && upTo.startsWith(held), `dragged out into the margin, the selection stops at the words it passed: ${held.slice(-50)}`);
+});
+
+await check("the text a reader selects sits on its words at any zoom, over the tiles", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const line = first?.lines[2];
+  const word = first?.words[(line?.firstWord ?? 0) + 2];
+  const next = first?.words[(line?.firstWord ?? 0) + 4];
+  assert.ok(first && line && word && next);
+  const wanted = { x: word.box.x, y: line.box.y, width: word.box.width, height: line.box.height };
+  const assertOnWord = async (when: string) => {
+    const [bounds, drawn] = await boxesOf(page, ['.pm-page[data-page="0"]', wordNode(0, 2, 2)]);
+    assert.ok(bounds && drawn);
+    const place = placeOnScreen(bounds, first.width, wanted);
+    for (const [label, a, b] of [["left", drawn.x, place.x], ["top", drawn.y, place.y], ["right", drawn.x + drawn.width, place.x + place.width], ["bottom", drawn.y + drawn.height, place.y + place.height]] as const) {
+      assert.ok(Math.abs(a - b) <= 1, `${when}, the word's ${label} edge is ${a.toFixed(1)} and its text's is ${b.toFixed(1)}`);
+    }
+  };
+  await page.waitForSelector(wordNode(0, 2, 2));
+  await assertOnWord("fitted to the pane");
+  for (let press = 0; press < 10; press += 1) await page.click('button[aria-label="Zoom in"]');
+  await page.waitForSelector(".pm-tile", { timeout: 20_000 });
+  await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: "center", inline: "center" }), wordNode(0, 2, 3));
+  await page.waitForTimeout(500);
+  await assertOnWord("zoomed all the way in");
+  const order = await page.evaluate(() => [...(document.querySelector('.pm-page[data-page="0"]')?.children ?? [])].map((node) => node.className.split(" ")[0]));
+  assert.ok(order.indexOf("pm-text") > order.indexOf("pm-tiles"), `the text lies over the tiles: ${order.join(", ")}`);
+  const a = await boxOf(page.locator(wordNode(0, 2, 2)));
+  const b = await boxOf(page.locator(wordNode(0, 2, 4)));
+  const pane = await boxOf(page.locator(".pm-scroll"));
+  assert.ok(a.x > pane.x && b.x + b.width < pane.x + pane.width, "the three words are inside the pane, so the drag stays on the page");
+  await drag(page, { x: a.x + 1, y: a.y + a.height / 2 }, { x: b.x + b.width - 1, y: b.y + b.height / 2 });
+  assert.equal(squash(await selectedText(page)), squash(wordRangeText(first, line.firstWord + 2, line.firstWord + 4)), "three words are selected while zoomed in");
+});
+
+await check("a selection over several pages copies the pages between, though they are no longer drawn", async (page) => {
+  const id = await open(page, "agreement-long.pdf");
+  const read = await reading(id);
+  const [first, between, last] = [read.pages[0], read.pages[3], read.pages[6]];
+  assert.ok(first && between && last);
+  const longLine = (lines: Reading["pages"][number]["lines"]) => lines.findIndex((line) => line.lastWord - line.firstWord >= 5);
+  const [startLine, endLine] = [longLine(first.lines), longLine(last.lines)];
+  assert.ok(startLine >= 0 && endLine >= 0, "both pages have a line of six words");
+  const startIndex = (first.lines[startLine]?.firstWord ?? 0) + 1;
+  const endIndex = (last.lines[endLine]?.firstWord ?? 0) + 3;
+  await page.waitForSelector(wordNode(0, startLine, 1));
+  await page.click(wordNode(0, startLine, 1), { position: { x: 1, y: 2 } });
+  await page.evaluate(() => document.querySelector('.pm-page[data-page="6"]')?.scrollIntoView({ block: "start" }));
+  await page.waitForSelector(wordNode(6, endLine, 3), { timeout: 30_000 });
+  const end = await boxOf(page.locator(wordNode(6, endLine, 3)));
+  await page.keyboard.down("Shift");
+  await page.mouse.click(end.x + end.width - 1, end.y + end.height / 2);
+  await page.keyboard.up("Shift");
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.pm-page[data-page="3"] .pm-word').count(), 0, "a page between the two ends is not drawn");
+  assert.ok((await page.locator('.pm-page[data-page="0"] .pm-word').count()) > 0, "the page the selection starts on keeps its words");
+  const copied = await copiedText(page);
+  assert.ok(copied.startsWith(wordRangeText(first, startIndex, startIndex + 3)), `the copy starts at the first word: ${copied.slice(0, 60)}`);
+  assert.ok(copied.endsWith(wordRangeText(last, endIndex - 2, endIndex)), `the copy ends at the last word: ${copied.slice(-60)}`);
+  assert.ok(copied.includes(between.text), "the copy holds every word of a page that is not drawn");
+});
+
+await check("where text can be selected, a press on a marked word still acts on its mark", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  await page.waitForSelector(".pm-word");
+  const read = await reading(id);
+  const second = findQuote(read.pages, "hourly rate")[1];
+  const rect = second?.rects[0];
+  const on = read.pages[second?.page ?? 0];
+  assert.ok(second && rect && on);
+  await page.evaluate((index) => document.querySelector(`.pm-page[data-page="${index}"]`)?.scrollIntoView({ block: "center" }), second.page);
+  await page.waitForSelector(`.pm-page[data-page="${second.page}"] .pm-word`);
+  const place = await onScreen(page, second.page, on.width, rect);
+  const under = await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.className ?? "", [place.x + 4, place.y + place.height / 2]);
+  assert.equal(under, "pm-word", "the press lands on a word of the page's text");
+  await page.mouse.click(place.x + 4, place.y + place.height / 2);
+  await waitForCount(page, "2 of 3");
 });
 
 await check("two versions are compared by paragraph, and a change says what it replaced", async (page) => {

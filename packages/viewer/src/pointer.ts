@@ -25,7 +25,9 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
   const { scroll } = stage;
   let frame = 0;
   let last: { clientX: number; clientY: number } | null = null;
-  let press: { pointerId: number; clientX: number; clientY: number; start: PagePoint; isDragging: boolean } | null = null;
+  let press: { pointerId: number; clientX: number; clientY: number; start: PagePoint; isDragging: boolean; isOnText: boolean } | null = null;
+  /** NOTE: a drag that started on a word is the browser's own selection until the button lifts; nothing is reported under it. */
+  let isSelectingText = false;
   /** NOTE: a finger that is down and has not yet moved or stayed too long to be a tap. One finger drags nothing: it scrolls, which the browser does. */
   let finger: { pointerId: number; clientX: number; clientY: number; downAt: number } | null = null;
   let isLastFromFinger = false;
@@ -62,14 +64,17 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
     if (event.button !== 0) return;
     const start = viewport.pointAt(event.clientX, event.clientY);
     if (!start) return;
-    press = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, start, isDragging: false };
-    scroll.setPointerCapture(event.pointerId);
+    const isOnText = event.target instanceof Element && event.target.closest(".pm-word") !== null;
+    press = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, start, isDragging: false, isOnText };
+    /** CONSTRAINT: capturing the pointer would take the drag from the browser, which is the one selecting the text. */
+    if (!isOnText) scroll.setPointerCapture(event.pointerId);
   };
 
   const onMove = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
     isLastFromFinger = false;
     last = { clientX: event.clientX, clientY: event.clientY };
+    if (isSelectingText) return;
     if (!press || press.pointerId !== event.pointerId) {
       reportSoon();
       return;
@@ -77,6 +82,12 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
     const from = { x: press.start.x, y: press.start.y };
     if (!press.isDragging) {
       if (Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) < DRAG_THRESHOLD_PX) return;
+      if (press.isOnText) {
+        press = null;
+        isSelectingText = true;
+        options.onPointer?.(null);
+        return;
+      }
       press.isDragging = true;
       options.onPointer?.(null);
       options.onDrag?.({ phase: "start", page: press.start.page, from, to: from });
@@ -114,6 +125,13 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
     reportSoon();
   };
 
+  /** NOTE: a selection may end with the pointer anywhere, so the lift is heard on the window and not on the pane alone. */
+  const onLift = () => {
+    if (!isSelectingText) return;
+    isSelectingText = false;
+    reportSoon();
+  };
+
   const onLeave = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
     last = null;
@@ -125,6 +143,8 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
   scroll.addEventListener("pointerup", onUp);
   scroll.addEventListener("pointercancel", onUp);
   scroll.addEventListener("pointerleave", onLeave);
+  window.addEventListener("pointerup", onLift);
+  window.addEventListener("pointercancel", onLift);
 
   return {
     report() {
@@ -139,6 +159,8 @@ export function createPointer(stage: Stage, viewport: Viewport, layers: Layers, 
       scroll.removeEventListener("pointerup", onUp);
       scroll.removeEventListener("pointercancel", onUp);
       scroll.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("pointerup", onLift);
+      window.removeEventListener("pointercancel", onLift);
     },
   };
 }

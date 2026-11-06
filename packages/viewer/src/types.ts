@@ -18,6 +18,15 @@ export type ViewerMark = {
   tone?: string;
 };
 
+/**
+ * NOTE: one line of a page's text, for a reader to select: its words in reading order, each at its own box, and the
+ * line's box, whose top and height every word on it shares.
+ */
+export type ViewerTextLine = {
+  box: Box;
+  words: ReadonlyArray<{ text: string; box: Box }>;
+};
+
 /** NOTE: a place on a page, in page units from the page's top-left corner. */
 export type PagePoint = { page: number; x: number; y: number };
 
@@ -91,6 +100,12 @@ export type Viewer = {
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
   setMarks(marks: ReadonlyArray<ViewerMark>): void;
+  /**
+   * NOTE: gives the pages text a reader can select and copy as on any web page, and a screen reader can read: one
+   * list of lines for each page, in page order. A page left out, or `null` for all of them, has none. A drag that
+   * starts on a word then selects text and is not reported by `onDrag`.
+   */
+  setText(text: ReadonlyArray<ReadonlyArray<ViewerTextLine> | undefined> | null): void;
   /** NOTE: several marks may be in focus at once, as the pieces of one change are; `reveal` brings the first into view. */
   focusMark(id: string | ReadonlyArray<string> | null, options?: { reveal?: boolean }): void;
   revealRect(page: number, rect: Box): void;

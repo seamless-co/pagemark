@@ -1,7 +1,7 @@
 import { type DrawMode, HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, type PageSourceOptions, type ReadingSource, SEARCH_MARKS } from "pagemark-behaviours";
 import { openLocalPdf } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
-import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageSource, useQuoteSearch, useReading, useRegion, useSelection } from "pagemark-react";
+import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageSource, useQuoteSearch, useReading, useRegion, useSelectableText, useSelection } from "pagemark-react";
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -14,7 +14,8 @@ const QUOTE_MARKS = "quote";
 const DRAW_MODES: ReadonlyArray<DrawMode> = ["server", "browser", "auto"];
 const ENGINE_URL = "/api/engine/pdfium.wasm";
 
-type DragMode = "select" | "region";
+/** NOTE: `text` leaves a drag over words to the browser, which selects them; the other two report the drag to the page's own behaviours. */
+type DragMode = "text" | "select" | "region";
 
 function idFromAddress(): string | null {
   return window.location.hash.slice(1) || null;
@@ -47,7 +48,7 @@ export function App() {
   const [zoom, setZoom] = useState(1);
   const [pageInView, setPageInView] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [mode, setMode] = useState<DragMode>("select");
+  const [mode, setMode] = useState<DragMode>("text");
   const [quotesText, setQuotesText] = useState("");
   const [activeQuote, setActiveQuote] = useState<{ quote: number; occurrence: number } | null>(null);
   const [lastActed, setLastActed] = useState<"search" | "quote" | "hidden">("search");
@@ -168,6 +169,7 @@ export function App() {
   }, [activeQuote, quotes]);
 
   const hiding = useHiddenWords(words);
+  const selectable = useSelectableText(words);
 
   const layers = useMemo(
     () => ({ hidden: hiding.marks, quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
@@ -408,8 +410,11 @@ export function App() {
             <option value="auto">Server first, then this browser</option>
           </select>
           <div className="modes" role="group" aria-label="What dragging on the page does">
-            <button type="button" aria-pressed={mode === "select"} onClick={() => setMode("select")} disabled={!ready}>
+            <button type="button" aria-pressed={mode === "text"} onClick={() => setMode("text")} disabled={!ready}>
               Select text
+            </button>
+            <button type="button" aria-pressed={mode === "select"} onClick={() => setMode("select")} disabled={!ready}>
+              Mark words
             </button>
             <button type="button" aria-pressed={mode === "region"} onClick={() => setMode("region")} disabled={!ready}>
               Drag a box
@@ -438,6 +443,7 @@ export function App() {
             marks={marks}
             layers={layers}
             focusedMarkId={focusedMarkId}
+            text={mode === "text" ? selectable : null}
             onZoom={setZoom}
             onPageInView={setPageInView}
             onPointer={hovering.onPointer}
@@ -584,7 +590,11 @@ export function App() {
             </>
           ) : (
             <p className="note">
-              {mode === "region" ? "Drag a rectangle on the page to read what is inside it." : "Drag across words on the page to select them."}
+              {mode === "region"
+                ? "Drag a rectangle on the page to read what is inside it."
+                : mode === "select"
+                  ? "Drag across words on the page to mark them."
+                  : "Select words on the page as on any web page, and copy them."}
             </p>
           )}
         </section>

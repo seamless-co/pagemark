@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 580" width="940" height="580" role="img" aria-labelledby="title desc">
   <title id="title">The parts of the viewer</title>
-  <desc id="desc">An application builds the viewer with page sizes and a page source, then sets marks, focus and attachments. Inside the viewer, Pictures asks the page source for page images and tiles, and asks the Viewport for the zoom and what is on screen. Layers asks the Viewport where a place is. Pointer asks the Viewport to turn screen points into page points, and asks Layers which marks are under a point.</desc>
+  <desc id="desc">An application builds the viewer with page sizes and a page source, then sets the lines of text a reader can select, and the marks, focus and attachments. Inside the viewer, Pictures asks the page source for page images and tiles, and asks the Viewport for the zoom and what is on screen. Text lays each page's words over it. Layers asks the Viewport where a place is. Pointer asks the Viewport to turn screen points into page points, and asks Layers which marks are under a point.</desc>
   <style>
     svg {
       --bg: #ffffff;
@@ -76,16 +76,21 @@
 <rect class="boundary" x="250" y="160" width="670" height="404" rx="12"/>
 <text class="boundary-name" x="266" y="534">pagemark-viewer</text>
 <text class="boundary-type" x="266" y="551">[Container: TypeScript in the page]</text>
-<rect class="component" x="280" y="190" width="230" height="104" rx="10"/>
-<text class="name small on-light" x="395.0" y="220">Pictures</text>
-<text class="type on-light" x="395.0" y="238">[Component]</text>
-<text class="text on-light" x="395.0" y="260">Which page image and tiles</text>
-<text class="text on-light" x="395.0" y="277">each page shows</text>
-<rect class="component" x="660" y="190" width="230" height="104" rx="10"/>
-<text class="name small on-light" x="775.0" y="220">Layers</text>
-<text class="type on-light" x="775.0" y="238">[Component]</text>
-<text class="text on-light" x="775.0" y="260">Marks by named layer,</text>
-<text class="text on-light" x="775.0" y="277">attachments at a place</text>
+<rect class="component" x="270" y="190" width="200" height="104" rx="10"/>
+<text class="name small on-light" x="370.0" y="220">Pictures</text>
+<text class="type on-light" x="370.0" y="238">[Component]</text>
+<text class="text on-light" x="370.0" y="260">Which page image and</text>
+<text class="text on-light" x="370.0" y="277">tiles each page shows</text>
+<rect class="component" x="490" y="190" width="180" height="104" rx="10"/>
+<text class="name small on-light" x="580.0" y="220">Text</text>
+<text class="type on-light" x="580.0" y="238">[Component]</text>
+<text class="text on-light" x="580.0" y="260">The words a reader</text>
+<text class="text on-light" x="580.0" y="277">can select and copy</text>
+<rect class="component" x="690" y="190" width="210" height="104" rx="10"/>
+<text class="name small on-light" x="795.0" y="220">Layers</text>
+<text class="type on-light" x="795.0" y="238">[Component]</text>
+<text class="text on-light" x="795.0" y="260">Marks by named layer,</text>
+<text class="text on-light" x="795.0" y="277">attachments at a place</text>
 <rect class="component" x="330" y="380" width="230" height="104" rx="10"/>
 <text class="name small on-light" x="445.0" y="410">Viewport</text>
 <text class="type on-light" x="445.0" y="428">[Component]</text>
@@ -99,12 +104,14 @@
 <path class="rel" d="M320,188 V136 H120 V114" marker-end="url(#arrow)"/>
 <text class="label" x="220" y="128" text-anchor="middle">Asks for page images and tiles</text>
 <path class="rel" d="M430,112 V150 H420 V188" marker-end="url(#arrow)"/>
-<text class="label" x="442" y="180">Page sizes</text>
-<path class="rel" d="M510,112 V150 H775 V188" marker-end="url(#arrow)"/>
-<text class="label" x="765" y="180" text-anchor="end">Marks, focus, attachments</text>
+<text class="label" x="408" y="180" text-anchor="end">Page sizes</text>
+<path class="rel" d="M520,112 V188" marker-end="url(#arrow)"/>
+<text class="label" x="532" y="180">Lines of text</text>
+<path class="rel" d="M560,112 V150 H775 V188" marker-end="url(#arrow)"/>
+<text class="label" x="668" y="142" text-anchor="middle">Marks, focus, attachments</text>
 <path class="rel" d="M395,294 V378" marker-end="url(#arrow)"/>
 <text class="label" x="407" y="322">Asks the zoom and what is on screen</text>
-<path class="rel" d="M690,294 V340 H500 V378" marker-end="url(#arrow)"/>
+<path class="rel" d="M720,294 V340 H500 V378" marker-end="url(#arrow)"/>
 <text class="label" x="512" y="358">Asks where a place is</text>
 <path class="rel" d="M690,432 H562" marker-end="url(#arrow)"/>
 <text class="label" x="626" y="406" text-anchor="middle">Turns screen points</text>

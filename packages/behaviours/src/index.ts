@@ -19,4 +19,5 @@ export type { QuoteSearch } from "./search.ts";
 export { selectionFromDrag, selectionMarks, selectionText } from "./selection.ts";
 export type { WordSelection } from "./selection.ts";
 export { writable } from "./store.ts";
+export { textLines } from "./text.ts";
 export type { Readable, Writable } from "./store.ts";

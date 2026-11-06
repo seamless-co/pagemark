@@ -12,7 +12,7 @@ package that another project can pin.
 - **Read a document.** A PDF, PNG or JPEG becomes a reading: every page's words, each with its box on the page. A
   page's words come from its text layer when that can be trusted, and from OCR when it cannot.
 - **Show the pages.** A viewer shows page images with marks and your own attachments over them. It stays sharp
-  however far a reader zooms in.
+  however far a reader zooms in, and a reader selects and copies its text as on any web page.
 - **Find a quote.** A quote is found wherever it occurs, whatever its case, accents, punctuation or line breaks, and
   also when it runs from one page onto the next.
 - **Ask what is at a place.** Read the words inside a box, the line under the pointer, or the words a reader drags

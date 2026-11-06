@@ -26,7 +26,8 @@ use depends on.
 
 - **A quote that runs over more than one page break is not found.** Neither is one with a heading between its
   halves that appears on that page only.
-- **A selection cannot run from one page onto the next.**
+- **Words marked with `useSelection` cannot run from one page onto the next.** The browser's own selection can, when
+  the viewer is given text.
 - **Matching is by letters and digits.** It does not know that two different words mean the same.
 
 ## Comparing
@@ -44,11 +45,14 @@ use depends on.
 
 ## The viewer
 
-- **The page is an image.** There is no text for a screen reader, and the browser's own selection and find do not
-  apply. Marks are not reachable by keyboard.
+- **The page is an image.** Selection, copy and a screen reader work only when the viewer is given the page's text.
+  Marks are not reachable by keyboard.
+- **The text is drawn for the pages near the pane.** The browser's find and its select-all reach those pages alone. A
+  copy of a selection made by dragging or with Shift is whole.
+- **A triple click selects one word**, where a web page would select the paragraph.
 - **The zoom stops at 8 screen pixels for each page unit**, about 600% as other readers count it.
-- **Touch covers scrolling, zooming and tapping.** Words cannot be selected and a box cannot be dragged with a
-  finger. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
+- **Touch covers scrolling, zooming and tapping.** A box cannot be dragged with a finger, and selecting text with a
+  finger has not been tried. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
 - **There is no rotation, no fit-to-page, and no two-page spread.**
 - **Only Chromium has been tried.** Firefox and Safari have not.
 - **A letter that lies across two tiles can sit one pixel apart in each.** It has not been seen on screen.

@@ -89,6 +89,22 @@ const search = useQuoteSearch(pages, quote);
   marks at once. The first is the one brought into view.
 - To style a tone, set its CSS variable or its class. Refer to [Viewer](../reference/viewer.md#marks-and-styles).
 
+## Let readers select and copy text
+
+Hand the viewer the reading's words as lines of text.
+
+```tsx
+import { useSelectableText } from "pagemark/react";
+
+const text = useSelectableText(reading?.pages ?? []);
+
+<PagemarkViewer pages={sizes} imageUrl={imageUrl} text={text} />;
+```
+
+A reader now drags across words to select them and copies with the keyboard or the menu. This works on a scanned page
+too, when its reading came from OCR. Leave `text` out while a tool of your own drags over words, such as a box, because
+a drag that starts on a word belongs to the browser.
+
 ## Keep your own element at a place
 
 An attachment is an element of yours that the viewer keeps at a place through zoom and scroll: a note, a pin, a

@@ -82,6 +82,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   };
 
   const layout = () => {
+    scroll.style.setProperty("--pm-zoom", String(zoom));
     for (const page of pages) {
       page.node.style.width = `${page.size.width * zoom}px`;
       page.node.style.height = `${page.size.height * zoom}px`;

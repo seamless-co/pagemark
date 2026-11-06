@@ -1,11 +1,16 @@
 import { element } from "./dom.ts";
 import type { ViewerPage } from "./types.ts";
 
-/** NOTE: one page's place in the document: the element sized to it, and the two layers drawn over its picture. */
+/**
+ * NOTE: one page's place in the document: the element sized to it, and the layers over its picture.
+ * INVARIANT: the layers stand in this order, bottom to top: the picture and its tiles, then `text`, `marks` and
+ * `attached`. A part that adds a layer of its own puts it before `text`, so the text a reader selects is never under it.
+ */
 export type StagePage = {
   index: number;
   size: ViewerPage;
   node: HTMLDivElement;
+  text: HTMLDivElement;
   marks: HTMLDivElement;
   attached: HTMLDivElement;
 };
@@ -31,11 +36,12 @@ export function createStage(container: HTMLElement, pages: ReadonlyArray<ViewerP
   const staged = pages.map((size, index): StagePage => {
     const node = element("pm-page");
     node.dataset.page = String(index);
+    const text = element("pm-text");
     const marks = element("pm-marks");
     const attached = element("pm-attached-layer");
-    node.append(marks, attached);
+    node.append(text, marks, attached);
     column.append(node);
-    return { index, size, node, marks, attached };
+    return { index, size, node, text, marks, attached };
   });
   container.replaceChildren(scroll);
   return {

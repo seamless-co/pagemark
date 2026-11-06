@@ -41,6 +41,7 @@ A `PagePoint` is `{ page, x, y }` in page units. A `ViewerDrag` is `{ phase, pag
 | `zoom` | Reads the zoom: screen pixels for each page unit |
 | `setMarks(marks)` | Replaces the marks of the default layer |
 | `setLayer(layer, marks)` | Replaces the marks of one named layer |
+| `setText(text)` | Gives the pages text a reader can select. `text` is one list of lines for each page, or `null` for none. |
 | `focusMark(id, { reveal })` | Draws a mark in the focus colour. `id` is one id, a list of ids, or `null`. `reveal` scrolls the first into view. |
 | `revealRect(page, rect)` | Scrolls a box to the middle of the pane |
 | `goToPage(page)` | Scrolls to a page |
@@ -91,6 +92,32 @@ change one.
 
 `--pm-backdrop` is the colour behind the pages. A tone of your own needs only a rule for `.pm-mark-<tone>`.
 
+## Selectable text
+
+A page is an image, so the viewer lays the page's words over it as text nobody sees. With that text, a reader selects
+and copies as on any web page, and a screen reader reads the page.
+
+`setText` takes one list of lines for each page, in page order. A `ViewerTextLine` is:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `box` | `Box` | The line's box, in page units. Its top and height place every word on the line. |
+| `words` | `{ text, box }[]` | The line's words in reading order, each with its own box |
+
+`textLines` and `useSelectableText` make these lines from a reading. Refer to
+[Behaviours and hooks](behaviours-and-hooks.md#selectable-text).
+
+| When text is set | What happens |
+|---|---|
+| A drag starts on a word | The browser selects text. `onDrag` is not called. |
+| A drag starts anywhere else | `onDrag` is called as before |
+| A press does not move | `onPress` is called as before, on a word or off it |
+| The reader copies | The clipboard gets the words, with a space between words and a line break between lines and pages |
+| A page scrolls far from the pane | Its text is removed, unless the selection starts or ends on it. A copy is still whole. |
+
+`--pm-text-selection` sets the colour of the selection. Give `null` to take the text away, as for a tool that drags a
+box over words.
+
 ## Attachments
 
 `attach` and `PagemarkAttachment` keep an element of yours at a place, which is `{ page, box }`.
@@ -109,6 +136,7 @@ The React component takes every option above as a prop, and these:
 | `marks` | `ViewerMark[]` | The default layer |
 | `layers` | `Record<string, ViewerMark[]>` | Further named layers, each replaced on its own when its list changes |
 | `focusedMarkId` | string, string[] or `null` | The mark, or marks, in focus. The first is scrolled into view. |
+| `text` | `ViewerTextLine[][]` or `null` | The lines a reader can select, as `setText` takes them |
 | `onViewer` | `(viewer \| null) => void` | Called with the `Viewer` once built, and with `null` when it is removed |
 | `className` | string | The class of the viewer's element |
 

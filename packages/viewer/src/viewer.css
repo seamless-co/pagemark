@@ -64,6 +64,37 @@
 }
 
 .pm-marks,
+.pm-text {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font: 0/1 sans-serif;
+  color: transparent;
+  white-space: pre;
+  pointer-events: none;
+  user-select: text;
+  -webkit-user-select: text;
+  forced-color-adjust: none;
+  text-size-adjust: none;
+}
+
+.pm-word {
+  position: absolute;
+  transform-origin: 0 0;
+  white-space: pre;
+  cursor: text;
+  pointer-events: auto;
+}
+
+.pm-text ::selection {
+  background: var(--pm-text-selection, rgb(47 95 208 / 0.3));
+  color: transparent;
+}
+
+.pm-text br::selection {
+  background: transparent;
+}
+
 .pm-layer {
   position: absolute;
   inset: 0;
