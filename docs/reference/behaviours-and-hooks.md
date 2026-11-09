@@ -6,21 +6,6 @@ state. This page lists both.
 
 `pages` below is a reading's pages, `PageReading[]`. Marks are `ViewerMark[]`, ready to hand to the viewer.
 
-## Words on demand
-
-Fetches a reading in parts: every page's size first, then words ten pages at a time.
-
-| | |
-|---|---|
-| Function | `loadReading(source, { batch, pollMs, all })` returns a loader with `get()`, `subscribe(listener)`, `loadRest()` and `stop()` |
-| Hook | `useReading(source, { all })` |
-| Gives | `reading`, `sizes`, `pagesLoaded`, `isComplete`, `error`, and `loadRest()` |
-
-`source` is any [source](sources.md). `sizes` is what the viewer takes as `pages`, and keeps one identity once the
-document is ready. `all: true` fetches every page's words at once. Without it, the pages past the first run arrive
-when `loadRest()` is called. `source` must keep its identity while the same document is open, which a source from
-`useSource` does. The options object need not.
-
 ## Search and step
 
 | | |
@@ -79,7 +64,7 @@ A region is `{ page, box, isFinal }`. `isFinal` is true once the drag has ended.
 | | |
 |---|---|
 | Function | `textLines(pages)` |
-| Hook | `useSelectableText(pages)` |
+| Hook | `useSelectableText(pages)`. A viewer given a document needs neither. |
 | Gives | One list of lines for each page, for the viewer's `text` |
 
 Hidden words are left out, since the text stands for what the page shows. A page keeps the same list while its
@@ -90,7 +75,7 @@ reading is the same, so the viewer draws again only the pages whose words arrive
 | | |
 |---|---|
 | Function | `viewerLinks(pages)` |
-| Hook | `usePageLinks(pages)` |
+| Hook | `usePageLinks(pages)`. A viewer given a document needs neither. |
 | Gives | The links every page's reading carries, for the viewer's `links` |
 
 ## Hidden words

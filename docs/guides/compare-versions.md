@@ -6,12 +6,14 @@ by words instead.
 
 ## Before you start
 
-You have two readings, `before` and `after`, with every page's words loaded. A comparison needs the whole of both.
-With `useReading`, ask for every page at once and wait for `isComplete`:
+You have two documents with every page's words loaded. A comparison needs the whole of both. Open each with `all`,
+and wait for `isComplete`:
 
 ```tsx
-const before = useReading(beforeSource, { all: true });
-const after = useReading(afterSource, { all: true });
+const beforeDocument = useDocument(beforeId, () => serverSource(`/api/documents/${beforeId}`), { all: true });
+const afterDocument = useDocument(afterId, () => serverSource(`/api/documents/${afterId}`), { all: true });
+const before = useDocumentState(beforeDocument);
+const after = useDocumentState(afterDocument);
 const ready = before.isComplete && after.isComplete;
 ```
 
@@ -21,7 +23,7 @@ const ready = before.isComplete && after.isComplete;
 to one change.
 
 ```tsx
-const { changes, marksBefore, marksAfter, focusOf } = useParagraphComparison(ready ? before.reading : null, ready ? after.reading : null);
+const { changes, marksBefore, marksAfter, focusOf } = useParagraphComparison(ready ? before : null, ready ? after : null);
 ```
 
 Each change has a `kind` and two sides, `before` and `after`. Each side has:
@@ -68,8 +70,8 @@ Keep each change's index among all the changes, since `focusOf` and the marks ar
 Hand each viewer its side's marks, and the ids of the change in hand as its focus.
 
 ```tsx
-<PagemarkViewer pages={beforeSizes} imageUrl={beforeUrl} marks={marksBefore} focusedMarkId={focusOf(active, "before")} />
-<PagemarkViewer pages={afterSizes} imageUrl={afterUrl} marks={marksAfter} focusedMarkId={focusOf(active, "after")} />
+<PagemarkViewer document={beforeDocument} marks={marksBefore} focusedMarkId={focusOf(active, "before")} />
+<PagemarkViewer document={afterDocument} marks={marksAfter} focusedMarkId={focusOf(active, "after")} />
 ```
 
 Every run of words that differs is lit, on every page the change touches, and each viewer scrolls to the first.

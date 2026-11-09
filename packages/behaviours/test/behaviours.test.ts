@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Change, PageReading, ParagraphChange, ParagraphSide, Reading } from "pagemark-core";
+import type { Change, PageReading, ParagraphChange, ParagraphSide } from "pagemark-core";
 
 import {
   changeMarkId,
@@ -14,7 +14,6 @@ import {
   hoveredLine,
   hoverMarks,
   linkViewers,
-  loadReading,
   locateQuotes,
   markOrder,
   matchMarks,
@@ -77,9 +76,6 @@ function middleOf(reading: PageReading, word: number): { x: number; y: number } 
 
 const PAGES = [page(0, ["Total due today", "Net thirty days"]), page(1, ["Total paid", "Thank you"], 81)];
 
-function settled(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
 
 test("a search marks every place and keeps the focus inside what was found", () => {
   const found = quoteSearch(PAGES, "total", 0);
@@ -228,106 +224,6 @@ test("a change is marked on each side and traced back from its mark", () => {
   assert.equal(changeNote(changed, "before"), "Now: new words");
   assert.equal(changeNote(changed, "after"), "Was: old");
   assert.equal(changeNote(added, "after"), "Added");
-});
-
-test("words arrive a run at a time, and the rest only when asked", async () => {
-  const full = Array.from({ length: 5 }, (_, index) => page(index, [`page ${index}`]));
-  const stub = (reading: PageReading): PageReading => ({ ...reading, text: "", words: [], lines: [] });
-  const summary = { id: "doc", name: "doc.pdf", kind: "pdf" as const, pageCount: 5 };
-  const outlines: Reading[] = [
-    { ...summary, status: "reading", pagesRead: 2, pages: [] },
-    { ...summary, status: "ready", pagesRead: 5, pages: full.map(stub) },
-  ];
-  const asked: Array<[number, number]> = [];
-  const loader = loadReading(
-    {
-      outline: async () => outlines.shift() ?? assert.fail("the outline was asked for after it was ready"),
-      pages: async (from, count) => {
-        asked.push([from, count]);
-        return full.slice(from, from + count);
-      },
-    },
-    { batch: 2, pollMs: 1 },
-  );
-  const seen: number[] = [];
-  loader.subscribe(() => seen.push(loader.get().pagesLoaded));
-
-  await settled();
-  assert.equal(loader.get().reading?.status, "reading");
-  assert.equal(loader.get().sizes.length, 0);
-
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  const first = loader.get();
-  assert.equal(first.reading?.status, "ready");
-  assert.equal(first.sizes.length, 5, "every page has a size before its words arrive");
-  assert.deepEqual(asked, [[0, 2]], "only the first run is fetched until the rest is asked for");
-  assert.equal(first.pagesLoaded, 2);
-  assert.equal(first.isComplete, false);
-  assert.equal(first.reading?.pages[0]?.text, "page 0");
-  assert.equal(first.reading?.pages[4]?.text, "", "a page whose words have not arrived is there with none");
-
-  loader.loadRest();
-  loader.loadRest();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  const last = loader.get();
-  assert.deepEqual(asked, [
-    [0, 2],
-    [2, 2],
-    [4, 2],
-  ]);
-  assert.equal(last.isComplete, true);
-  assert.equal(last.sizes, first.sizes, "the sizes keep one identity, so a viewer is built once");
-  assert.equal(last.reading?.pages[4]?.text, "page 4");
-  assert.ok(seen.includes(5));
-  loader.stop();
-});
-
-test("a reading that cannot be fetched says why", async () => {
-  const loader = loadReading({ outline: () => Promise.reject(new Error("offline")), pages: async () => [] });
-  await settled();
-  assert.equal(loader.get().error, "offline");
-  assert.equal(loader.get().reading, null);
-  loader.stop();
-});
-
-test("a photograph's pages say they are no sharper than their own pixels", async () => {
-  const outline = (kind: Reading["kind"]): Reading => ({ id: kind, name: kind, kind, status: "ready", pageCount: 1, pagesRead: 1, pages: [page(0, ["a line"])] });
-  const photo = loadReading({ outline: async () => outline("image"), pages: async () => [] }, { pollMs: 1 });
-  const pdf = loadReading({ outline: async () => outline("pdf"), pages: async () => [] }, { pollMs: 1 });
-  await settled();
-  assert.deepEqual(photo.get().sizes, [{ width: 600, height: 800, sharpest: 1 }], "a photograph's units are its own pixels");
-  assert.deepEqual(pdf.get().sizes, [{ width: 600, height: 800 }], "a PDF can be drawn as sharp as asked");
-  photo.stop();
-  pdf.stop();
-});
-
-test("every page's words are fetched at once when all are asked for", async () => {
-  const full = Array.from({ length: 5 }, (_, index) => page(index, [`page ${index}`]));
-  const outline: Reading = { id: "doc", name: "doc.pdf", kind: "pdf", status: "ready", pageCount: 5, pagesRead: 5, pages: full.map((each) => ({ ...each, text: "", words: [], lines: [] })) };
-  const asked: Array<[number, number]> = [];
-  const loader = loadReading(
-    {
-      outline: async () => outline,
-      pages: async (from, count) => {
-        asked.push([from, count]);
-        return full.slice(from, from + count);
-      },
-    },
-    { batch: 2, pollMs: 1, all: true },
-  );
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.deepEqual(
-    asked.sort(([first], [second]) => first - second),
-    [
-      [0, 2],
-      [2, 2],
-      [4, 2],
-    ],
-    "with nobody calling `loadRest`",
-  );
-  assert.equal(loader.get().isComplete, true);
-  assert.equal(loader.get().reading?.pages[4]?.text, "page 4");
-  loader.stop();
 });
 
 test("a paragraph change is one mark on each page it touches, and is lit and named as a whole", () => {

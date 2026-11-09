@@ -20,23 +20,23 @@ no words and the reason, which this guide shows you how to handle.
    import wasmUrl from "@hyzyla/pdfium/pdfium.wasm?url";
    ```
 
-2. Make a browser source from the file and show it.
+2. Open the file as a document and show it.
 
    ```tsx
    import { browserSource } from "pagemark/browser";
-   import { PagemarkViewer, useReading, useSource } from "pagemark/react";
+   import { PagemarkViewer, useDocument, useDocumentState } from "pagemark/react";
 
-   const source = useSource(file.name, () => browserSource(file, { wasmUrl }));
-   const { reading, sizes, loadRest, error } = useReading(source);
+   const document = useDocument(file.name, () => browserSource(file, { wasmUrl }));
+   const { pages, error } = useDocumentState(document);
 
-   {source ? <PagemarkViewer pages={sizes} imageUrl={source.pageImage} tileUrl={source.tile} releaseImage={source.release} onIdle={loadRest} /> : null}
+   <PagemarkViewer document={document} />;
    ```
 
-   The source starts a worker that holds the engine and the file, when it is first asked for anything. `useSource`
+   The source starts a worker that holds the engine and the file, when it is first asked for anything. `useDocument`
    closes it when the key changes or the component goes. `error` says why a file could not be opened, as with a
    password.
 
-   `file` can be a `File`, a `Blob` or the bytes. With no React, call `source.close()` yourself when the reader
+   `file` can be a `File`, a `Blob` or the bytes. With no React, call `document.close()` yourself when the reader
    leaves the document.
 
 From here, everything that works on a reading works unchanged: `findQuote`, `compareParagraphs`, `hiddenRuns`, and
@@ -44,11 +44,12 @@ the hooks built on them.
 
 ## Get every word before anything else
 
-Words arrive ten pages at a time, and the pages past the first ten only when `loadRest` is called. A comparison
-needs the whole reading first. Ask for every page at once and wait for `isComplete`:
+Words arrive ten pages at a time, and the pages past the first ten once the screen is idle. A comparison needs the
+whole document first. Ask for every page at once and wait for `isComplete`:
 
 ```tsx
-const { reading, isComplete } = useReading(source, { all: true });
+const document = useDocument(file.name, () => browserSource(file, { wasmUrl }), { all: true });
+const { pages, isComplete } = useDocumentState(document);
 ```
 
 ## Show pages that could not be read
@@ -56,7 +57,7 @@ const { reading, isComplete } = useReading(source, { all: true });
 A page whose text layer is missing or garbled has no words, and `unread` says why.
 
 ```tsx
-const unread = (reading?.pages ?? []).filter((page) => page.unread);
+const unread = pages.filter((page) => page.unread);
 
 {unread.length > 0 ? <p>{unread.length} pages could not be read here: {unread[0]?.unread}.</p> : null}
 ```

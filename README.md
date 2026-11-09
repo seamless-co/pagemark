@@ -68,6 +68,7 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 |---|---|
 | The shape of a reading, a match and a change | [Reading format](docs/reference/reading.md) |
 | Every endpoint, its parameters and its answers | [HTTP API](docs/reference/http-api.md) |
+| What an open document offers | [Document](docs/reference/document.md) |
 | Where a document's words and page images come from | [Sources](docs/reference/sources.md) |
 | The viewer's options, calls, marks and styles | [Viewer](docs/reference/viewer.md) |
 | Each behaviour and its React hook | [Behaviours and hooks](docs/reference/behaviours-and-hooks.md) |
@@ -91,7 +92,7 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 | `packages/engine` | PDFium behind the reader's engine shape, in Node.js and in a browser worker. |
 | `packages/ocr-tesseract` | Tesseract behind the reader's OCR shape. |
 | `packages/server` | The HTTP API, the documents it keeps, and page images with marks drawn in. |
-| `packages/document` | The shape of a document's source, and the sources that need no engine. |
+| `packages/document` | The open document, the shape of its source, and the sources that need no engine. |
 | `packages/browser` | The source that opens a PDF in the reader's own browser. |
 | `packages/viewer` | The viewer, with no framework. |
 | `packages/behaviours` | Search, hover, selection, comparison and the rest, with no framework. |

@@ -149,20 +149,24 @@ is not reported by `onPress`. `--pm-link-hover` and `--pm-link-focus` set its co
 
 ## `PagemarkViewer`
 
-The React component takes every option above as a prop, and these:
+The React component takes an open document, or the options above as props, and these:
 
 | Prop | Type | Meaning |
 |---|---|---|
+| `document` | `PagemarkDocument` or `null` | The [document](document.md) to show. It brings `pages`, `imageUrl`, `tileUrl`, `releaseImage`, `text` and `links`, and is told when the screen is idle. |
 | `marks` | `ViewerMark[]` | The default layer |
 | `layers` | `Record<string, ViewerMark[]>` | Further named layers, each replaced on its own when its list changes |
 | `focusedMarkId` | string, string[] or `null` | The mark, or marks, in focus. The first is scrolled into view. |
-| `text` | `ViewerTextLine[][]` or `null` | The lines a reader can select, as `setText` takes them |
-| `links` | `ViewerLink[]` | The links over the pages, as `setLinks` takes them |
+| `text` | `ViewerTextLine[][]` or `null` | The lines a reader can select. Left out, they are the document's. `null` shows none. |
+| `links` | `ViewerLink[]` | The links over the pages. Left out, they are the document's. |
 | `onViewer` | `(viewer \| null) => void` | Called with the `Viewer` once built, and with `null` when it is removed |
 | `className` | string | The class of the viewer's element |
 
-`pages`, `imageUrl`, `tileUrl` and `scales` must keep their identity between renders. A new one builds the viewer
-again. The other props may change freely.
+Without a document, `pages` and `imageUrl` are required. Anything you pass beside a document replaces what the
+document would bring.
+
+`pages`, `imageUrl`, `tileUrl` and `scales`, when you pass them, must keep their identity between renders. A new one
+builds the viewer again. A document's own keep theirs. The other props may change freely.
 
 ## `PagemarkAttachment`
 

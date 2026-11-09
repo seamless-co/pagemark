@@ -6,8 +6,8 @@ export type Handover = { second: "waiting" | "opening" | "ready" | "failed"; err
 
 export type HandoverSource = DocumentSource & {
   readonly state: Readable<Handover>;
-  /** NOTE: starts opening the second source. A good moment is once the pages on screen are sharp, so it never competes with the first page. */
-  start(): void;
+  /** NOTE: starts opening the second source, so it never competes with the first page. */
+  whenIdle(): void;
 };
 
 /**
@@ -23,7 +23,7 @@ export function handoverSource(first: DocumentSource, second: DocumentSource): H
   return {
     state,
 
-    start() {
+    whenIdle() {
       if (isClosed || state.get().second !== "waiting") return;
       state.set({ second: "opening", error: null });
       second.outline().then(

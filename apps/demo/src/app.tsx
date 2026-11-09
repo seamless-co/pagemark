@@ -2,7 +2,7 @@ import { HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, SEARCH
 import { browserSource } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
 import { type DocumentSource, type Handover, type HandoverSource, handoverSource, serverSource, splitSource } from "pagemark-document";
-import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, useQuoteSearch, useReadable, useReading, useRegion, useSelectableText, useSelection, useSource } from "pagemark-react";
+import { PagemarkAttachment, PagemarkViewer, useDocument, useDocumentState, useHiddenWords, useHoverLine, useQuoteSearch, useReadable, useRegion, useSelection } from "pagemark-react";
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -18,7 +18,7 @@ const DRAW_MODES: ReadonlyArray<DrawMode> = ["server", "browser", "auto"];
 const NOT_HANDED_OVER: Handover = { second: "waiting", error: null };
 
 function isHandover(source: DocumentSource): source is HandoverSource {
-  return "start" in source;
+  return "state" in source;
 }
 const ENGINE_URL = "/api/engine/pdfium.wasm";
 
@@ -71,14 +71,36 @@ export function App() {
   const viewer = useRef<Viewer | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
+  const [isListed, setIsListed] = useState(false);
   const refreshDocuments = useCallback(() => {
-    listDocuments().then(setDocuments, (problem: Error) => setError(problem.message));
+    listDocuments().then(
+      (list) => {
+        setDocuments(list);
+        setIsListed(true);
+      },
+      (problem: Error) => setError(problem.message),
+    );
   }, []);
 
   useEffect(refreshDocuments, [refreshDocuments]);
 
-  const server = useSource(activeId, () => serverSource(documentUrl(activeId ?? "")));
-  const { reading, sizes, isComplete: isAllRead, error: readingError, loadRest } = useReading(server);
+  /**
+   * NOTE: the words always come from the server, which has read the scans; only a PDF's pictures can be this
+   * browser's. What kind the file is comes from the list, so the document is opened once, already drawn the right way.
+   */
+  const listed = documents.find((entry) => entry.id === activeId);
+  const drawnBy: DrawMode = listed?.kind === "pdf" ? drawMode : "server";
+  const document = useDocument(activeId && (listed || isListed) ? `${activeId} ${drawnBy}` : null, (): DocumentSource => {
+    const url = documentUrl(activeId ?? "");
+    const server = serverSource(url);
+    if (drawnBy === "server") return server;
+    const browser = browserSource(async () => (await fetch(`${url}/file`)).blob(), { wasmUrl: ENGINE_URL });
+    if (drawnBy === "auto") return handoverSource(server, browser);
+    browser.outline().catch((problem: Error) => setError(`This browser could not draw the pages itself: ${problem.message}`));
+    return splitSource({ words: server, pictures: browser });
+  });
+  const { summary, pages: read, sizes, isComplete: isAllRead, error: readingError } = useDocumentState(document);
+  const reading = useMemo<Reading | null>(() => (summary ? { ...summary, pages: [...read] } : null), [summary, read]);
   const ready = reading?.status === "ready" ? reading : null;
   const readingId = ready?.id;
   const words = ready ? ready.pages : NO_WORDS;
@@ -123,6 +145,7 @@ export function App() {
       setError(null);
       try {
         const added = await uploadDocument(file);
+        setDocuments((list) => [added, ...list.filter((entry) => entry.id !== added.id)]);
         refreshDocuments();
         setQuery("");
         setActiveId(added.id);
@@ -133,31 +156,16 @@ export function App() {
     [refreshDocuments],
   );
 
-  const isPdf = ready?.kind === "pdf";
-  /** NOTE: the words always come from the server, which has read the scans; only a PDF's pictures can be this browser's. */
-  const drawnHere = readingId && isPdf && drawMode !== "server" ? `${readingId} ${drawMode}` : null;
-  const local = useSource(drawnHere, (): DocumentSource | HandoverSource => {
-    const url = documentUrl(readingId ?? "");
-    const browser = browserSource(async () => (await fetch(`${url}/file`)).blob(), { wasmUrl: ENGINE_URL });
-    if (drawMode === "auto") return handoverSource(serverSource(url), browser);
-    browser.outline().catch((problem: Error) => setError(`This browser could not draw the pages itself: ${problem.message}`));
-    return splitSource({ words: serverSource(url), pictures: browser });
-  });
-  const pictures = drawnHere === null ? server : local;
-  const handover = local && isHandover(local) ? local : null;
+  const handover = document && isHandover(document.source) ? document.source : null;
   const engine = useReadable(handover?.state ?? null, NOT_HANDED_OVER);
-  const isDrawnHere = drawnHere !== null && (handover === null || engine.second === "ready");
+  const isDrawnHere = drawnBy !== "server" && (handover === null || engine.second === "ready");
 
   useEffect(() => {
     if (engine.error) setError(`This browser could not draw the pages itself: ${engine.error}`);
   }, [engine.error]);
 
-  /** NOTE: once the pages on screen are sharp, the rest may load: the remaining words, the thumbnails, and this browser's engine. */
-  const onIdle = useCallback(() => {
-    loadRest();
-    handover?.start();
-    setIsSettled(true);
-  }, [loadRest, handover]);
+  /** NOTE: once the pages on screen are sharp, the thumbnails may load. The document is told by the viewer, and fetches the rest of its words. */
+  const onIdle = useCallback(() => setIsSettled(true), []);
 
   const searching = useQuoteSearch(words, query, readingId);
   const hovering = useHoverLine(words, readingId);
@@ -174,8 +182,6 @@ export function App() {
   }, [activeQuote, quotes]);
 
   const hiding = useHiddenWords(words);
-  const selectable = useSelectableText(words);
-  const pageLinks = usePageLinks(words);
 
   const layers = useMemo(
     () => ({ hidden: hiding.marks, quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
@@ -439,18 +445,14 @@ export function App() {
           </button>
         </div>
 
-        {ready && pictures ? (
+        {ready && document ? (
           <PagemarkViewer
             className={mode === "region" ? "viewer is-region" : "viewer"}
-            pages={sizes}
-            imageUrl={pictures.pageImage}
-            tileUrl={pictures.tile}
-            releaseImage={pictures.release}
+            document={document}
             marks={marks}
             layers={layers}
             focusedMarkId={focusedMarkId}
-            text={mode === "text" ? selectable : null}
-            links={pageLinks}
+            text={mode === "text" ? undefined : null}
             onZoom={setZoom}
             onPageInView={setPageInView}
             onPointer={hovering.onPointer}

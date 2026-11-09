@@ -36,7 +36,7 @@ It has two members of its own.
 
 | Member | Meaning |
 |---|---|
-| `start()` | Starts opening `second`. Call it once the pages on screen are sharp, so the engine never competes with the first page. |
+| `whenIdle()` | Starts opening `second`. A document calls it once the pages on screen are sharp, so the engine never competes with the first page. |
 | `state` | `{ second, error }`, with `get()` and `subscribe(listener)`. `second` is `"waiting"`, `"opening"`, `"ready"` or `"failed"`. |
 
 When `second` fails to open, `first` goes on drawing and `error` says why.
@@ -58,11 +58,13 @@ it did not make, so a mix of sources can tell each of them to release it.
 A source of your own is any object with these six members. Its type is `DocumentSource`, exported from
 `pagemark/document`.
 
-## In React
+## Open a document from a source
 
-`useSource(key, create)` makes a source and closes it when `key` changes or the component goes. `key` names what is
-open, as a document's id does, so you keep no identity yourself. The source is `null` until it is made, and for a
-`null` key.
+An application rarely calls a source itself. It opens a [document](document.md) from one, and the document fetches
+the words, hands on the page images, and closes the source with itself.
+
+A source may also have `whenIdle()`. A document calls it once the pages on screen are sharp, for a source that keeps
+something back so the first page comes first.
 
 ## Related
 

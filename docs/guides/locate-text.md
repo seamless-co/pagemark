@@ -5,8 +5,8 @@ Each task works on a reading's pages, so it runs the same in a browser and in No
 
 ## Before you start
 
-You have a reading. In a browser, `useReading` or `loadReading` gives one. On a server, `GET /api/documents/:id/reading`
-does. The examples call `reading.pages` simply `pages`.
+You have a document's pages. In a browser, `useDocumentState(document).pages` or `document.pages` gives them. On a
+server, `GET /api/documents/:id/reading` does. The examples call them `pages`.
 
 ## Find a quote
 

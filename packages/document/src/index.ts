@@ -1,3 +1,5 @@
+export { NOT_OPEN, openDocument, PagemarkDocument } from "./document.ts";
+export type { DocumentState, OpenDocumentOptions, PageSize } from "./document.ts";
 export { handoverSource } from "./handover-source.ts";
 export type { Handover, HandoverSource } from "./handover-source.ts";
 export { serverSource } from "./server-source.ts";

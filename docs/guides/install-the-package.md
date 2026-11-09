@@ -45,11 +45,11 @@ The package has a path for each part.
 
 ```ts
 import { compareParagraphs, findQuote } from "pagemark/core";
-import { serverSource } from "pagemark/document";
+import { openDocument, serverSource } from "pagemark/document";
 import { browserSource } from "pagemark/browser";
 import { createViewer } from "pagemark/viewer";
 import { linkViewers, quoteSearch } from "pagemark/behaviours";
-import { PagemarkViewer, useReading, useSource } from "pagemark/react";
+import { PagemarkViewer, useDocument } from "pagemark/react";
 import "pagemark/viewer.css";
 ```
 
@@ -59,7 +59,7 @@ import "pagemark/viewer.css";
 | `pagemark/viewer` and `pagemark/viewer.css` | The viewer, with no framework |
 | `pagemark/behaviours` | Search, hover, selection, comparison and the rest, with no framework |
 | `pagemark/react` | The React component and hooks. React is needed only if you import this. |
-| `pagemark/document` | The sources that need no engine: a server, a split and a handover |
+| `pagemark/document` | The open document, and the sources that need no engine: a server, a split and a handover |
 | `pagemark/browser` | The source that opens a PDF in the reader's own browser |
 | `pagemark/reader`, `pagemark/engine` | What `pagemark/browser` is built on |
 

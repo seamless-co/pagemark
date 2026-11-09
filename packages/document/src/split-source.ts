@@ -15,6 +15,10 @@ export function splitSource(parts: { words: DocumentSource; pictures: DocumentSo
       pictures.release(url);
       words.release(url);
     },
+    whenIdle() {
+      pictures.whenIdle?.();
+      words.whenIdle?.();
+    },
     close() {
       pictures.close();
       words.close();

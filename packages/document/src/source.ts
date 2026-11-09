@@ -16,5 +16,7 @@ export type DocumentSource = {
   tile(page: number, scale: number, box: Box, signal?: AbortSignal): string | Promise<string>;
   /** NOTE: frees a picture this source made. An address it did not make is ignored, so a mix of sources can tell each of them. */
   release(url: string): void;
+  /** NOTE: told once the pages on screen are sharp. A source that keeps something back so the first page comes first starts it now; most have nothing to do. */
+  whenIdle?(): void;
   close(): void;
 };

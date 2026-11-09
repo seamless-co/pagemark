@@ -11,6 +11,11 @@ application that shows documents beside data taken from them.
 What the library knows about a document after reading it: every page's words, their boxes and how they were obtained.
 _Avoid_: Extraction, parse, text layer
 
+**Document**:
+A file opened to be shown and searched: the one thing an application holds for it, which knows where its words and
+page images come from.
+_Avoid_: File handle, session, loader
+
 **Outline**:
 A reading without its words: the document's state and every page's size, enough to lay the pages out.
 _Avoid_: Summary, metadata, skeleton

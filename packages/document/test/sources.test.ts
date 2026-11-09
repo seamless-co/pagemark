@@ -89,8 +89,8 @@ test("a handover draws from the first source until the second has opened, and ne
   assert.equal(source.tile(0, 8, BOX), "server/0@8/64,128");
   assert.deepEqual(second.calls, [], "the second is not opened until it is asked for, so it never competes with the first page");
 
-  source.start();
-  source.start();
+  source.whenIdle();
+  source.whenIdle();
   assert.equal(source.state.get().second, "opening");
   assert.equal(source.pageImage(1, 1), "server/1@1", "the first still draws while the second opens");
   await settled();
@@ -112,7 +112,7 @@ test("a handover says when its state changes, and stays with the first source wh
   const source = handoverSource(fake("server"), fake("browser", () => Promise.reject(new Error("no wasm"))));
   const seen: string[] = [];
   source.state.subscribe(() => seen.push(source.state.get().second));
-  source.start();
+  source.whenIdle();
   await settled();
   assert.deepEqual(seen, ["opening", "failed"]);
   assert.deepEqual(source.state.get(), { second: "failed", error: "no wasm" });
@@ -123,7 +123,7 @@ test("a handover closed while its second source opens does not take it up afterw
   let open: () => void = () => undefined;
   const second = fake("browser", () => new Promise<void>((resolve) => (open = resolve)));
   const source = handoverSource(fake("server"), second);
-  source.start();
+  source.whenIdle();
   await settled();
   source.close();
   open();

@@ -21,10 +21,10 @@ package exists for.
 | `pagemark-engine` | PDFium behind the reader's `PdfEngine` shape. It runs in the caller's thread, or with `pagemark-engine/isolated` in a thread of its own. |
 | `pagemark-ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape. |
 | `pagemark-server` | The HTTP API, and `createDocuments`, which reads each upload and keeps readings and page images in a store. |
-| `pagemark-document` | The shape of a document's source, and the sources that need no engine: a server, a split between two sources, and a handover from one to another. |
+| `pagemark-document` | The open document, which fetches words as they are needed and answers for the whole file. The shape of its source, and the sources that need no engine: a server, a split between two sources, and a handover from one to another. |
 | `pagemark-browser` | The source that draws a PDF's pages and reads its text layer in the reader's own browser, in a worker. |
 | `pagemark-viewer` | The viewer: page images, tiles, selectable text, links, marks, attachments, zoom and pointer. |
-| `pagemark-behaviours` | What a screen does with a reading: search, hover, selection, comparison, words on demand. |
+| `pagemark-behaviours` | What a screen does with a reading: search, hover, selection, comparison. |
 | `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour. |
 
 `apps/demo` is an application built from the hooks. Only an application chooses implementations:

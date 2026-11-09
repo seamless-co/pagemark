@@ -1,5 +1,6 @@
 export { changeMarkId, changeNote, changeOf, changeSummary, comparisonMarks, paragraphChangeOf, paragraphMarkId, paragraphMarkIds, paragraphMarks, paragraphNote } from "./comparison.ts";
 export type { Side } from "./comparison.ts";
+export { documentViewerOptions } from "./document-viewer.ts";
 export { HIDDEN_MARKS, hiddenMarks, hiddenReason } from "./hidden.ts";
 export { describeLine, hoveredLine, hoverMarks } from "./hover.ts";
 export type { HoveredLine, LineDescription } from "./hover.ts";
@@ -9,8 +10,6 @@ export type { LocatedQuote } from "./quotes.ts";
 export { linkViewers } from "./linked-viewers.ts";
 export { viewerLinks } from "./links.ts";
 export type { LinkableViewer } from "./linked-viewers.ts";
-export { loadReading } from "./reading-loader.ts";
-export type { LoadedReading, LoadReadingOptions, ReadingLoader } from "./reading-loader.ts";
 export { regionFromDrag, regionMarks, regionReading } from "./region.ts";
 export type { Region } from "./region.ts";
 export { quoteSearch, SEARCH_MARKS, stepFocus } from "./search.ts";

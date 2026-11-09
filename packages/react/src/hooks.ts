@@ -6,12 +6,9 @@ import {
   type HoveredLine,
   hoverMarks,
   linkViewers,
-  type LoadedReading,
-  loadReading,
   paragraphMarkIds,
   paragraphMarks,
   quoteSearch,
-  type ReadingLoader,
   type Region,
   regionFromDrag,
   regionMarks,
@@ -25,8 +22,8 @@ import {
   viewerLinks,
   type WordSelection,
 } from "pagemark-behaviours";
-import { compareParagraphs, compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
-import type { DocumentSource, Readable } from "pagemark-document";
+import { compareParagraphs, compareReadings, hiddenRuns, type PageReading } from "pagemark-core";
+import { type DocumentSource, type DocumentState, NOT_OPEN, openDocument, type OpenDocumentOptions, type PagemarkDocument, type Readable } from "pagemark-document";
 import type { PagePoint, Viewer, ViewerDrag } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -37,54 +34,39 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 const NO_SUBSCRIPTION = () => () => undefined;
 
+/** NOTE: anything that holds a document's pages: a reading, or a document's state. */
+type HasPages = { readonly pages: ReadonlyArray<PageReading> };
+
 /** NOTE: follows a behaviour that changes over time, or gives `fallback` while there is none. */
 export function useReadable<T>(readable: Readable<T> | null, fallback: T): T {
   return useSyncExternalStore(readable ? readable.subscribe : NO_SUBSCRIPTION, readable ? readable.get : () => fallback);
 }
 
-const NOT_LOADED: LoadedReading = { reading: null, sizes: [], pagesLoaded: 0, isComplete: false, error: null };
-
 /**
- * NOTE: a document's reading, words arriving on demand. `loadRest` fetches the words past the first run of pages;
- * `all` fetches every page's words at once, for a caller that needs the whole reading before anything else.
- * CONSTRAINT: `source` must keep its identity while the same document is open, since a new one starts over.
+ * NOTE: an open document made for `key` and closed, with its source, when the key changes or the component goes. The
+ * key names what is open, as a document's id does, so a caller keeps no identity of its own. The document is null
+ * until it is made, and for a null key.
  */
-export function useReading(source: Pick<DocumentSource, "outline" | "pages"> | null, options: { all?: boolean } = {}): LoadedReading & { loadRest: () => void } {
-  const { all } = options;
-  const [loader, setLoader] = useState<ReadingLoader | null>(null);
-  useEffect(() => {
-    if (!source) return undefined;
-    const created = loadReading(source, { all });
-    setLoader(created);
-    return () => {
-      created.stop();
-      setLoader(null);
-    };
-  }, [source, all]);
-  const loaded = useReadable(loader, NOT_LOADED);
-  const loadRest = useCallback(() => loader?.loadRest(), [loader]);
-  return { ...loaded, loadRest };
-}
-
-/**
- * NOTE: a document source made for `key` and closed when the key changes or the component goes. The key names what is
- * open, as a document's id does, so a caller keeps no identity of its own. The source is null until it is made, and
- * for a null key.
- */
-export function useSource<S extends DocumentSource>(key: string | null, create: () => S): S | null {
-  const [source, setSource] = useState<S | null>(null);
-  const make = useRef(create);
-  make.current = create;
+export function useDocument(key: string | null, source: () => DocumentSource, options: OpenDocumentOptions = {}): PagemarkDocument | null {
+  const { all, batch, pollMs } = options;
+  const [document, setDocument] = useState<PagemarkDocument | null>(null);
+  const make = useRef(source);
+  make.current = source;
   useEffect(() => {
     if (key === null) return undefined;
-    const created = make.current();
-    setSource(created);
+    const opened = openDocument(make.current(), { all, batch, pollMs });
+    setDocument(opened);
     return () => {
-      created.close();
-      setSource(null);
+      opened.close();
+      setDocument(null);
     };
-  }, [key]);
-  return source;
+  }, [key, all, batch, pollMs]);
+  return document;
+}
+
+/** NOTE: how far a document has come: its status, its pages' sizes, and the pages with whatever words have arrived. */
+export function useDocumentState(document: PagemarkDocument | null): DocumentState {
+  return useReadable(document, NOT_OPEN);
 }
 
 /** NOTE: every place a quote occurs, the one in focus, and stepping between them. `resetKey` starts over, as for a new document. */
@@ -153,7 +135,7 @@ export function useHiddenWords(pages: ReadonlyArray<PageReading>) {
 }
 
 /** NOTE: what changed between two versions of a document, by words, and each side's marks. */
-export function useComparison(before: Reading | null, after: Reading | null) {
+export function useComparison(before: HasPages | null, after: HasPages | null) {
   const changes = useMemo(() => (before && after ? compareReadings(before.pages, after.pages) : []), [before, after]);
   const marksBefore = useMemo(() => comparisonMarks(changes, "before"), [changes]);
   const marksAfter = useMemo(() => comparisonMarks(changes, "after"), [changes]);
@@ -164,7 +146,7 @@ export function useComparison(before: Reading | null, after: Reading | null) {
  * NOTE: what changed between two versions of a document, by paragraph, and each side's marks. `focusOf(change, side)`
  * gives the ids to hand that side's viewer as `focusedMarkId`, so the change is lit whole and brought into view.
  */
-export function useParagraphComparison(before: Reading | null, after: Reading | null) {
+export function useParagraphComparison(before: HasPages | null, after: HasPages | null) {
   const changes = useMemo(() => (before && after ? compareParagraphs(before.pages, after.pages) : []), [before, after]);
   const marksBefore = useMemo(() => paragraphMarks(changes, "before"), [changes]);
   const marksAfter = useMemo(() => paragraphMarks(changes, "after"), [changes]);

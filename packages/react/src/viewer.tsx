@@ -1,33 +1,69 @@
+import { textLines, viewerLinks } from "pagemark-behaviours";
 import type { Box } from "pagemark-core";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { NOT_OPEN, type PagemarkDocument } from "pagemark-document";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { createViewer, type Placement, type Viewer, type ViewerLink, type ViewerMark, type ViewerOptions, type ViewerTextLine } from "pagemark-viewer";
 
-export type PagemarkViewerProps = ViewerOptions & {
+import { useReadable } from "./hooks.ts";
+
+const NO_LINKS: ReadonlyArray<ViewerLink> = [];
+
+/**
+ * NOTE: a viewer is given an open `document`, or `pages` and `imageUrl` of the caller's own. A document brings its
+ * pages' sizes, its pictures, the text a reader selects and its links, and is told when the screen is idle.
+ * Anything given beside it replaces what it would bring: `text={null}` shows no text to select, as for a tool that
+ * drags a box over words.
+ */
+export type PagemarkViewerProps = Omit<ViewerOptions, "pages" | "imageUrl"> & {
+  document?: PagemarkDocument | null;
+  pages?: ViewerOptions["pages"];
+  imageUrl?: ViewerOptions["imageUrl"];
   marks?: ReadonlyArray<ViewerMark>;
   /** NOTE: further named layers of marks, each replaced on its own when its list changes. */
   layers?: Readonly<Record<string, ReadonlyArray<ViewerMark>>>;
   /** NOTE: the mark, or the marks, drawn in the focus colour; the first is scrolled to the middle of the pane. */
   focusedMarkId?: string | ReadonlyArray<string> | null;
-  /** NOTE: the lines of each page a reader can select and copy, as `useSelectableText` gives them; left out, the pages have no text to select. */
+  /** NOTE: the lines of each page a reader can select and copy. Left out, they are the document's; with no document, the pages have no text to select. */
   text?: ReadonlyArray<ReadonlyArray<ViewerTextLine> | undefined> | null;
-  /** NOTE: the links laid over the pages, as `usePageLinks` gives them. */
+  /** NOTE: the links laid over the pages. Left out, they are the document's. */
   links?: ReadonlyArray<ViewerLink>;
   onViewer?: (viewer: Viewer | null) => void;
   className?: string;
 };
 
-/** CONSTRAINT: `pages`, `imageUrl` and `tileUrl` must keep their identity between renders, since a new one builds the viewer again. */
-export function PagemarkViewer({ pages, imageUrl, tileUrl, scales, marks, layers, focusedMarkId, text, links, onViewer, className, ...events }: PagemarkViewerProps) {
+/**
+ * CONSTRAINT: `pages`, `imageUrl` and `tileUrl`, when given, must keep their identity between renders, since a new
+ * one builds the viewer again. A document's own keep theirs.
+ */
+export function PagemarkViewer(props: PagemarkViewerProps) {
+  const { document, scales, marks, layers, focusedMarkId, onViewer, className, pages: ownPages, imageUrl: ownImageUrl, tileUrl: ownTileUrl, text: ownText, links: ownLinks, ...events } = props;
+  const read = useReadable(document ?? null, NOT_OPEN);
+  const pages = ownPages ?? read.sizes;
+  const imageUrl = ownImageUrl ?? document?.pageImage;
+  const tileUrl = ownTileUrl ?? document?.tile;
+  const brought = useMemo(() => (document ? { text: textLines(read.pages), links: viewerLinks(read.pages) } : null), [document, read.pages]);
+  const text = ownText === undefined ? (brought?.text ?? null) : ownText;
+  const links = ownLinks ?? brought?.links ?? NO_LINKS;
+
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const drawnLayers = useRef(new Map<string, ReadonlyArray<ViewerMark>>());
-  const handlers = useRef({ ...events, onViewer });
-  handlers.current = { ...events, onViewer };
+  const told = {
+    ...events,
+    onViewer,
+    releaseImage: events.releaseImage ?? document?.release,
+    onIdle: () => {
+      document?.whenIdle();
+      events.onIdle?.();
+    },
+  };
+  const handlers = useRef(told);
+  handlers.current = told;
 
   useEffect(() => {
-    if (!host.current) return undefined;
+    if (!host.current || !imageUrl || pages.length === 0) return undefined;
     const created = createViewer(host.current, {
       pages,
       imageUrl,

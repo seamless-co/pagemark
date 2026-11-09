@@ -5,8 +5,8 @@ import engineUrl from "@hyzyla/pdfium/pdfium.wasm?url";
 import { hiddenReason } from "pagemark-behaviours";
 import { browserSource } from "pagemark-browser";
 import type { PageReading } from "pagemark-core";
-import { PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, useQuoteSearch, useReading, useSelectableText, useSource } from "pagemark-react";
-import { useCallback, useEffect, useState } from "react";
+import { PagemarkViewer, useDocument, useDocumentState, useHiddenWords, useHoverLine, useQuoteSearch } from "pagemark-react";
+import { useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 const NO_WORDS: ReadonlyArray<PageReading> = [];
@@ -29,15 +29,13 @@ function LocalApp() {
   }, []);
 
   /** NOTE: a file is told from the last one by what a browser knows of it, so choosing the same file again opens nothing new. */
-  const source = useSource(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob(), { wasmUrl: engineUrl }));
+  const document = useDocument(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob(), { wasmUrl: engineUrl }));
 
-  const { reading, sizes, isComplete, loadRest, error } = useReading(source);
-  const words = reading?.status === "ready" ? reading.pages : NO_WORDS;
+  const { status, pages: read, sizes, isComplete, error } = useDocumentState(document);
+  const words = status === "ready" ? read : NO_WORDS;
   const searching = useQuoteSearch(words, query, opened);
   const hovering = useHoverLine(words, opened);
   const hiding = useHiddenWords(words);
-  const selectable = useSelectableText(words);
-  const pageLinks = usePageLinks(words);
   const unread = words.filter((page) => page.unread);
   const focusedMarkId = activeHidden === null ? searching.focusedMarkId : `hidden-${activeHidden}`;
 
@@ -74,21 +72,15 @@ function LocalApp() {
           <span className="spacer" />
           <span className="readout">{opened ? `${sizes.length} ${sizes.length === 1 ? "page" : "pages"}, read here` : ""}</span>
         </div>
-        {opened && source && sizes.length > 0 ? (
+        {opened && document && sizes.length > 0 ? (
           <PagemarkViewer
             key={opened.name}
             className="viewer"
-            text={selectable}
-            links={pageLinks}
-            pages={sizes}
-            imageUrl={source.pageImage}
-            tileUrl={source.tile}
-            releaseImage={source.release}
+            document={document}
             marks={searching.marks}
             focusedMarkId={focusedMarkId}
             layers={{ hidden: hiding.marks, hover: hovering.marks }}
             onPointer={hovering.onPointer}
-            onIdle={loadRest}
           />
         ) : (
           <p className="note">Nothing is uploaded: the file is opened, read and drawn by this page alone.</p>

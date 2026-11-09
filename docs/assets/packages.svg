@@ -77,8 +77,8 @@
 <rect class="component" x="60" y="204" width="290" height="104" rx="10"/>
 <text class="name small on-light" x="205.0" y="234">pagemark-behaviours</text>
 <text class="type on-light" x="205.0" y="252">[Component: no framework]</text>
-<text class="text on-light" x="205.0" y="274">Search, hover, select, compare,</text>
-<text class="text on-light" x="205.0" y="291">words on demand</text>
+<text class="text on-light" x="205.0" y="274">Search, hover, select and</text>
+<text class="text on-light" x="205.0" y="291">compare, over a document</text>
 <rect class="component" x="60" y="360" width="290" height="104" rx="10"/>
 <text class="name small on-light" x="205.0" y="390">pagemark-viewer</text>
 <text class="type on-light" x="205.0" y="408">[Component: no framework]</text>
@@ -112,7 +112,7 @@
 <rect class="component" x="250" y="540" width="270" height="104" rx="10"/>
 <text class="name small on-light" x="385.0" y="570">pagemark-document</text>
 <text class="type on-light" x="385.0" y="588">[Component: no framework]</text>
-<text class="text on-light" x="385.0" y="610">An open document's source:</text>
+<text class="text on-light" x="385.0" y="610">An open document, and its source:</text>
 <text class="text on-light" x="385.0" y="627">a server, a browser, or both</text>
 <rect class="component" x="250" y="690" width="480" height="104" rx="10"/>
 <text class="name small on-light" x="490.0" y="720">pagemark-core</text>
