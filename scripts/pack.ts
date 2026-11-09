@@ -7,7 +7,7 @@ const EMIT = path.join(ROOT, "dist/emit");
 const PACKAGE = path.join(ROOT, "dist/package");
 
 /** NOTE: what runs in a browser, and so what goes in the package. Reading with OCR, the HTTP server and the engine's own thread need Node and stay out. */
-const PARTS = ["core", "reader", "engine", "browser", "viewer", "behaviours", "react"] as const;
+const PARTS = ["core", "document", "reader", "engine", "browser", "viewer", "behaviours", "react"] as const;
 const BETWEEN_PARTS = new RegExp(`(["'])pagemark-(${PARTS.join("|")})\\1`, "g");
 const OWN_FILE = /(["'])(\.\.?\/[^"']+)\.tsx?\1/g;
 
@@ -18,15 +18,15 @@ part does.
 
 \`\`\`ts
 import { findQuote } from "pagemark/core";
-import { localReading, openLocalPdf } from "pagemark/browser";
-import { PagemarkViewer, useReading } from "pagemark/react";
+import { browserSource } from "pagemark/browser";
+import { PagemarkViewer, useReading, useSource } from "pagemark/react";
 import "pagemark/viewer.css";
 \`\`\`
 
-Parts: \`pagemark/core\`, \`pagemark/browser\`, \`pagemark/viewer\`, \`pagemark/behaviours\`, \`pagemark/react\`, and
-\`pagemark/reader\` and \`pagemark/engine\`, which the browser part is built on.
+Parts: \`pagemark/core\`, \`pagemark/document\`, \`pagemark/browser\`, \`pagemark/viewer\`, \`pagemark/behaviours\`,
+\`pagemark/react\`, and \`pagemark/reader\` and \`pagemark/engine\`, which the browser part is built on.
 
-\`openLocalPdf\` needs the address of \`pdfium.wasm\`. The file is in the \`@hyzyla/pdfium\` package at
+\`browserSource\` needs the address of \`pdfium.wasm\`. The file is in the \`@hyzyla/pdfium\` package at
 \`dist/pdfium.wasm\`, at the exact version this package depends on; serve that file and pass its address.
 `;
 

@@ -16,24 +16,10 @@ Fetches a reading in parts: every page's size first, then words ten pages at a t
 | Hook | `useReading(source, { all })` |
 | Gives | `reading`, `sizes`, `pagesLoaded`, `isComplete`, `error`, and `loadRest()` |
 
-`source` is `{ outline(), pages(from, count) }`. `sizes` is what the viewer takes as `pages`, and keeps one identity
-once the document is ready. `all: true` fetches every page's words at once. Without it, the pages past the first
-run arrive when `loadRest()` is called. `source` must keep its identity while the same document is open. The options
-object need not.
-
-## Page source
-
-Answers the viewer's `imageUrl` and `tileUrl`, whoever is drawing.
-
-| | |
-|---|---|
-| Function | `createPageSource({ mode, serverUrl, serverTileUrl, openLocal })` |
-| Hook | `usePageSource(options)` returns `{ source, engine }` |
-| Gives | `source.imageUrl`, `source.tileUrl`, `source.releaseImage`, `source.startLocal()`, `source.stop()` |
-
-`mode` is `"server"`, `"browser"` or `"auto"`. `openLocal` returns a drawer, which `openLocalPdf` gives. `engine` is
-`{ engine, error }`, where `engine` is `"off"`, `"loading"`, `"ready"` or `"failed"`. `source.tileUrl` is absent when
-whoever draws first in that mode cannot draw one box of a page. `options` must keep its identity.
+`source` is any [source](sources.md). `sizes` is what the viewer takes as `pages`, and keeps one identity once the
+document is ready. `all: true` fetches every page's words at once. Without it, the pages past the first run arrive
+when `loadRest()` is called. `source` must keep its identity while the same document is open, which a source from
+`useSource` does. The options object need not.
 
 ## Search and step
 

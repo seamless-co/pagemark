@@ -15,15 +15,16 @@ const MAY_USE: Record<string, ReadonlyArray<string>> = {
   "pagemark-engine": ["pagemark-reader"],
   "pagemark-ocr-tesseract": ["pagemark-reader"],
   "pagemark-server": ["pagemark-core", "pagemark-reader", "pagemark-engine", "pagemark-ocr-tesseract"],
-  "pagemark-browser": ["pagemark-core", "pagemark-reader", "pagemark-engine"],
+  "pagemark-document": ["pagemark-core"],
+  "pagemark-browser": ["pagemark-core", "pagemark-document", "pagemark-reader", "pagemark-engine"],
   "pagemark-viewer": ["pagemark-core"],
-  "pagemark-behaviours": ["pagemark-core", "pagemark-viewer"],
-  "pagemark-react": ["pagemark-core", "pagemark-viewer", "pagemark-behaviours"],
-  "pagemark-demo": ["pagemark-core", "pagemark-viewer", "pagemark-behaviours", "pagemark-react", "pagemark-browser"],
+  "pagemark-behaviours": ["pagemark-core", "pagemark-document", "pagemark-viewer"],
+  "pagemark-react": ["pagemark-core", "pagemark-document", "pagemark-viewer", "pagemark-behaviours"],
+  "pagemark-demo": ["pagemark-core", "pagemark-document", "pagemark-viewer", "pagemark-behaviours", "pagemark-react", "pagemark-browser"],
 };
 
 /** NOTE: packages that must run with no framework, so any binding can wrap them. */
-const FRAMEWORK_FREE = ["pagemark-core", "pagemark-reader", "pagemark-viewer", "pagemark-behaviours", "pagemark-browser"];
+const FRAMEWORK_FREE = ["pagemark-core", "pagemark-document", "pagemark-reader", "pagemark-viewer", "pagemark-behaviours", "pagemark-browser"];
 const FRAMEWORKS = ["react", "react-dom", "vue", "@angular/core", "svelte", "solid-js"];
 
 /** NOTE: `imported` is every package named anywhere in the package; `shipped` only what its `src` names, which is what a caller receives. */

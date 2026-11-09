@@ -64,9 +64,9 @@ One square piece of a page drawn as a picture at a given sharpness. Tiles side b
 screen far sharper than a page image of the whole page could be held.
 _Avoid_: Chunk, patch, crop, slice
 
-**Page source**:
-Whoever answers the viewer when it asks for a page image or a tile: a server, the reader's own browser, or both.
-_Avoid_: Renderer, image provider, loader
+**Source**:
+Where an open document's words and page images come from: a server, the reader's own browser, or a mix of the two.
+_Avoid_: Page source, reading source, provider, loader
 
 ### Locating
 

@@ -20,33 +20,24 @@ no words and the reason, which this guide shows you how to handle.
    import wasmUrl from "@hyzyla/pdfium/pdfium.wasm?url";
    ```
 
-2. Open the PDF. `openLocalPdf` starts a worker that holds the engine and the file.
-
-   ```ts
-   import { localReading, openLocalPdf } from "pagemark/browser";
-
-   const pdf = await openLocalPdf(await file.arrayBuffer(), { wasmUrl });
-   ```
-
-   `openLocalPdf` hands the bytes to its worker. Pass a copy if you need them afterwards.
-
-3. Turn it into a reading source and show it.
+2. Make a browser source from the file and show it.
 
    ```tsx
-   const source = useMemo(() => localReading(pdf), [pdf]);
-   const { reading, sizes, loadRest } = useReading(source);
+   import { browserSource } from "pagemark/browser";
+   import { PagemarkViewer, useReading, useSource } from "pagemark/react";
 
-   <PagemarkViewer pages={sizes} imageUrl={pdf.imageUrl} tileUrl={pdf.tileUrl} releaseImage={pdf.releaseImage} onIdle={loadRest} />;
+   const source = useSource(file.name, () => browserSource(file, { wasmUrl }));
+   const { reading, sizes, loadRest, error } = useReading(source);
+
+   {source ? <PagemarkViewer pages={sizes} imageUrl={source.pageImage} tileUrl={source.tile} releaseImage={source.release} onIdle={loadRest} /> : null}
    ```
 
-   `localReading(pdf, { id, name })` takes an id and a name when your application shows or tells apart several
-   documents. Both are optional.
+   The source starts a worker that holds the engine and the file, when it is first asked for anything. `useSource`
+   closes it when the key changes or the component goes. `error` says why a file could not be opened, as with a
+   password.
 
-4. Close it when the reader leaves the document.
-
-   ```ts
-   pdf.close();
-   ```
+   `file` can be a `File`, a `Blob` or the bytes. With no React, call `source.close()` yourself when the reader
+   leaves the document.
 
 From here, everything that works on a reading works unchanged: `findQuote`, `compareParagraphs`, `hiddenRuns`, and
 the hooks built on them.

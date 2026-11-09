@@ -1,0 +1,72 @@
+# Sources
+
+A source is where an open document's words and page images come from. This page lists the sources pagemark has, what
+each one needs, and the members they share. To put one on a screen, follow
+[Show a document](../guides/show-a-document.md).
+
+## The sources
+
+| Source | Imported from | Words come from | Page images come from |
+|---|---|---|---|
+| `serverSource(url, { fetch })` | `pagemark/document` | The server's reading, scans included | The server |
+| `browserSource(file, { wasmUrl, id, name })` | `pagemark/browser` | The PDF's text layer, read in the browser | The engine in the browser |
+| `splitSource({ words, pictures })` | `pagemark/document` | The `words` source | The `pictures` source |
+| `handoverSource(first, second)` | `pagemark/document` | The `first` source, always | `first` until `second` has opened, then `second` |
+
+### `serverSource`
+
+`url` is the address the server gives the document, such as `/api/documents/<id>`. `fetch` replaces the function
+that fetches the words, for a request that has to carry something of your own. The browser fetches page images by
+their address, so they carry only what the browser sends by itself.
+
+### `browserSource`
+
+`file` is a `Blob`, a `File`, an `ArrayBuffer` or a `Uint8Array`. It can also be a function that returns one, or a
+promise of one, for a file that should be fetched only if the source is used. `wasmUrl` is the address of the
+engine's file. `id` and `name` are for an application that shows or tells apart several documents. Left out, they
+are a `File`'s own name.
+
+The file is opened when the source is first asked for anything, and once. A file that cannot be opened, as with a
+password, rejects every call with the reason. A page with no usable text layer has no words, and its `unread` says
+why, because a browser has no OCR.
+
+### `handoverSource`
+
+It has two members of its own.
+
+| Member | Meaning |
+|---|---|
+| `start()` | Starts opening `second`. Call it once the pages on screen are sharp, so the engine never competes with the first page. |
+| `state` | `{ second, error }`, with `get()` and `subscribe(listener)`. `second` is `"waiting"`, `"opening"`, `"ready"` or `"failed"`. |
+
+When `second` fails to open, `first` goes on drawing and `error` says why.
+
+## What every source has
+
+| Member | Returns | Meaning |
+|---|---|---|
+| `outline()` | A promise of a `Reading` | The document's state and every page's size, with no words |
+| `pages(from, count)` | A promise of `PageReading[]` | The readings of a run of pages |
+| `pageImage(page, scale, signal)` | An address, or a promise of one | A picture of a page at `scale` pixels for each page unit. It fits the viewer's `imageUrl`. |
+| `tile(page, scale, box, signal)` | An address, or a promise of one | A picture of one box of a page at exactly `scale`. It fits the viewer's `tileUrl`. |
+| `release(url)` | Nothing | Frees a picture the source made. It fits the viewer's `releaseImage`. |
+| `close()` | Nothing | Frees everything the source holds |
+
+Every member works when you hand it on by itself, as in `imageUrl={source.pageImage}`. A source ignores an address
+it did not make, so a mix of sources can tell each of them to release it.
+
+A source of your own is any object with these six members. Its type is `DocumentSource`, exported from
+`pagemark/document`.
+
+## In React
+
+`useSource(key, create)` makes a source and closes it when `key` changes or the component goes. `key` names what is
+open, as a document's id does, so you keep no identity yourself. The source is `null` until it is made, and for a
+`null` key.
+
+## Related
+
+- [How pages are drawn](../explanation/how-pages-are-drawn.md#who-draws) compares drawing on the server and in the
+  browser.
+- [Read a PDF in the browser](../guides/read-in-the-browser.md) uses `browserSource` with no server.
+- Return to the [documentation map](../../README.md#documentation).

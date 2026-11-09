@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { PageReading } from "pagemark-core";
 
-import { type LocalPdf, localReading } from "../src/index.ts";
+import { type LocalPdf, localReading } from "../src/local-pdf.ts";
 
 function page(index: number, text: string): PageReading {
   return { index, width: 612, height: 792, source: "layer", text, words: [], lines: [] };

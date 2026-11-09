@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "pagemark-core": "workspace:*",
+    "pagemark-document": "workspace:*",
     "pagemark-engine": "workspace:*",
     "pagemark-reader": "workspace:*"
   }

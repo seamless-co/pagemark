@@ -310,30 +310,39 @@ def packages_diagram():
     write(
         "packages.svg",
         980,
-        650,
+        810,
         "The packages and what each is built on",
         "On the screen side, pagemark-react wraps pagemark-behaviours, which makes marks for pagemark-viewer, which "
-        "places boxes from pagemark-core. On the reading side, pagemark-browser and pagemark-server run "
-        "pagemark-engine, and the server also uses pagemark-ocr-tesseract. The engine and the OCR each implement a "
-        "shape that pagemark-reader owns, and the reader builds readings in the format pagemark-core defines.",
+        "places boxes from pagemark-core. The behaviours read documents from pagemark-document, the source of an "
+        "open document's words and pictures, and pagemark-browser is one of its sources. On the reading side, "
+        "pagemark-browser and pagemark-server run pagemark-engine, and the server also uses pagemark-ocr-tesseract. "
+        "The engine and the OCR each implement a shape that pagemark-reader owns. The reader builds readings in the "
+        "format pagemark-core defines, which pagemark-document uses too.",
         [
             band(20, 16, 370, 484, "ON SCREEN"),
             band(410, 16, 550, 484, "READING AND DRAWING"),
             component(60, 48, 290, "pagemark-react", "[Component: bindings]", ["A component, an attachment", "and a hook for each behaviour"]),
-            component(60, 204, 290, "pagemark-behaviours", "[Component: no framework]", ["Search, hover, select, compare,", "words on demand, page source"]),
+            component(60, 204, 290, "pagemark-behaviours", "[Component: no framework]", ["Search, hover, select, compare,", "words on demand"]),
             component(60, 360, 290, "pagemark-viewer", "[Component: no framework]", ["Page images, tiles, marks,", "attachments, zoom and pointer"]),
             component(430, 48, 245, "pagemark-browser", "[Component: delivery]", ["Opens a PDF in the reader's", "own browser"]),
             component(695, 48, 245, "pagemark-server", "[Component: delivery]", ["The HTTP API and the", "documents it keeps"]),
             component(430, 204, 245, "pagemark-engine", "[Component: PDFium]", ["Reads characters, draws pages", "and parts of pages"]),
             component(695, 204, 245, "pagemark-ocr-tesseract", "[Component: Tesseract]", ["Reads the words on a", "page image"]),
             component(562, 360, 246, "pagemark-reader", "[Component: reading]", ["Text layer to words, trust check,", "hidden words, OCR when needed"]),
-            box("component", 250, 530, 480, 104, "pagemark-core", "[Component: no dependencies]", ["The reading format. Find a quote, locate, compare, paragraphs."], True),
+            component(250, 540, 270, "pagemark-document", "[Component: no framework]", ["An open document's source:", "a server, a browser, or both"]),
+            box("component", 250, 690, 480, 104, "pagemark-core", "[Component: no dependencies]", ["The reading format. Find a quote, locate, compare, paragraphs."], True),
             rel("M205,152 V202"),
             label(217, 182, "Wraps each as a hook"),
             rel("M205,308 V358"),
             label(217, 338, "Makes marks for"),
-            rel("M205,464 L330,528"),
-            label(322, 519, "Places boxes from"),
+            rel("M130,464 V742 H248"),
+            label(142, 600, "Places boxes from"),
+            rel("M350,256 H369 V538"),
+            label(360, 486, "Reads documents from", "end"),
+            rel("M430,100 H399 V538"),
+            label(411, 526, "Is one of its sources"),
+            rel("M385,644 V688"),
+            label(397, 672, "Uses its format"),
             rel("M552,152 V202"),
             label(540, 182, "Runs in a worker", "end"),
             rel("M760,152 L650,202"),
@@ -344,8 +353,8 @@ def packages_diagram():
             label(578, 340, "Implements PdfEngine", "end"),
             rel("M830,308 L742,358"),
             label(804, 340, "Implements OcrEngine"),
-            rel("M670,464 L620,528"),
-            label(640, 519, "Builds readings in its format"),
+            rel("M700,464 V688"),
+            label(712, 600, "Builds readings in its format"),
         ],
     )
 
@@ -357,15 +366,15 @@ def viewer_parts_diagram():
         940,
         580,
         "The parts of the viewer",
-        "An application builds the viewer with page sizes and a page source, then sets the lines of text a reader "
-        "can select, the links, and the marks, focus and attachments. Inside the viewer, Pictures asks the page "
+        "An application builds the viewer with page sizes and a document source, then sets the lines of text a reader "
+        "can select, the links, and the marks, focus and attachments. Inside the viewer, Pictures asks the "
         "source for page images and tiles, and asks the Viewport for the zoom and what is on screen. Text and links "
         "lay each page's words and links over it, and a link asks the Viewport to go to a page. Layers asks the "
         "Viewport where a place is. Pointer asks the Viewport to turn screen points into page points, and asks "
         "Layers which marks are under a point.",
         [
             box("external", 355, 16, 230, 96, "Your application", "[External system]", ["Builds the viewer, sets marks"]),
-            box("external", 20, 16, 200, 96, "Page source", "[External system]", ["A server, or this browser"]),
+            box("external", 20, 16, 200, 96, "Document source", "[External system]", ["A server, or this browser"]),
             boundary(250, 160, 670, 404, "pagemark-viewer", "[Container: TypeScript in the page]"),
             part(270, 190, 200, "Pictures", ["Which page image and", "tiles each page shows"]),
             part(490, 190, 180, "Text and links", ["Words to select, and", "the file's own links"]),
@@ -509,14 +518,14 @@ def zoom_sequence():
         960,
         556,
         "Zooming far in",
-        "When a reader zooms far in, the viewer asks the page source for the whole page only up to a modest size, "
-        "then asks for one tile for each part of the page under the pane. The page source has the server or the "
+        "When a reader zooms far in, the viewer asks the document source for the whole page only up to a modest size, "
+        "then asks for one tile for each part of the page under the pane. The source has the server or the "
         "browser engine draw each box. When the reader scrolls, the viewer gives back the tiles left behind and asks "
         "for the tiles now under the pane.",
         [
             participant("person", 20, 150, "Reader", "[Person]", bottom),
             participant("container", 250, 170, "Viewer", "[Container]", bottom),
-            participant("container", 500, 170, "Page source", "[Container: behaviour]", bottom),
+            participant("container", 500, 170, "Document source", "[Container: document]", bottom),
             participant("container", 750, 190, "Server or engine", "[Container]", bottom),
             message(112, reader, viewer, "Zooms far in"),
             message(154, viewer, source, "imageUrl(page, 3)"),

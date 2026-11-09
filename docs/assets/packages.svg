@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 650" width="980" height="650" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 810" width="980" height="810" role="img" aria-labelledby="title desc">
   <title id="title">The packages and what each is built on</title>
-  <desc id="desc">On the screen side, pagemark-react wraps pagemark-behaviours, which makes marks for pagemark-viewer, which places boxes from pagemark-core. On the reading side, pagemark-browser and pagemark-server run pagemark-engine, and the server also uses pagemark-ocr-tesseract. The engine and the OCR each implement a shape that pagemark-reader owns, and the reader builds readings in the format pagemark-core defines.</desc>
+  <desc id="desc">On the screen side, pagemark-react wraps pagemark-behaviours, which makes marks for pagemark-viewer, which places boxes from pagemark-core. The behaviours read documents from pagemark-document, the source of an open document's words and pictures, and pagemark-browser is one of its sources. On the reading side, pagemark-browser and pagemark-server run pagemark-engine, and the server also uses pagemark-ocr-tesseract. The engine and the OCR each implement a shape that pagemark-reader owns. The reader builds readings in the format pagemark-core defines, which pagemark-document uses too.</desc>
   <style>
     svg {
       --bg: #ffffff;
@@ -64,7 +64,7 @@
       <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
     </marker>
   </defs>
-  <rect class="canvas" width="980" height="650"/>
+  <rect class="canvas" width="980" height="810"/>
 <rect class="band" x="20" y="16" width="370" height="484" rx="8"/>
 <text class="band-label" x="34" y="36">ON SCREEN</text>
 <rect class="band" x="410" y="16" width="550" height="484" rx="8"/>
@@ -78,7 +78,7 @@
 <text class="name small on-light" x="205.0" y="234">pagemark-behaviours</text>
 <text class="type on-light" x="205.0" y="252">[Component: no framework]</text>
 <text class="text on-light" x="205.0" y="274">Search, hover, select, compare,</text>
-<text class="text on-light" x="205.0" y="291">words on demand, page source</text>
+<text class="text on-light" x="205.0" y="291">words on demand</text>
 <rect class="component" x="60" y="360" width="290" height="104" rx="10"/>
 <text class="name small on-light" x="205.0" y="390">pagemark-viewer</text>
 <text class="type on-light" x="205.0" y="408">[Component: no framework]</text>
@@ -109,16 +109,27 @@
 <text class="type on-light" x="685.0" y="408">[Component: reading]</text>
 <text class="text on-light" x="685.0" y="430">Text layer to words, trust check,</text>
 <text class="text on-light" x="685.0" y="447">hidden words, OCR when needed</text>
-<rect class="component" x="250" y="530" width="480" height="104" rx="10"/>
-<text class="name small on-light" x="490.0" y="560">pagemark-core</text>
-<text class="type on-light" x="490.0" y="578">[Component: no dependencies]</text>
-<text class="text on-light" x="490.0" y="600">The reading format. Find a quote, locate, compare, paragraphs.</text>
+<rect class="component" x="250" y="540" width="270" height="104" rx="10"/>
+<text class="name small on-light" x="385.0" y="570">pagemark-document</text>
+<text class="type on-light" x="385.0" y="588">[Component: no framework]</text>
+<text class="text on-light" x="385.0" y="610">An open document's source:</text>
+<text class="text on-light" x="385.0" y="627">a server, a browser, or both</text>
+<rect class="component" x="250" y="690" width="480" height="104" rx="10"/>
+<text class="name small on-light" x="490.0" y="720">pagemark-core</text>
+<text class="type on-light" x="490.0" y="738">[Component: no dependencies]</text>
+<text class="text on-light" x="490.0" y="760">The reading format. Find a quote, locate, compare, paragraphs.</text>
 <path class="rel" d="M205,152 V202" marker-end="url(#arrow)"/>
 <text class="label" x="217" y="182">Wraps each as a hook</text>
 <path class="rel" d="M205,308 V358" marker-end="url(#arrow)"/>
 <text class="label" x="217" y="338">Makes marks for</text>
-<path class="rel" d="M205,464 L330,528" marker-end="url(#arrow)"/>
-<text class="label" x="322" y="519">Places boxes from</text>
+<path class="rel" d="M130,464 V742 H248" marker-end="url(#arrow)"/>
+<text class="label" x="142" y="600">Places boxes from</text>
+<path class="rel" d="M350,256 H369 V538" marker-end="url(#arrow)"/>
+<text class="label" x="360" y="486" text-anchor="end">Reads documents from</text>
+<path class="rel" d="M430,100 H399 V538" marker-end="url(#arrow)"/>
+<text class="label" x="411" y="526">Is one of its sources</text>
+<path class="rel" d="M385,644 V688" marker-end="url(#arrow)"/>
+<text class="label" x="397" y="672">Uses its format</text>
 <path class="rel" d="M552,152 V202" marker-end="url(#arrow)"/>
 <text class="label" x="540" y="182" text-anchor="end">Runs in a worker</text>
 <path class="rel" d="M760,152 L650,202" marker-end="url(#arrow)"/>
@@ -129,6 +140,6 @@
 <text class="label" x="578" y="340" text-anchor="end">Implements PdfEngine</text>
 <path class="rel" d="M830,308 L742,358" marker-end="url(#arrow)"/>
 <text class="label" x="804" y="340">Implements OcrEngine</text>
-<path class="rel" d="M670,464 L620,528" marker-end="url(#arrow)"/>
-<text class="label" x="640" y="519">Builds readings in its format</text>
+<path class="rel" d="M700,464 V688" marker-end="url(#arrow)"/>
+<text class="label" x="712" y="600">Builds readings in its format</text>
 </svg>

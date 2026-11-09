@@ -1,10 +1,11 @@
 import { paragraphChangeOf, paragraphNote, type Side } from "pagemark-behaviours";
 import type { Box, Reading } from "pagemark-core";
-import { PagemarkAttachment, PagemarkViewer, useLinkedViewers, useParagraphComparison } from "pagemark-react";
+import { serverSource } from "pagemark-document";
+import { PagemarkAttachment, PagemarkViewer, useLinkedViewers, useParagraphComparison, useSource } from "pagemark-react";
 import type { Viewer } from "pagemark-viewer";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { pageImageUrl, pageTileUrl } from "./api.ts";
+import { documentUrl } from "./api.ts";
 
 type Under = { side: Side; change: number; page: number; box: Box };
 
@@ -17,16 +18,16 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
 
   const beforePages = useMemo(() => before.pages.map(({ width, height }) => ({ width, height })), [before]);
   const afterPages = useMemo(() => after.pages.map(({ width, height }) => ({ width, height })), [after]);
-  const beforeUrl = useCallback((page: number, scale: number) => pageImageUrl(before.id, page, scale), [before.id]);
-  const afterUrl = useCallback((page: number, scale: number) => pageImageUrl(after.id, page, scale), [after.id]);
-  const beforeTileUrl = useCallback((page: number, scale: number, box: Box) => pageTileUrl(before.id, page, scale, box), [before.id]);
-  const afterTileUrl = useCallback((page: number, scale: number, box: Box) => pageTileUrl(after.id, page, scale, box), [after.id]);
+  const beforeSource = useSource(before.id, () => serverSource(documentUrl(before.id)));
+  const afterSource = useSource(after.id, () => serverSource(documentUrl(after.id)));
 
   const step = (by: number) => setActive((index) => (changes.length === 0 ? 0 : (index + by + changes.length) % changes.length));
   const hovered = under ? changes[under.change] : undefined;
 
   const pane = (side: Side) => {
     const marks = side === "before" ? marksBefore : marksAfter;
+    const source = side === "before" ? beforeSource : afterSource;
+    if (!source) return <div className="pane" />;
     return (
       <div className="pane">
         <p className="pane-title">
@@ -35,8 +36,8 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
         <PagemarkViewer
           className="viewer"
           pages={side === "before" ? beforePages : afterPages}
-          imageUrl={side === "before" ? beforeUrl : afterUrl}
-          tileUrl={side === "before" ? beforeTileUrl : afterTileUrl}
+          imageUrl={source.pageImage}
+          tileUrl={source.tile}
           marks={marks}
           focusedMarkId={focusOf(active, side)}
           onPointerMarks={(ids) => {

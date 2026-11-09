@@ -1,13 +1,9 @@
 import type { PageReading, Reading } from "pagemark-core";
+import { type DocumentSource, type Readable, writable } from "pagemark-document";
 import type { ViewerPage } from "pagemark-viewer";
 
-import { type Readable, writable } from "./store.ts";
-
-/** NOTE: where a document's reading comes from: its pages without words, and the words of a run of pages. */
-export type ReadingSource = {
-  outline(): Promise<Reading>;
-  pages(from: number, count: number): Promise<PageReading[]>;
-};
+/** NOTE: the part of a document source the words come from. */
+type WordsSource = Pick<DocumentSource, "outline" | "pages">;
 
 export type LoadedReading = {
   /** NOTE: the document with whatever words have arrived; a page whose words have not is there with none. */
@@ -39,7 +35,7 @@ export type LoadReadingOptions = {
  * NOTE: words on demand. The pages' sizes arrive first so they can be shown at once; the words of the first run of
  * pages follow, and the rest only when asked, so they never compete with the pictures on screen for a slow connection.
  */
-export function loadReading(source: ReadingSource, options: LoadReadingOptions = {}): ReadingLoader {
+export function loadReading(source: WordsSource, options: LoadReadingOptions = {}): ReadingLoader {
   const batch = options.batch ?? 10;
   const pollMs = options.pollMs ?? 300;
   const state = writable<LoadedReading>(EMPTY);

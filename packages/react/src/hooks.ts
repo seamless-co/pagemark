@@ -1,6 +1,5 @@
 import {
   comparisonMarks,
-  createPageSource,
   describeLine,
   hiddenMarks,
   hoveredLine,
@@ -9,15 +8,10 @@ import {
   linkViewers,
   type LoadedReading,
   loadReading,
-  type PageSource,
-  type PageSourceOptions,
-  type PageSourceState,
   paragraphMarkIds,
   paragraphMarks,
   quoteSearch,
-  type Readable,
   type ReadingLoader,
-  type ReadingSource,
   type Region,
   regionFromDrag,
   regionMarks,
@@ -32,8 +26,9 @@ import {
   type WordSelection,
 } from "pagemark-behaviours";
 import { compareParagraphs, compareReadings, hiddenRuns, type PageReading, type Reading } from "pagemark-core";
+import type { DocumentSource, Readable } from "pagemark-document";
 import type { PagePoint, Viewer, ViewerDrag } from "pagemark-viewer";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * NOTE: every hook here only binds a behaviour from `pagemark-behaviours` to React's state. None holds logic of its
@@ -54,7 +49,7 @@ const NOT_LOADED: LoadedReading = { reading: null, sizes: [], pagesLoaded: 0, is
  * `all` fetches every page's words at once, for a caller that needs the whole reading before anything else.
  * CONSTRAINT: `source` must keep its identity while the same document is open, since a new one starts over.
  */
-export function useReading(source: ReadingSource | null, options: { all?: boolean } = {}): LoadedReading & { loadRest: () => void } {
+export function useReading(source: Pick<DocumentSource, "outline" | "pages"> | null, options: { all?: boolean } = {}): LoadedReading & { loadRest: () => void } {
   const { all } = options;
   const [loader, setLoader] = useState<ReadingLoader | null>(null);
   useEffect(() => {
@@ -71,25 +66,25 @@ export function useReading(source: ReadingSource | null, options: { all?: boolea
   return { ...loaded, loadRest };
 }
 
-const ENGINE_OFF: PageSourceState = { engine: "off", error: null };
-
 /**
- * NOTE: who draws the pages. The source is null for the first moment after `options` change, so a viewer is shown only
- * once there is one.
- * CONSTRAINT: `options` must keep its identity while nothing about the document or the mode changes.
+ * NOTE: a document source made for `key` and closed when the key changes or the component goes. The key names what is
+ * open, as a document's id does, so a caller keeps no identity of its own. The source is null until it is made, and
+ * for a null key.
  */
-export function usePageSource(options: PageSourceOptions | null): { source: PageSource | null; engine: PageSourceState } {
-  const [source, setSource] = useState<PageSource | null>(null);
+export function useSource<S extends DocumentSource>(key: string | null, create: () => S): S | null {
+  const [source, setSource] = useState<S | null>(null);
+  const make = useRef(create);
+  make.current = create;
   useEffect(() => {
-    if (!options) return undefined;
-    const created = createPageSource(options);
+    if (key === null) return undefined;
+    const created = make.current();
     setSource(created);
     return () => {
-      created.stop();
+      created.close();
       setSource(null);
     };
-  }, [options]);
-  return { source, engine: useReadable(source, ENGINE_OFF) };
+  }, [key]);
+  return source;
 }
 
 /** NOTE: every place a quote occurs, the one in focus, and stepping between them. `resetKey` starts over, as for a new document. */

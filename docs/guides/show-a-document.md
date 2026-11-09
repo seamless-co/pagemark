@@ -18,26 +18,24 @@ at a place. It uses React first and shows the same thing with no framework at th
    import "pagemark/viewer.css";
    ```
 
-2. Say where the document's words come from. A reading source gives the outline, which is the reading without its
-   words, and the words of a run of pages.
+2. Make a source for the document. A source gives the words, the page images and the tiles. This one asks a
+   pagemark server.
 
    ```tsx
-   const source = useMemo(
-     () => ({
-       outline: () => fetch(`/api/documents/${id}`).then((answer) => answer.json()),
-       pages: (from: number, count: number) => fetch(`/api/documents/${id}/pages?from=${from}&count=${count}`).then((answer) => answer.json()),
-     }),
-     [id],
-   );
+   import { serverSource } from "pagemark/document";
+   import { PagemarkViewer, useReading, useSource } from "pagemark/react";
+
+   const source = useSource(id, () => serverSource(`/api/documents/${id}`));
    const { reading, sizes, loadRest } = useReading(source);
    ```
 
-3. Say where page images come from, and render the viewer.
+   `useSource` closes the source when `id` changes or the component goes.
+
+3. Render the viewer from the source.
 
    ```tsx
-   const imageUrl = useCallback((page: number, scale: number) => `/api/documents/${id}/pages/${page}/image?scale=${scale}`, [id]);
-
-   return <PagemarkViewer className="viewer" pages={sizes} imageUrl={imageUrl} onIdle={loadRest} />;
+   if (!source) return null;
+   return <PagemarkViewer className="viewer" pages={sizes} imageUrl={source.pageImage} tileUrl={source.tile} releaseImage={source.release} onIdle={loadRest} />;
    ```
 
 4. Give the viewer's element a height. The viewer fills the element it is given and scrolls inside it.
@@ -52,7 +50,7 @@ The pages appear as soon as the outline arrives, before any word does. `onIdle={
 the first ten pages once the pages on screen are sharp.
 
 > `pages`, `imageUrl` and `tileUrl` must keep their identity between renders. A new one builds the viewer again.
-> Keep them in `useMemo` and `useCallback`, as above.
+> A source from `useSource` and the `sizes` from `useReading` do. Keep a function of your own in `useCallback`.
 
 ## Keep the page sharp when zoomed far in
 
@@ -155,28 +153,32 @@ To zoom or scroll from your own controls, keep the viewer from `onViewer` and ca
 
 ## Choose who draws the pages
 
-To let the reader's browser draw the pages, or to start with the server and switch once the browser's engine has
-loaded, use the page source behaviour in place of your own `imageUrl`.
+To let the reader's browser draw the pages, make a browser source. To start with the server and switch once the
+browser's engine has loaded, hand both to a handover.
 
 ```tsx
-const options = useMemo(
-  () => ({
-    mode: "auto" as const,
-    serverUrl: (page: number, scale: number) => `/api/documents/${id}/pages/${page}/image?scale=${scale}`,
-    serverTileUrl,
-    openLocal: async () => openLocalPdf(await (await fetch(`/api/documents/${id}/file`)).arrayBuffer(), { wasmUrl }),
-  }),
-  [id],
-);
-const { source: pageSource } = usePageSource(options);
+import { browserSource } from "pagemark/browser";
+import { handoverSource, serverSource } from "pagemark/document";
 
-{pageSource ? (
-  <PagemarkViewer pages={sizes} imageUrl={pageSource.imageUrl} tileUrl={pageSource.tileUrl} releaseImage={pageSource.releaseImage} onIdle={pageSource.startLocal} />
-) : null}
+const url = `/api/documents/${id}`;
+const source = useSource(id, () =>
+  handoverSource(
+    serverSource(url),
+    browserSource(async () => (await fetch(`${url}/file`)).blob(), { wasmUrl }),
+  ),
+);
+const { sizes, loadRest } = useReading(source);
+const onIdle = useCallback(() => {
+  loadRest();
+  source?.start();
+}, [loadRest, source]);
+
+{source ? <PagemarkViewer pages={sizes} imageUrl={source.pageImage} tileUrl={source.tile} releaseImage={source.release} onIdle={onIdle} /> : null}
 ```
 
-In `auto` mode the engine loads only after `startLocal` is called, so it never competes with the first page.
-[How pages are drawn](../explanation/how-pages-are-drawn.md#who-draws) compares the three modes.
+The engine loads only after `start` is called, so it never competes with the first page. The words always come from
+the server, which has read the scans. [Sources](../reference/sources.md) lists every source, and
+[How pages are drawn](../explanation/how-pages-are-drawn.md#who-draws) compares them.
 
 ## Without React
 

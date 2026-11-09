@@ -2,16 +2,14 @@ import "pagemark-viewer/viewer.css";
 import "./app.css";
 
 import engineUrl from "@hyzyla/pdfium/pdfium.wasm?url";
-import { hiddenReason, type ReadingSource } from "pagemark-behaviours";
-import { type LocalPdf, localReading, openLocalPdf } from "pagemark-browser";
+import { hiddenReason } from "pagemark-behaviours";
+import { browserSource } from "pagemark-browser";
 import type { PageReading } from "pagemark-core";
-import { PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, useQuoteSearch, useReading, useSelectableText } from "pagemark-react";
+import { PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, useQuoteSearch, useReading, useSelectableText, useSource } from "pagemark-react";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 const NO_WORDS: ReadonlyArray<PageReading> = [];
-
-type Opened = { pdf: LocalPdf; name: string; source: ReadingSource };
 
 /**
  * NOTE: the whole library with no server behind it: the file a reader picks is opened, drawn, read, searched and
@@ -19,28 +17,21 @@ type Opened = { pdf: LocalPdf; name: string; source: ReadingSource };
  * files would build, and it is made only of what the packages export.
  */
 function LocalApp() {
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [opened, setOpened] = useState<File | null>(null);
   const [query, setQuery] = useState("");
   const [activeHidden, setActiveHidden] = useState<number | null>(null);
 
-  const open = useCallback(async (file: File | undefined) => {
+  const open = useCallback((file: File | undefined) => {
     if (!file) return;
-    setError(null);
     setQuery("");
     setActiveHidden(null);
-    try {
-      const pdf = await openLocalPdf(await file.arrayBuffer(), { wasmUrl: engineUrl });
-      setOpened({ pdf, name: file.name, source: localReading(pdf, { id: file.name, name: file.name }) });
-    } catch (problem) {
-      setOpened(null);
-      setError(problem instanceof Error ? problem.message : String(problem));
-    }
+    setOpened(file);
   }, []);
 
-  useEffect(() => () => opened?.pdf.close(), [opened]);
+  /** NOTE: a file is told from the last one by what a browser knows of it, so choosing the same file again opens nothing new. */
+  const source = useSource(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob(), { wasmUrl: engineUrl }));
 
-  const { reading, sizes, isComplete, loadRest } = useReading(opened?.source ?? null);
+  const { reading, sizes, isComplete, loadRest, error } = useReading(source);
   const words = reading?.status === "ready" ? reading.pages : NO_WORDS;
   const searching = useQuoteSearch(words, query, opened);
   const hovering = useHoverLine(words, opened);
@@ -83,16 +74,16 @@ function LocalApp() {
           <span className="spacer" />
           <span className="readout">{opened ? `${sizes.length} ${sizes.length === 1 ? "page" : "pages"}, read here` : ""}</span>
         </div>
-        {opened && sizes.length > 0 ? (
+        {opened && source && sizes.length > 0 ? (
           <PagemarkViewer
             key={opened.name}
             className="viewer"
             text={selectable}
             links={pageLinks}
             pages={sizes}
-            imageUrl={opened.pdf.imageUrl}
-            tileUrl={opened.pdf.tileUrl}
-            releaseImage={opened.pdf.releaseImage}
+            imageUrl={source.pageImage}
+            tileUrl={source.tile}
+            releaseImage={source.release}
             marks={searching.marks}
             focusedMarkId={focusedMarkId}
             layers={{ hidden: hiding.marks, hover: hovering.marks }}

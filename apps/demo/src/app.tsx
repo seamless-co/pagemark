@@ -1,17 +1,25 @@
-import { type DrawMode, HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, type PageSourceOptions, type ReadingSource, SEARCH_MARKS } from "pagemark-behaviours";
-import { openLocalPdf } from "pagemark-browser";
+import { HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, SEARCH_MARKS } from "pagemark-behaviours";
+import { browserSource } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
-import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, usePageSource, useQuoteSearch, useReading, useRegion, useSelectableText, useSelection } from "pagemark-react";
+import { type DocumentSource, type Handover, type HandoverSource, handoverSource, serverSource, splitSource } from "pagemark-document";
+import { PagemarkAttachment, PagemarkViewer, useHiddenWords, useHoverLine, usePageLinks, useQuoteSearch, useReadable, useReading, useRegion, useSelectableText, useSelection, useSource } from "pagemark-react";
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getOutline, getPageReadings, getReading, listDocuments, pageImageUrl, pageTileUrl, uploadDocument } from "./api.ts";
+import { documentUrl, getReading, listDocuments, uploadDocument } from "./api.ts";
 import { CompareView } from "./compare.tsx";
 
 const NO_MARKS: ViewerMark[] = [];
 const NO_WORDS: ReadonlyArray<PageReading> = [];
 const QUOTE_MARKS = "quote";
+/** NOTE: who turns the pages into pictures: the server, this browser, or the server until this browser's engine has arrived. */
+type DrawMode = "server" | "browser" | "auto";
 const DRAW_MODES: ReadonlyArray<DrawMode> = ["server", "browser", "auto"];
+const NOT_HANDED_OVER: Handover = { second: "waiting", error: null };
+
+function isHandover(source: DocumentSource): source is HandoverSource {
+  return "start" in source;
+}
 const ENGINE_URL = "/api/engine/pdfium.wasm";
 
 /** NOTE: `text` leaves a drag over words to the browser, which selects them; the other two report the drag to the page's own behaviours. */
@@ -69,11 +77,8 @@ export function App() {
 
   useEffect(refreshDocuments, [refreshDocuments]);
 
-  const readingSource = useMemo<ReadingSource | null>(
-    () => (activeId ? { outline: () => getOutline(activeId), pages: (from, count) => getPageReadings(activeId, from, count) } : null),
-    [activeId],
-  );
-  const { reading, sizes, isComplete: isAllRead, error: readingError, loadRest } = useReading(readingSource);
+  const server = useSource(activeId, () => serverSource(documentUrl(activeId ?? "")));
+  const { reading, sizes, isComplete: isAllRead, error: readingError, loadRest } = useReading(server);
   const ready = reading?.status === "ready" ? reading : null;
   const readingId = ready?.id;
   const words = ready ? ready.pages : NO_WORDS;
@@ -129,19 +134,19 @@ export function App() {
   );
 
   const isPdf = ready?.kind === "pdf";
-  const sourceOptions = useMemo<PageSourceOptions | null>(
-    () =>
-      readingId
-        ? {
-            mode: isPdf ? drawMode : "server",
-            serverUrl: (page, scale) => pageImageUrl(readingId, page, scale),
-            serverTileUrl: (page, scale, box) => pageTileUrl(readingId, page, scale, box),
-            openLocal: async () => openLocalPdf(await (await fetch(`/api/documents/${readingId}/file`)).arrayBuffer(), { wasmUrl: ENGINE_URL }),
-          }
-        : null,
-    [readingId, isPdf, drawMode],
-  );
-  const { source: pageSource, engine } = usePageSource(sourceOptions);
+  /** NOTE: the words always come from the server, which has read the scans; only a PDF's pictures can be this browser's. */
+  const drawnHere = readingId && isPdf && drawMode !== "server" ? `${readingId} ${drawMode}` : null;
+  const local = useSource(drawnHere, (): DocumentSource | HandoverSource => {
+    const url = documentUrl(readingId ?? "");
+    const browser = browserSource(async () => (await fetch(`${url}/file`)).blob(), { wasmUrl: ENGINE_URL });
+    if (drawMode === "auto") return handoverSource(serverSource(url), browser);
+    browser.outline().catch((problem: Error) => setError(`This browser could not draw the pages itself: ${problem.message}`));
+    return splitSource({ words: serverSource(url), pictures: browser });
+  });
+  const pictures = drawnHere === null ? server : local;
+  const handover = local && isHandover(local) ? local : null;
+  const engine = useReadable(handover?.state ?? null, NOT_HANDED_OVER);
+  const isDrawnHere = drawnHere !== null && (handover === null || engine.second === "ready");
 
   useEffect(() => {
     if (engine.error) setError(`This browser could not draw the pages itself: ${engine.error}`);
@@ -150,9 +155,9 @@ export function App() {
   /** NOTE: once the pages on screen are sharp, the rest may load: the remaining words, the thumbnails, and this browser's engine. */
   const onIdle = useCallback(() => {
     loadRest();
-    pageSource?.startLocal();
+    handover?.start();
     setIsSettled(true);
-  }, [loadRest, pageSource]);
+  }, [loadRest, handover]);
 
   const searching = useQuoteSearch(words, query, readingId);
   const hovering = useHoverLine(words, readingId);
@@ -334,7 +339,7 @@ export function App() {
                 <li key={page.index}>
                   <button type="button" aria-current={page.index === pageInView} onClick={() => viewer.current?.goToPage(page.index)}>
                     <img
-                      src={isSettled ? pageImageUrl(ready.id, page.index, 0.5) : undefined}
+                      src={isSettled ? `${documentUrl(ready.id)}/pages/${page.index}/image?scale=0.5` : undefined}
                       alt=""
                       loading="lazy"
                       style={{ aspectRatio: `${page.width} / ${page.height}` }}
@@ -397,7 +402,7 @@ export function App() {
           </select>
           <select
             aria-label="Who draws the pages"
-            title={engine.engine === "ready" ? "This browser is drawing the pages" : engine.engine === "loading" ? "Loading the engine…" : "The server is drawing the pages"}
+            title={isDrawnHere ? "This browser is drawing the pages" : engine.second === "opening" ? "Loading the engine…" : "The server is drawing the pages"}
             value={drawMode}
             disabled={!ready}
             onChange={(event) => {
@@ -434,13 +439,13 @@ export function App() {
           </button>
         </div>
 
-        {ready && pageSource ? (
+        {ready && pictures ? (
           <PagemarkViewer
             className={mode === "region" ? "viewer is-region" : "viewer"}
             pages={sizes}
-            imageUrl={pageSource.imageUrl}
-            tileUrl={pageSource.tileUrl}
-            releaseImage={pageSource.releaseImage}
+            imageUrl={pictures.pageImage}
+            tileUrl={pictures.tile}
+            releaseImage={pictures.release}
             marks={marks}
             layers={layers}
             focusedMarkId={focusedMarkId}

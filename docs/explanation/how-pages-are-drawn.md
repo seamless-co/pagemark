@@ -11,16 +11,17 @@ The viewer calls two functions the application gives it:
 - `imageUrl(page, scale, signal)` for a whole page drawn at `scale` pixels for each page unit.
 - `tileUrl(page, scale, box, signal)` for one box of a page drawn at exactly `scale`.
 
-Either can be answered by the server, which draws the page and sends it, or by the browser engine, which draws it
-in the reader's own browser. The page source behaviour chooses between them:
+Both are answered by the document's source. A source draws on the server, which sends the page, or with the browser
+engine, in the reader's own browser:
 
-| Mode | Page images come from | Good for |
+| Source | Page images come from | Good for |
 |---|---|---|
-| `server` | The server | A first visit, scans, and a browser that should fetch no engine |
-| `browser` | The browser engine, once it has loaded | Long digital PDFs. After the file itself, no page costs a download. |
-| `auto` | The server until the engine has loaded in the background, then the browser | A first visit that turns into a long read |
+| `serverSource` | The server | A first visit, scans, and a browser that should fetch no engine |
+| `browserSource` | The browser engine, once it has loaded | Long digital PDFs. After the file itself, no page costs a download. |
+| `handoverSource` | The server until the engine has loaded in the background, then the browser | A first visit that turns into a long read |
 
-Words and their boxes come from the same reading in every mode, so marks land in the same place whoever draws.
+Words and their boxes come from one reading whoever draws, so marks land in the same place. [Sources](../reference/sources.md)
+lists each source and what it needs.
 
 ## Small first, then sharp
 
@@ -43,7 +44,7 @@ screen of density 2, would be 124 megapixels. No browser should hold that for ev
 So the viewer holds a whole page only up to 6 megapixels. Past that, it lays tiles over the part of the page that is
 on screen. A tile is a square of 512 pixels: one box of the page, drawn at the scale the zoom needs.
 
-![When a reader zooms far in, the viewer asks the page source for the whole page at a modest scale and then for one tile for each part of the page under the pane. The page source has the server or the browser engine draw each box. When the reader scrolls, the viewer gives back the tiles left behind and asks for the next.](../assets/zoom-sequence.svg)
+![When a reader zooms far in, the viewer asks the document source for the whole page at a modest scale and then for one tile for each part of the page under the pane. The page source has the server or the browser engine draw each box. When the reader scrolls, the viewer gives back the tiles left behind and asks for the next.](../assets/zoom-sequence.svg)
 
 - Tiles nearest the middle of the pane are fetched first.
 - Tiles the pane has left are given back. One ring of tiles around the pane is kept, so a short move back needs no
@@ -67,7 +68,7 @@ then asks for nothing sharper. The words-on-demand behaviour sets it from the re
 
 ## Related
 
-- [Show a document](../guides/show-a-document.md) wires a viewer to a page source.
+- [Show a document](../guides/show-a-document.md) wires a viewer to a source.
 - [Viewer](../reference/viewer.md) lists every option, including `scales`, `tileUrl` and `sharpest`.
 - [Performance](../reference/performance.md) gives the cost of an image and of a tile.
 - Return to the [documentation map](../../README.md#documentation).

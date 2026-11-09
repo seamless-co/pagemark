@@ -193,6 +193,9 @@ importers:
       pagemark-core:
         specifier: workspace:*
         version: link:../../packages/core
+      pagemark-document:
+        specifier: workspace:*
+        version: link:../../packages/document
       pagemark-react:
         specifier: workspace:*
         version: link:../../packages/react
@@ -224,6 +227,9 @@ importers:
       pagemark-core:
         specifier: workspace:*
         version: link:../core
+      pagemark-document:
+        specifier: workspace:*
+        version: link:../document
       pagemark-viewer:
         specifier: workspace:*
         version: link:../viewer
@@ -233,6 +239,9 @@ importers:
       pagemark-core:
         specifier: workspace:*
         version: link:../core
+      pagemark-document:
+        specifier: workspace:*
+        version: link:../document
       pagemark-engine:
         specifier: workspace:*
         version: link:../engine
@@ -241,6 +250,12 @@ importers:
         version: link:../reader
 
   packages/core: {}
+
+  packages/document:
+    dependencies:
+      pagemark-core:
+        specifier: workspace:*
+        version: link:../core
 
   packages/engine:
     dependencies:
@@ -271,6 +286,9 @@ importers:
       pagemark-core:
         specifier: workspace:*
         version: link:../core
+      pagemark-document:
+        specifier: workspace:*
+        version: link:../document
       pagemark-viewer:
         specifier: workspace:*
         version: link:../viewer

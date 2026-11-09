@@ -9,7 +9,7 @@ browser, on a server, or both.
 
 ## The packages
 
-![On the screen side, pagemark-react wraps pagemark-behaviours, which makes marks for pagemark-viewer, which places boxes from pagemark-core. On the reading side, pagemark-browser and pagemark-server run pagemark-engine, the server also uses pagemark-ocr-tesseract, both implement shapes owned by pagemark-reader, and the reader builds readings in the core's format.](../assets/packages.svg)
+![On the screen side, pagemark-react wraps pagemark-behaviours, which makes marks for pagemark-viewer, which places boxes from pagemark-core. The behaviours read documents from pagemark-document, and pagemark-browser is one of its sources. On the reading side, pagemark-browser and pagemark-server run pagemark-engine, the server also uses pagemark-ocr-tesseract, both implement shapes owned by pagemark-reader, and the reader builds readings in the core's format.](../assets/packages.svg)
 
 A package may use the packages further down its own column, and nothing else. The arrows show the dependency each
 package exists for.
@@ -21,9 +21,10 @@ package exists for.
 | `pagemark-engine` | PDFium behind the reader's `PdfEngine` shape. It runs in the caller's thread, or with `pagemark-engine/isolated` in a thread of its own. |
 | `pagemark-ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape. |
 | `pagemark-server` | The HTTP API, and `createDocuments`, which reads each upload and keeps readings and page images in a store. |
-| `pagemark-browser` | A worker that draws a PDF's pages and reads its text layer in the reader's own browser. |
+| `pagemark-document` | The shape of a document's source, and the sources that need no engine: a server, a split between two sources, and a handover from one to another. |
+| `pagemark-browser` | The source that draws a PDF's pages and reads its text layer in the reader's own browser, in a worker. |
 | `pagemark-viewer` | The viewer: page images, tiles, selectable text, links, marks, attachments, zoom and pointer. |
-| `pagemark-behaviours` | What a screen does with a reading: search, hover, selection, comparison, words on demand, who draws the pages. |
+| `pagemark-behaviours` | What a screen does with a reading: search, hover, selection, comparison, words on demand. |
 | `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour. |
 
 `apps/demo` is an application built from the hooks. Only an application chooses implementations:
@@ -55,10 +56,11 @@ its callers. Refer to [Extend pagemark](../guides/extend-pagemark.md) to write a
 | OCR | Its own package behind `OcrEngine`. Tesseract is what an application wires in. | It is megabytes in size, and a caller may already have its own. |
 | Converter, for Word files and others | A `Converter` shape the reader calls first. No implementation ships. | It needs a system install, and its output differs where fonts differ. |
 | Storage | A `Store` shape in the server. A local folder is what an application wires in. | Every deployment keeps files somewhere different. |
+| Where an open document comes from | A `DocumentSource` shape in `pagemark-document`. A server, the browser engine, or a mix is what an application wires in. | A screen should work the same with a server, without one, or with both. |
 
 ## The viewer's parts
 
-![An application builds the viewer and sets its text, links and marks. Pictures asks the page source for page images and tiles and asks the Viewport for the zoom. Text and links lay each page's words and links over it, and a link asks the Viewport to go to a page. Layers asks the Viewport where a place is. Pointer asks the Viewport for page points and asks Layers which marks are under a point.](../assets/viewer-parts.svg)
+![An application builds the viewer and sets its text, links and marks. Pictures asks the document source for page images and tiles and asks the Viewport for the zoom. Text and links lay each page's words and links over it, and a link asks the Viewport to go to a page. Layers asks the Viewport where a place is. Pointer asks the Viewport for page points and asks Layers which marks are under a point.](../assets/viewer-parts.svg)
 
 `createViewer` composes six parts over one stage, the scrolling pane with one element for each page. It is the only
 place that knows all six. The diagram draws Text and Links as one box, since both lay what the application hands
@@ -73,7 +75,7 @@ them over a page.
 | Layers | Marks by named layer, and attachments over or beside a place | Which marks are under a point |
 | Pointer | Hover, press and drag, told in page units | Nothing. It uses the viewport and the layers. |
 
-The viewer never fetches or draws a page itself. It asks the application's page source, so the same viewer works with
+The viewer never fetches or draws a page itself. It asks the document's source, so the same viewer works with
 a server, with the browser engine, or with both. [How pages are drawn](how-pages-are-drawn.md) explains what it asks
 for and when.
 
