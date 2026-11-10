@@ -1014,6 +1014,25 @@ await check("in a frame of its own, a reader selects and copies text, follows a 
   await page.waitForFunction((text) => document.querySelector("#line")?.textContent === text, lineText(second, word.line + 1), { timeout: 10_000 });
 });
 
+await check("let go of, the parts leave a frame's own elements as the frame made them", async (page) => {
+  await openFrame(page, "handbook-links.pdf");
+  await page.waitForSelector(".pm-word");
+  await page.fill("#quote", "handbook");
+  await page.waitForFunction(() => document.querySelector("#count")?.textContent === "1 of 3", undefined, { timeout: 15_000 });
+  await page.waitForSelector(".frame-label");
+  const left = () =>
+    page.evaluate(() => ({
+      added: document.querySelectorAll('#pane [class^="pm-"], #pane [class*=" pm-"], #pane .frame-label').length,
+      inPages: [...document.querySelectorAll(".frame-page")].map((node) => node.childElementCount),
+      styled: [document.querySelector<HTMLElement>("#pane"), ...document.querySelectorAll<HTMLElement>(".frame-page")].map(
+        (node) => [node?.style.position ?? "", node?.style.getPropertyValue("--pm-zoom") ?? ""].join("|"),
+      ),
+    }));
+  assert.ok((await left()).added > 20, "the parts had laid their layers, words, links, marks and the label over the frame");
+  await page.click("#close");
+  assert.deepEqual(await left(), { added: 0, inPages: [0, 0], styled: ["|", "|", "|"] }, "nothing the parts or the view added is left");
+});
+
 await check("a caller without a browser can find quotes, read a box, get a marked page image, compare and fetch words by page", async () => {
   const scan = ids.get("agreement-scan.pdf");
   const found = (await (await fetch(`${API}/api/documents/${scan}/find`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quotes: ["hourly rate", "not in this file"] }) })).json()) as Array<{ matches: Array<{ page: number; rects: Array<{ x: number; y: number; width: number; height: number }> }> }>;

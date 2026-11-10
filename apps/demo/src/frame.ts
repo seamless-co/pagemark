@@ -66,8 +66,8 @@ const links = createLinks(view);
 const attachments = createAttachments(view);
 const search = new Search(opened);
 const hover = new LineHover(opened);
-createPointer(view, { marksAt: marks.marksAt, onPointer: hover.onPointer });
-createPictures(view, { imageUrl: opened.pageImage, tileUrl: opened.tile, releaseImage: opened.release, onIdle: opened.whenIdle });
+const pointer = createPointer(view, { marksAt: marks.marksAt, onPointer: hover.onPointer });
+const pictures = createPictures(view, { imageUrl: opened.pageImage, tileUrl: opened.tile, releaseImage: opened.release, onIdle: opened.whenIdle });
 
 const showWords = () => {
   text.setText(textLines(opened.pages));
@@ -138,3 +138,10 @@ byId("fit").addEventListener("click", () => {
 new ResizeObserver(() => {
   if (isFitted) zoomTo(fitted());
 }).observe(pane);
+
+/** NOTE: letting go: each part takes away what it laid over the frame's pages, and the frame's own elements stay as the frame made them. */
+byId("close").addEventListener("click", () => {
+  for (const part of [pictures, pointer, attachments, marks, text, links, view]) part.destroy();
+  opened.close();
+  byId("count").textContent = "Closed";
+});
