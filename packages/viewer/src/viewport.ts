@@ -2,7 +2,8 @@ import type { Box } from "pagemark-core";
 
 import { clamp } from "./dom.ts";
 import type { Stage } from "./stage.ts";
-import type { PagePoint, ScreenBox } from "./types.ts";
+import type { ScreenBox } from "./types.ts";
+import type { View, ViewChange, ViewShift } from "./view.ts";
 
 const MIN_ZOOM = 0.15;
 const MAX_ZOOM = 8;
@@ -11,31 +12,13 @@ const COLUMN_PADDING = 24;
 /** NOTE: a move the viewer makes itself is over once no scroll has been heard for this long. */
 const OWN_MOVE_REST_MS = 200;
 
-export type ViewChange = "zoom" | "scroll" | "resize";
-
-/** NOTE: how far the pages moved under the pane, in page units, and whether a reader moved them. */
-export type ViewShift = { x: number; y: number; byReader: boolean };
-
 /**
- * NOTE: owns where the pages are: their layout, the zoom, the scroll position, and every conversion between a place
- * on a page and a position on the screen. The other parts ask it; none of them reads page offsets itself.
+ * NOTE: the view of pagemark's own viewer. It owns where the pages are: their layout, the zoom, the scroll position,
+ * and every conversion between a place on a page and a position on the screen. The parts ask it, as they would ask
+ * any view, and none of them reads page offsets itself.
  */
-export type Viewport = {
-  /** NOTE: screen pixels per page unit. */
-  readonly zoom: number;
-  /** NOTE: when the pane last scrolled, on the `performance.now()` clock. */
-  readonly lastScrollAt: number;
-  /** NOTE: the point of `page` under a screen position, which may lie outside the page's own box. */
-  pointOn(page: number, clientX: number, clientY: number): PagePoint | null;
-  /** NOTE: the page point under a screen position, or null when it is over no page. */
-  pointAt(clientX: number, clientY: number): PagePoint | null;
+export type Viewport = View & {
   toScreen(page: number, box: Box): ScreenBox | null;
-  /** NOTE: where a place sits inside the scrolled content, in pixels from its top-left corner. */
-  inContent(page: number, box: Box): Box | null;
-  /** NOTE: the part of the scrolled content the pane shows, in the same pixels as `inContent`. */
-  pane(): Box;
-  revealRect(page: number, rect: Box): void;
-  goToPage(page: number): void;
   zoomIn(): void;
   zoomOut(): void;
   zoomTo(zoom: number, anchor?: { x: number; y: number }): void;
@@ -43,15 +26,13 @@ export type Viewport = {
   /** NOTE: moves the pages under the pane by a distance in page units, at once. */
   moveBy(x: number, y: number): void;
   reportPageInView(): void;
-  /** NOTE: called after a zoom has been laid out, once per frame while scrolling, and after a resize that did not zoom. */
-  onChange(listener: (reason: ViewChange, shift: ViewShift) => void): void;
   destroy(): void;
 };
 
 export function createViewport(stage: Stage, options: { onPageInView?: (page: number) => void }): Viewport {
   const { scroll, pages } = stage;
   const widestPage = Math.max(1, ...pages.map((page) => page.size.width));
-  const listeners: Array<(reason: ViewChange, shift: ViewShift) => void> = [];
+  const listeners = new Set<(reason: ViewChange, shift: ViewShift) => void>();
   const STILL: ViewShift = { x: 0, y: 0, byReader: true };
   let zoom = 1;
   let isFitToWidth = true;
@@ -64,7 +45,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   let ownMoveTimer: ReturnType<typeof setTimeout> | undefined;
 
   const notify = (reason: ViewChange, shift: ViewShift = STILL) => {
-    for (const listener of listeners) listener(reason, shift);
+    for (const listener of [...listeners]) listener(reason, shift);
   };
 
   /** NOTE: a scroll the viewer starts itself, at once or gliding, is its own until the pane has come to rest. */
@@ -224,6 +205,9 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   layout();
 
   return {
+    pane: scroll,
+    floats: stage.floats,
+    pages,
     get zoom() {
       return zoom;
     },
@@ -242,7 +226,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       return { left: bounds.left - scroll.scrollLeft + place.x, top: bounds.top - scroll.scrollTop + place.y, width: place.width, height: place.height };
     },
 
-    pane: () => ({ x: scroll.scrollLeft, y: scroll.scrollTop, width: scroll.clientWidth, height: scroll.clientHeight }),
+    paneBox: () => ({ x: scroll.scrollLeft, y: scroll.scrollTop, width: scroll.clientWidth, height: scroll.clientHeight }),
 
     revealRect(index, rect) {
       const place = inContent(index, rect);
@@ -289,10 +273,14 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     },
 
     onChange(listener) {
-      listeners.push(listener);
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
 
     destroy() {
+      listeners.clear();
       cancelAnimationFrame(scrollFrame);
       clearTimeout(ownMoveTimer);
       resizeObserver.disconnect();

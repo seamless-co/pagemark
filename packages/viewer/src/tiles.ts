@@ -1,10 +1,9 @@
 import type { Box } from "pagemark-core";
 
-import { element } from "./dom.ts";
-import type { Stage } from "./stage.ts";
+import { pageLayer } from "./page-layers.ts";
 import { TILE_PIXELS, type Tile, tileScale, tilesOver } from "./tile-grid.ts";
 import type { ViewerOptions } from "./types.ts";
-import type { Viewport } from "./viewport.ts";
+import type { View } from "./view.ts";
 
 const MAX_TILE_LOADS = 6;
 const MAX_LOAD_FAILURES = 2;
@@ -43,7 +42,7 @@ function overlaps(first: Box, second: Box): boolean {
   return first.x < second.x + second.width && second.x < first.x + first.width && first.y < second.y + second.height && second.y < first.y + first.height;
 }
 
-export function createTiles(stage: Stage, viewport: Viewport, options: TileOptions): Tiles {
+export function createTiles(view: View, options: TileOptions): Tiles {
   const held = new Map<string, Held>();
   const layers = new Map<number, HTMLDivElement>();
   let needs = new Map<number, Need>();
@@ -51,26 +50,25 @@ export function createTiles(stage: Stage, viewport: Viewport, options: TileOptio
 
   /** NOTE: the part of a page inside the pane, in page units, or null when none of it is. */
   const viewOf = (index: number): Box | null => {
-    const page = stage.pages[index];
-    const place = page ? viewport.inContent(index, { x: 0, y: 0, width: page.size.width, height: page.size.height }) : null;
+    const page = view.pages[index];
+    const place = page ? view.inContent(index, { x: 0, y: 0, width: page.size.width, height: page.size.height }) : null;
     if (!place) return null;
-    const pane = viewport.pane();
+    const pane = view.paneBox();
     const left = Math.max(pane.x, place.x);
     const top = Math.max(pane.y, place.y);
     const right = Math.min(pane.x + pane.width, place.x + place.width);
     const bottom = Math.min(pane.y + pane.height, place.y + place.height);
     if (right <= left || bottom <= top) return null;
-    const { zoom } = viewport;
+    const { zoom } = view;
     return { x: (left - place.x) / zoom, y: (top - place.y) / zoom, width: (right - left) / zoom, height: (bottom - top) / zoom };
   };
 
   const layerOf = (index: number): HTMLDivElement | null => {
-    const page = stage.pages[index];
+    const page = view.pages[index];
     if (!page) return null;
     const known = layers.get(index);
     if (known) return known;
-    const layer = element("pm-tiles");
-    page.node.insertBefore(layer, page.text);
+    const layer = pageLayer(page, "tiles");
     layers.set(index, layer);
     return layer;
   };
@@ -112,7 +110,7 @@ export function createTiles(stage: Stage, viewport: Viewport, options: TileOptio
   };
 
   const show = (tile: Held, image: HTMLImageElement, url: string) => {
-    const page = stage.pages[tile.page];
+    const page = view.pages[tile.page];
     const layer = layerOf(tile.page);
     if (!page || !layer) return;
     const { box } = tile.tile;
@@ -137,7 +135,7 @@ export function createTiles(stage: Stage, viewport: Viewport, options: TileOptio
       const need = needs.get(tile.page);
       if (tile.image || tile.load || tile.failures >= MAX_LOAD_FAILURES || !need?.keys.has(tile.key)) continue;
       const { box } = tile.tile;
-      const apart = Math.hypot(box.x + box.width / 2 - need.middle.x, box.y + box.height / 2 - need.middle.y) * viewport.zoom;
+      const apart = Math.hypot(box.x + box.width / 2 - need.middle.x, box.y + box.height / 2 - need.middle.y) * view.zoom;
       if (apart < least) {
         least = apart;
         nearest = tile;
@@ -179,15 +177,15 @@ export function createTiles(stage: Stage, viewport: Viewport, options: TileOptio
     cover(pages, needed, heldScale) {
       needs = new Map();
       for (const index of pages) {
-        const page = stage.pages[index];
-        const view = page ? viewOf(index) : null;
-        if (!page || !view) continue;
+        const page = view.pages[index];
+        const shown = page ? viewOf(index) : null;
+        if (!page || !shown) continue;
         const sharpest = page.size.sharpest ?? Number.POSITIVE_INFINITY;
         if (heldScale(index) >= Math.min(needed, sharpest) - SAME) continue;
         const scale = tileScale(needed, sharpest);
         const margin = (TILE_PIXELS / scale) * KEPT_AROUND;
         const keys = new Set<string>();
-        for (const tile of tilesOver(page.size, scale, view)) {
+        for (const tile of tilesOver(page.size, scale, shown)) {
           const key = `${index}/${scale}/${tile.column}/${tile.row}`;
           keys.add(key);
           if (!held.has(key)) held.set(key, { key, page: index, scale, tile, image: null, url: null, load: null, failures: 0 });
@@ -195,8 +193,8 @@ export function createTiles(stage: Stage, viewport: Viewport, options: TileOptio
         needs.set(index, {
           scale,
           keys,
-          around: { x: view.x - margin, y: view.y - margin, width: view.width + margin * 2, height: view.height + margin * 2 },
-          middle: { x: view.x + view.width / 2, y: view.y + view.height / 2 },
+          around: { x: shown.x - margin, y: shown.y - margin, width: shown.width + margin * 2, height: shown.height + margin * 2 },
+          middle: { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2 },
         });
       }
       for (const tile of [...held.values()]) {

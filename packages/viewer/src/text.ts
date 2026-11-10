@@ -1,6 +1,7 @@
-import type { Stage, StagePage } from "./stage.ts";
+import { pageFinder, pageLayer } from "./page-layers.ts";
 import { type TextPoint, textBetween } from "./text-between.ts";
 import type { ViewerTextLine } from "./types.ts";
+import type { Part, View, ViewPage } from "./view.ts";
 
 /** NOTE: how far past the pane a page keeps its words, so a selection can run on while the pages scroll under it. */
 const KEPT_AROUND = "100% 0px";
@@ -17,14 +18,19 @@ type PagesText = ReadonlyArray<ReadonlyArray<ViewerTextLine> | undefined>;
  * CONSTRAINT: only words take the pointer. Were the layer to take it too, a drag through a gap between lines or a
  * margin would jump the selection to the page's first or last word.
  */
-export type Text = {
+export type SelectableText = Part & {
+  /**
+   * NOTE: gives the pages text a reader can select and copy as on any web page, and a screen reader can read: one
+   * list of lines for each page, in page order. A page left out, or `null` for all of them, has none.
+   */
   setText(text: PagesText | null): void;
-  destroy(): void;
 };
 
-export function createText(stage: Stage): Text {
+export function createText(view: View): SelectableText {
   let text: PagesText = [];
   const drawn = new Map<number, ReadonlyArray<ViewerTextLine>>();
+  const layers = new Map<number, HTMLDivElement>();
+  const pageIn = pageFinder(view.pages);
   const near = new Set<number>();
   const widths = new Map<string, number>();
   const context = document.createElement("canvas").getContext("2d");
@@ -40,14 +46,23 @@ export function createText(stage: Stage): Text {
     return width;
   };
 
+  const layerOf = (page: ViewPage) => {
+    let layer = layers.get(page.index);
+    if (!layer) {
+      layer = pageLayer(page, "text");
+      layers.set(page.index, layer);
+    }
+    return layer;
+  };
+
   const clear = (index: number) => {
     if (!drawn.has(index)) return;
-    stage.pages[index]?.text.replaceChildren();
+    layers.get(index)?.replaceChildren();
     drawn.delete(index);
   };
 
   const draw = (index: number) => {
-    const page = stage.pages[index];
+    const page = view.pages[index];
     const lines = text[index];
     if (!page || !lines || lines.length === 0) {
       clear(index);
@@ -72,13 +87,15 @@ export function createText(stage: Stage): Text {
       });
       nodes.push(document.createElement("br"));
     });
-    page.text.replaceChildren(...nodes);
+    layerOf(page).replaceChildren(...nodes);
     drawn.set(index, lines);
   };
 
-  const pageOf = (node: Node | null): StagePage | null => {
+  /** NOTE: the page whose text holds a node, or null for a node anywhere else, in a page's own content included. */
+  const pageOf = (node: Node | null): ViewPage | null => {
     const layer = (node instanceof Element ? node : node?.parentElement)?.closest(".pm-text");
-    return stage.pages.find((page) => page.text === layer) ?? null;
+    const page = layer ? pageIn(layer) : null;
+    return page && layers.get(page.index) === layer ? page : null;
   };
 
   /**
@@ -87,7 +104,7 @@ export function createText(stage: Stage): Text {
    */
   const holdsSelectionEnd = (index: number) => {
     const selection = document.getSelection();
-    const layer = stage.pages[index]?.text;
+    const layer = layers.get(index);
     if (!selection || !layer) return false;
     return layer.contains(selection.anchorNode) || layer.contains(selection.focusNode);
   };
@@ -100,15 +117,16 @@ export function createText(stage: Stage): Text {
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        const index = Number((entry.target as HTMLElement).dataset.page);
-        if (entry.isIntersecting) near.add(index);
-        else near.delete(index);
-        sync(index);
+        const page = pageIn(entry.target);
+        if (!page) continue;
+        if (entry.isIntersecting) near.add(page.index);
+        else near.delete(page.index);
+        sync(page.index);
       }
     },
-    { root: stage.scroll, rootMargin: KEPT_AROUND },
+    { root: view.pane, rootMargin: KEPT_AROUND },
   );
-  for (const page of stage.pages) observer.observe(page.node);
+  for (const page of view.pages) observer.observe(page.node);
 
   const onSelectionChange = () => {
     for (const index of [...drawn.keys()]) if (!near.has(index)) sync(index);
@@ -121,9 +139,9 @@ export function createText(stage: Stage): Text {
     if (selection && !selection.isCollapsed && pageOf(selection.anchorNode) && pageOf(selection.focusNode)) selection.removeAllRanges();
   };
 
-  const wordsOf = (page: StagePage) => [...page.text.querySelectorAll<HTMLElement>(".pm-word")];
+  const wordsOf = (page: ViewPage) => [...(layers.get(page.index)?.querySelectorAll<HTMLElement>(".pm-word") ?? [])];
 
-  const pointAt = (page: StagePage, node: HTMLElement, offset: number): TextPoint => ({
+  const pointAt = (page: ViewPage, node: HTMLElement, offset: number): TextPoint => ({
     page: page.index,
     line: Number(node.dataset.line),
     word: Number(node.dataset.word),
@@ -157,8 +175,8 @@ export function createText(stage: Stage): Text {
   };
 
   document.addEventListener("selectionchange", onSelectionChange);
-  stage.scroll.addEventListener("pointerdown", onDown);
-  stage.scroll.addEventListener("copy", onCopy);
+  view.pane.addEventListener("pointerdown", onDown);
+  view.pane.addEventListener("copy", onCopy);
 
   return {
     setText(next) {
@@ -170,8 +188,11 @@ export function createText(stage: Stage): Text {
     destroy() {
       observer.disconnect();
       document.removeEventListener("selectionchange", onSelectionChange);
-      stage.scroll.removeEventListener("pointerdown", onDown);
-      stage.scroll.removeEventListener("copy", onCopy);
+      view.pane.removeEventListener("pointerdown", onDown);
+      view.pane.removeEventListener("copy", onCopy);
+      for (const layer of layers.values()) layer.remove();
+      layers.clear();
+      drawn.clear();
     },
   };
 }

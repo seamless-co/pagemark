@@ -1,9 +1,9 @@
 import { safeLinkUrl } from "pagemark-core";
 
-import { element, placeOver } from "./dom.ts";
-import type { Stage } from "./stage.ts";
+import { placeOver } from "./dom.ts";
+import { pageLayer } from "./page-layers.ts";
 import type { ViewerLink } from "./types.ts";
-import type { Viewport } from "./viewport.ts";
+import type { Part, View } from "./view.ts";
 
 /**
  * NOTE: owns the links over the pages. Each is an anchor of the page it lies on, so the browser itself opens it, a
@@ -11,22 +11,24 @@ import type { Viewport } from "./viewport.ts";
  * CONSTRAINT: an address is checked here as well as where the reading was made, since the links come from the caller
  * and the caller may have them from anywhere. One that fails is not drawn.
  */
-export type Links = {
+export type Links = Part & {
+  /**
+   * NOTE: lays links over the pages. One with an address opens it in a new tab, and only when the address is a web,
+   * mail or telephone address; one to a page goes there.
+   */
   setLinks(links: ReadonlyArray<ViewerLink>): void;
-  destroy(): void;
 };
 
-export function createLinks(stage: Stage, viewport: Viewport): Links {
+export function createLinks(view: View): Links {
   const hosts = new Map<number, HTMLDivElement>();
 
   const hostOf = (index: number) => {
-    const page = stage.pages[index];
+    const page = view.pages[index];
     if (!page) return null;
     let host = hosts.get(index);
     if (!host) {
-      host = element("pm-links");
+      host = pageLayer(page, "links");
       hosts.set(index, host);
-      page.node.insertBefore(host, page.marks);
     }
     return host;
   };
@@ -35,7 +37,7 @@ export function createLinks(stage: Stage, viewport: Viewport): Links {
     setLinks(links) {
       for (const host of hosts.values()) host.replaceChildren();
       for (const link of links) {
-        const page = stage.pages[link.page];
+        const page = view.pages[link.page];
         const host = hostOf(link.page);
         if (!page || !host) continue;
         const anchor = document.createElement("a");
@@ -50,12 +52,12 @@ export function createLinks(stage: Stage, viewport: Viewport): Links {
           anchor.setAttribute("aria-label", link.label ?? url);
         } else {
           const to = link.toPage;
-          if (!stage.pages[to]) continue;
+          if (!view.pages[to]) continue;
           anchor.href = `#page-${to + 1}`;
           anchor.setAttribute("aria-label", link.label ?? `Page ${to + 1}`);
           anchor.addEventListener("click", (event) => {
             event.preventDefault();
-            viewport.goToPage(to);
+            view.goToPage(to);
           });
         }
         placeOver(anchor, link.box, page.size);

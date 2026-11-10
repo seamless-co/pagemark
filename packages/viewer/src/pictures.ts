@@ -1,8 +1,8 @@
-import type { Stage } from "./stage.ts";
+import { pageFinder } from "./page-layers.ts";
 import { heldScale } from "./tile-grid.ts";
 import { createTiles } from "./tiles.ts";
 import type { ViewerOptions } from "./types.ts";
-import type { Viewport } from "./viewport.ts";
+import type { Part, View } from "./view.ts";
 
 const DEFAULT_SCALES = [0.5, 1, 1.5, 2, 2.5, 3, 4, 6];
 /** NOTE: an image this share of the screen's own sharpness is drawn rather than the next size up, which costs far more bytes for a difference few can see. */
@@ -38,19 +38,16 @@ type Picture = {
  * neighbours, tiles over the part on screen once a whole picture cannot be sharp enough, and none for pages far away.
  * It asks the caller's `imageUrl` and `tileUrl` for every picture and never draws one itself.
  */
-export type Pictures = {
-  sharpen(): void;
-  sharpenSoon(): void;
-  destroy(): void;
-};
+export type Pictures = Part;
 
-type PictureOptions = Pick<ViewerOptions, "imageUrl" | "tileUrl" | "releaseImage" | "scales" | "onIdle">;
+export type PictureOptions = Pick<ViewerOptions, "imageUrl" | "tileUrl" | "releaseImage" | "scales" | "onIdle">;
 
-export function createPictures(stage: Stage, viewport: Viewport, options: PictureOptions): Pictures {
+export function createPictures(view: View, options: PictureOptions): Pictures {
   const { imageUrl, tileUrl } = options;
-  const tiles = tileUrl ? createTiles(stage, viewport, { tileUrl, releaseImage: options.releaseImage }) : null;
+  const tiles = tileUrl ? createTiles(view, { tileUrl, releaseImage: options.releaseImage }) : null;
   const scales = [...(options.scales ?? DEFAULT_SCALES)].sort((a, b) => a - b);
-  const pictures = stage.pages.map((page): Picture => {
+  const pageIn = pageFinder(view.pages);
+  const pictures = view.pages.map((page): Picture => {
     const image = document.createElement("img");
     image.className = "pm-image";
     image.alt = `Page ${page.index + 1}`;
@@ -68,13 +65,13 @@ export function createPictures(stage: Stage, viewport: Viewport, options: Pictur
   let knowsWhatIsOnScreen = false;
 
   /** NOTE: the pixels for each page unit the screen can show at this zoom. */
-  const neededScale = () => viewport.zoom * (window.devicePixelRatio || 1) * SHARPNESS_TOLERANCE;
+  const neededScale = () => view.zoom * (window.devicePixelRatio || 1) * SHARPNESS_TOLERANCE;
 
   const stepUpTo = (needed: number) => scales.find((scale) => scale >= needed - 0.01) ?? scales[scales.length - 1] ?? 1;
 
   /** NOTE: a page is asked for no sharper than it has detail to show, and, where tiles can be had, no larger than a whole picture is worth holding. */
   const targetScale = (index: number) => {
-    const size = stage.pages[index]?.size;
+    const size = view.pages[index]?.size;
     const wanted = stepUpTo(Math.min(neededScale(), size?.sharpest ?? Number.POSITIVE_INFINITY));
     const asked = visible.has(index) || wanted <= NEIGHBOUR_MAX_SCALE ? wanted : ([...scales].reverse().find((scale) => scale <= NEIGHBOUR_MAX_SCALE) ?? wanted);
     return tiles && size ? heldScale(scales, asked, size, MAX_WHOLE_PIXELS) : asked;
@@ -160,7 +157,7 @@ export function createPictures(stage: Stage, viewport: Viewport, options: Pictur
    */
   const sharpen = () => {
     for (const index of visible) askPreview(index);
-    if (performance.now() - viewport.lastScrollAt < SCROLL_REST_MS) {
+    if (performance.now() - view.lastScrollAt < SCROLL_REST_MS) {
       clearTimeout(sharpenTimer);
       sharpenTimer = setTimeout(sharpen, SCROLL_REST_MS);
       return;
@@ -217,28 +214,33 @@ export function createPictures(stage: Stage, viewport: Viewport, options: Pictur
       (entries) => {
         if (pages === visible) knowsWhatIsOnScreen = true;
         for (const entry of entries) {
-          const index = Number((entry.target as HTMLElement).dataset.page);
-          if (entry.isIntersecting) pages.add(index);
-          else if (pages.delete(index)) onLeave?.(index);
+          const page = pageIn(entry.target);
+          if (!page) continue;
+          if (entry.isIntersecting) pages.add(page.index);
+          else if (pages.delete(page.index)) onLeave?.(page.index);
         }
         sharpen();
       },
-      { root: stage.scroll, rootMargin },
+      { root: view.pane, rootMargin },
     );
-    for (const page of stage.pages) observer.observe(page.node);
+    for (const page of view.pages) observer.observe(page.node);
     return observer;
   };
   const observers = [watch(visible, "0px"), watch(near, "100% 0px"), watch(kept, "300% 0px", unload)];
 
+  /** NOTE: a scroll sharpens at once, since `sharpen` itself waits for the pane to rest. A zoom or a resize waits a moment, so several steps draw the last one only. */
+  const unwatch = view.onChange((reason) => {
+    if (reason === "scroll") {
+      sharpen();
+      return;
+    }
+    clearTimeout(sharpenTimer);
+    sharpenTimer = setTimeout(sharpen, SHARPEN_DELAY_MS);
+  });
+
   return {
-    sharpen,
-
-    sharpenSoon() {
-      clearTimeout(sharpenTimer);
-      sharpenTimer = setTimeout(sharpen, SHARPEN_DELAY_MS);
-    },
-
     destroy() {
+      unwatch();
       clearTimeout(sharpenTimer);
       tiles?.destroy();
       for (const observer of observers) observer.disconnect();
@@ -246,6 +248,7 @@ export function createPictures(stage: Stage, viewport: Viewport, options: Pictur
         picture.loads.abort();
         picture.sharpLoad?.abort();
         if (picture.url !== null) options.releaseImage?.(picture.url);
+        picture.image.remove();
       }
     },
   };

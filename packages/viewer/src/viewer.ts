@@ -1,5 +1,6 @@
-import { createLayers } from "./layers.ts";
+import { createAttachments } from "./attachments.ts";
 import { createLinks } from "./links.ts";
+import { createMarks } from "./marks.ts";
 import { createPictures } from "./pictures.ts";
 import { createPointer } from "./pointer.ts";
 import { createStage } from "./stage.ts";
@@ -10,53 +11,52 @@ import { createViewport } from "./viewport.ts";
 const DEFAULT_LAYER = "marks";
 
 /**
- * NOTE: the viewer is six parts over one stage, and this is the only place that knows all of them: the viewport says
- * where the pages are, pictures fills them, text lays their words over them for a reader to select, links lays the
- * file's links over them, layers draws over them, and the pointer reports what a reader does on them.
- * CONSTRAINT: the order the parts hear of a change is part of the behaviour: floats are placed before a caller is told
- * the view changed, and pictures are asked for last.
+ * NOTE: pagemark's own viewer is one view and six parts over it, and this is the only place that knows all of them.
+ * The view says where the pages are. Pictures fills them, text lays their words over them for a reader to select,
+ * links lays the file's links over them, marks and attachments draw over them, and the pointer reports what a reader
+ * does on them. Each part knows the view alone, so an application can make the same parts over a view of its own.
+ * CONSTRAINT: the parts hear of a change in the order they are made here, and that order is part of the behaviour:
+ * the pointer and the floats first, then the caller, and pictures are asked for last.
  */
 export function createViewer(container: HTMLElement, options: ViewerOptions): Viewer {
   const stage = createStage(container, options.pages);
-  const viewport = createViewport(stage, { onPageInView: (page) => options.onPageInView?.(page) });
-  const layers = createLayers(stage, viewport);
-  const text = createText(stage);
-  const links = createLinks(stage, viewport);
-  const pointer = createPointer(stage, viewport, layers, options);
-  const pictures = createPictures(stage, viewport, options);
-  const watchers = new Set<(move: ViewMove) => void>();
-
-  viewport.onChange((reason, shift) => {
-    if (reason === "scroll") pointer.report();
-    layers.placeFloats();
-    if (reason === "zoom") options.onZoom?.(viewport.zoom);
+  const view = createViewport(stage, { onPageInView: (page) => options.onPageInView?.(page) });
+  const marks = createMarks(view);
+  const text = createText(view);
+  const links = createLinks(view);
+  const pointer = createPointer(view, { ...options, marksAt: marks.marksAt });
+  const attachments = createAttachments(view);
+  view.onChange((reason) => {
+    if (reason === "zoom") options.onZoom?.(view.zoom);
     options.onViewChange?.();
-    if (reason === "zoom" || reason === "resize") pictures.sharpenSoon();
-    if (reason === "scroll") pictures.sharpen();
-    for (const watcher of watchers) watcher({ zoom: viewport.zoom, ...shift });
   });
-  options.onZoom?.(viewport.zoom);
-  viewport.reportPageInView();
+  const pictures = createPictures(view, options);
+  const watchers = new Set<(move: ViewMove) => void>();
+  view.onChange((_reason, shift) => {
+    for (const watcher of watchers) watcher({ zoom: view.zoom, ...shift });
+  });
+  options.onZoom?.(view.zoom);
+  view.reportPageInView();
 
   return {
     get zoom() {
-      return viewport.zoom;
+      return view.zoom;
     },
-    setLayer: layers.setLayer,
-    setMarks: (marks) => layers.setLayer(DEFAULT_LAYER, marks),
+    setLayer: marks.setLayer,
+    setMarks: (drawn) => marks.setLayer(DEFAULT_LAYER, drawn),
     setText: text.setText,
     setLinks: links.setLinks,
-    focusMark: layers.focusMark,
-    attach: layers.attach,
-    revealRect: viewport.revealRect,
-    toScreen: viewport.toScreen,
-    toPage: viewport.pointAt,
-    goToPage: viewport.goToPage,
-    zoomIn: viewport.zoomIn,
-    zoomOut: viewport.zoomOut,
-    zoomTo: viewport.zoomTo,
-    fitWidth: viewport.fitWidth,
-    moveBy: viewport.moveBy,
+    focusMark: marks.focusMark,
+    attach: attachments.attach,
+    revealRect: view.revealRect,
+    toScreen: view.toScreen,
+    toPage: view.pointAt,
+    goToPage: view.goToPage,
+    zoomIn: view.zoomIn,
+    zoomOut: view.zoomOut,
+    zoomTo: view.zoomTo,
+    fitWidth: view.fitWidth,
+    moveBy: view.moveBy,
     watchView(listener) {
       watchers.add(listener);
       return () => {
@@ -68,10 +68,11 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
       watchers.clear();
       pictures.destroy();
       pointer.destroy();
-      layers.destroy();
+      attachments.destroy();
+      marks.destroy();
       text.destroy();
       links.destroy();
-      viewport.destroy();
+      view.destroy();
       stage.destroy();
     },
   };
