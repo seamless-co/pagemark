@@ -1,0 +1,114 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: #e7e9ee;
+  background: #1c2029;
+}
+
+.frame {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+
+.frame-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #2c3240;
+}
+
+.frame-top input {
+  width: 260px;
+  padding: 6px 10px;
+  border: 1px solid #3a4254;
+  border-radius: 6px;
+  color: inherit;
+  background: #262b37;
+}
+
+.frame-count {
+  min-width: 70px;
+  color: #9aa3b5;
+}
+
+.frame-line {
+  overflow: hidden;
+  color: #9aa3b5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.frame-pane {
+  overflow: auto;
+  user-select: none;
+}
+
+.frame-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 28px 28px 96px;
+}
+
+.frame-page {
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+}
+
+.frame-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #3a4254;
+  border-radius: 999px;
+  background: #262b37;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  transform: translateX(-50%);
+}
+
+.frame-bar button {
+  min-width: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  font: inherit;
+  background: #353c4d;
+  cursor: pointer;
+}
+
+.frame-bar output {
+  min-width: 48px;
+  text-align: center;
+}
+
+.frame-page-number {
+  padding: 0 8px;
+  color: #9aa3b5;
+}
+
+.frame-label {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #1c2029;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ffb057;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  user-select: none;
+}

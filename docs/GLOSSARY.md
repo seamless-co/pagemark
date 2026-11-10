@@ -105,6 +105,18 @@ _Avoid_: Location, position, coordinates, anchor
 Something the calling application supplies and the viewer keeps at a place, such as a note, a pin or a button.
 _Avoid_: Tooltip, popover, overlay, widget
 
+**Frame**:
+What lays out, zooms and scrolls the pages on a screen. pagemark has one, and an application may keep its own.
+_Avoid_: Shell, container, chrome
+
+**View**:
+What a frame tells of itself: where its pages are, and every zoom, scroll and resize.
+_Avoid_: Viewport, canvas, stage
+
+**Part**:
+One thing the viewer does over the pages, made over a view: pictures, text, links, marks, attachments or the pointer.
+_Avoid_: Plugin, module, layer
+
 **Behaviour**:
 What a screen does with a document, written once with no framework: search, hover, selection, comparison. It holds
 its own state and says when the state changes.

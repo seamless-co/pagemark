@@ -61,23 +61,31 @@ its callers. Refer to [Extend pagemark](../guides/extend-pagemark.md) to write a
 
 ## The viewer's parts
 
-![An application builds the viewer and sets its text, links and marks. Pictures asks the document source for page images and tiles and asks the Viewport for the zoom. Text and links lay each page's words and links over it, and a link asks the Viewport to go to a page. Layers asks the Viewport where a place is. Pointer asks the Viewport for page points and asks Layers which marks are under a point.](../assets/viewer-parts.svg)
+![A view says where the pages are and tells of every change. pagemark's own frame is one view. A frame an application built itself becomes a view when viewOver measures its elements. Six parts are made over a view: Pictures, Text, Links, Marks, Attachments and Pointer. Each asks the view where the pages are and hears of every change. Pictures also asks the document source for page images and tiles, and Pointer asks Marks which marks are under a point.](../assets/viewer-parts.svg)
 
-`createViewer` composes six parts over one stage, the scrolling pane with one element for each page. It is the only
-place that knows all six. The diagram draws Text and Links as one box, since both lay what the application hands
-them over a page.
+The viewer is one view and six parts made over it. The view says where the pages are, and each part knows the view
+and nothing else of the frame around it. `createViewer` is the only place that knows all six.
 
-| Part | Owns | Others ask it |
+| Part | Owns | What it asks beside the view |
 |---|---|---|
-| Viewport | Page layout, zoom, scroll position, and whether a move was the reader's or its own | Where a place is on screen, which page a point is on, to bring a place into view |
-| Pictures | Which page image each page shows, and the tiles over the part on screen | Nothing. It listens to the viewport. |
-| Text | Each page's words as text laid over the page image, for the browser to select, copy and read aloud | Nothing. The pointer leaves a drag that starts on a word to the browser. |
-| Links | The file's links as anchors over each page, checked before they are drawn | Nothing. A link to a page asks the viewport to go there. |
-| Layers | Marks by named layer, and attachments over or beside a place | Which marks are under a point |
-| Pointer | Hover, press and drag, told in page units | Nothing. It uses the viewport and the layers. |
+| Pictures | Which page image each page shows, and the tiles over the part on screen | The document's source, for every image |
+| Text | Each page's words as text laid over the page image, for the browser to select, copy and read aloud | Nothing |
+| Links | The file's links as anchors over each page, checked before they are drawn | Nothing |
+| Marks | Marks by named layer, and which of them are in focus | Nothing |
+| Attachments | An application's own elements, held over a place or beside it | Nothing |
+| Pointer | Hover, press and drag, told in page units | The marks part, for the marks under a point |
 
-The viewer never fetches or draws a page itself. It asks the document's source, so the same viewer works with
-a server, with the browser engine, or with both. [How pages are drawn](how-pages-are-drawn.md) explains what it asks
+Because a part knows only the view, the same part works in two kinds of frame. pagemark's own frame lays out the
+pages, zooms and scrolls them, and is a view. An application that already has a frame, with its own zoom and its own
+bar, keeps it: `viewOver` measures the frame's elements into a view, and the application makes the parts it wants
+over that. [Use the parts in a viewer frame of your own](../guides/use-your-own-frame.md) shows how.
+
+A part hears of a zoom, a scroll or a resize from the view, in the order the parts were made. `createViewer` makes
+them in the order the behaviour needs: the pointer and the attachments first, then the application is told, and the
+pictures are asked for last.
+
+No part fetches or draws a page itself. Pictures asks the document's source, so the same viewer works with a
+server, with the browser engine, or with both. [How pages are drawn](how-pages-are-drawn.md) explains what it asks
 for and when.
 
 ## The engine runs in a thread of its own

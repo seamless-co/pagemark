@@ -56,6 +56,8 @@ use depends on.
 - **Touch covers scrolling, zooming and tapping.** A box cannot be dragged with a finger, and selecting text with a
   finger has not been tried. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
 - **There is no rotation, no fit-to-page, and no two-page spread.**
+- **A frame of your own must not transform its pages.** The parts measure each page element's box, so a frame that
+  zooms with a CSS transform, rotates a page, or gives pages different zooms is not supported.
 - **Only Chromium has been tried.** Firefox and Safari have not.
 - **A letter that lies across two tiles can sit one pixel apart in each.** It has not been seen on screen.
 - **When a match that runs over a page break is in focus, only its part on the first page is drawn as focused.**

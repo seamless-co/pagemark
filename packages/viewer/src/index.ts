@@ -1,2 +1,17 @@
 export { createViewer } from "./viewer.ts";
+export { viewOver } from "./view-over.ts";
+export { createAttachments } from "./attachments.ts";
+export { createLinks } from "./links.ts";
+export { createMarks } from "./marks.ts";
+export { createPictures } from "./pictures.ts";
+export { createPointer } from "./pointer.ts";
+export { createText } from "./text.ts";
+export type { Attachments } from "./attachments.ts";
+export type { Links } from "./links.ts";
+export type { Marks } from "./marks.ts";
+export type { PictureOptions, Pictures } from "./pictures.ts";
+export type { Pointer, PointerOptions } from "./pointer.ts";
+export type { SelectableText } from "./text.ts";
 export type { Attachment, PagePoint, Place, Placement, ScreenBox, Viewer, ViewerDrag, ViewerLink, ViewerMark, ViewerOptions, ViewerPage, ViewerTextLine, ViewMove } from "./types.ts";
+export type { Part, View, ViewChange, ViewPage, ViewShift } from "./view.ts";
+export type { FrameOptions, FramePage } from "./view-over.ts";

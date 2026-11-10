@@ -104,7 +104,8 @@ a package that is not listed, and for one that imports what it may not.
 | A bucket in place of a folder | A store, as above |
 | Masking sensitive regions | A step in the reader that runs before any page is drawn or kept |
 | Selecting with a finger | The viewer's Pointer part |
-| Rotating a page, fitting a page to the pane | The viewer's Viewport part |
+| Rotating a page, fitting a page to the pane | pagemark's own view, in `packages/viewer/src/viewport.ts` |
+| A toolbar, a page layout or a zoom of your own | A frame of your own, with the parts over it |
 | Writing marks into the PDF itself | A new package beside the reader, using the engine |
 
 ## Related

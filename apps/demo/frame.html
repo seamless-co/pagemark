@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pagemark, in a frame of its own</title>
+  </head>
+  <body>
+    <div class="frame">
+      <header class="frame-top">
+        <input id="quote" type="search" placeholder="Find in the document" aria-label="Find in the document" />
+        <span id="count" class="frame-count"></span>
+        <span id="line" class="frame-line"></span>
+      </header>
+      <main id="pane" class="frame-pane">
+        <div id="pages" class="frame-pages"></div>
+      </main>
+      <div class="frame-bar" role="toolbar" aria-label="Zoom">
+        <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+        <output id="zoom">100%</output>
+        <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        <button id="fit" type="button">Fit</button>
+        <span id="page" class="frame-page-number"></span>
+      </div>
+    </div>
+    <script type="module" src="/src/frame.ts"></script>
+  </body>
+</html>

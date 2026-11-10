@@ -55,6 +55,7 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 |---|---|
 | Learn pagemark by using it | [Get started](docs/get-started.md) |
 | Put a viewer on a page of your own | [Show a document](docs/guides/show-a-document.md) |
+| Keep your own viewer frame and lay pagemark over its pages | [Use the parts in a viewer frame of your own](docs/guides/use-your-own-frame.md) |
 | Read and show a PDF with no server | [Read a PDF in the browser](docs/guides/read-in-the-browser.md) |
 | Find quotes, read a box, select words, list hidden words | [Locate text](docs/guides/locate-text.md) |
 | Build a comparison screen | [Compare two versions](docs/guides/compare-versions.md) |
@@ -70,7 +71,7 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 | Every endpoint, its parameters and its answers | [HTTP API](docs/reference/http-api.md) |
 | What an open document offers | [Document](docs/reference/document.md) |
 | Where a document's words and page images come from | [Sources](docs/reference/sources.md) |
-| The viewer's options, calls, marks and styles | [Viewer](docs/reference/viewer.md) |
+| The viewer's options, calls, marks, styles and parts | [Viewer](docs/reference/viewer.md) |
 | Each behaviour and the React hooks | [Behaviours and hooks](docs/reference/behaviours-and-hooks.md) |
 | Environment variables and limits | [Server settings](docs/reference/server-settings.md) |
 | What reading, drawing and zooming cost | [Performance](docs/reference/performance.md) |
@@ -94,8 +95,8 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 | `packages/server` | The HTTP API, the documents it keeps, and page images with marks drawn in. |
 | `packages/document` | The open document, the shape of its source, and the sources that need no engine. |
 | `packages/browser` | The source that opens a PDF in the reader's own browser. |
-| `packages/viewer` | The viewer, with no framework. |
+| `packages/viewer` | The viewer, and the parts it is made of, with no framework. |
 | `packages/behaviours` | Search, hover, selection, comparison and the rest, with no framework. |
 | `packages/react` | The React component, the attachment, and a hook for each behaviour. |
-| `apps/demo` | A demo built from the hooks, and a second page that works with no server. |
+| `apps/demo` | A demo built from the hooks, a second page that works with no server, and a third with a frame of its own. |
 | `docs` | This documentation, its diagrams, and the script that draws them. |

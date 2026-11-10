@@ -184,5 +184,7 @@ Call `destroy()` and `close()` when the element goes away.
 ## Related
 
 - [Locate text](locate-text.md) adds search, selection, a dragged box and hidden words.
+- [Use the parts in a viewer frame of your own](use-your-own-frame.md) keeps your own frame and lays pagemark over
+  its pages.
 - [Viewer](../reference/viewer.md) lists every option and call.
 - Return to the [documentation map](../../README.md#documentation).

@@ -360,48 +360,40 @@ def packages_diagram():
 
 
 def viewer_parts_diagram():
-    part = lambda x, y, w, name, lines: box("component", x, y, w, 104, name, "[Component]", lines, True)
+    part = lambda x, name, lines: box("component", x, 410, 140, 96, name, "[Part]", lines, True)
     write(
         "viewer-parts.svg",
         940,
-        580,
-        "The parts of the viewer",
-        "An application builds the viewer with page sizes and a document source, then sets the lines of text a reader "
-        "can select, the links, and the marks, focus and attachments. Inside the viewer, Pictures asks the "
-        "source for page images and tiles, and asks the Viewport for the zoom and what is on screen. Text and links "
-        "lay each page's words and links over it, and a link asks the Viewport to go to a page. Layers asks the "
-        "Viewport where a place is. Pointer asks the Viewport to turn screen points into page points, and asks "
-        "Layers which marks are under a point.",
+        590,
+        "A view and the parts made over it",
+        "A view says where the pages are and tells of every change. pagemark's own frame is one view: it lays out the "
+        "pages, zooms and scrolls them. A frame an application built itself becomes a view when viewOver measures its "
+        "elements. Six parts are made over a view and know nothing else: Pictures, Text, Links, Marks, Attachments "
+        "and Pointer. Each asks the view where the pages are and hears of every change. Pictures also asks the "
+        "document source for page images and tiles, and Pointer asks Marks which marks are under a point.",
         [
-            box("external", 355, 16, 230, 96, "Your application", "[External system]", ["Builds the viewer, sets marks"]),
-            box("external", 20, 16, 200, 96, "Document source", "[External system]", ["A server, or this browser"]),
-            boundary(250, 160, 670, 404, "pagemark-viewer", "[Container: TypeScript in the page]"),
-            part(270, 190, 200, "Pictures", ["Which page image and", "tiles each page shows"]),
-            part(490, 190, 180, "Text and links", ["Words to select, and", "the file's own links"]),
-            part(690, 190, 210, "Layers", ["Marks by named layer,", "attachments at a place"]),
-            part(330, 380, 230, "Viewport", ["Page layout, zoom, scroll,", "page units to the screen"]),
-            part(690, 380, 200, "Pointer", ["Hover, press and drag,", "told in page units"]),
-            rel("M320,188 V136 H120 V114"),
-            label(220, 128, "Asks for page images and tiles", "middle"),
-            rel("M430,112 V150 H420 V188"),
-            label(408, 180, "Page sizes", "end"),
-            rel("M520,112 V188"),
-            label(532, 180, "Text, links"),
-            rel("M560,112 V150 H775 V188"),
-            label(668, 142, "Marks, focus, attachments", "middle"),
-            rel("M395,294 V378"),
-            label(383, 332, "Asks the zoom and", "end"),
-            label(383, 347, "what is on screen", "end"),
-            rel("M510,294 V320 H460 V378"),
-            label(522, 312, "Goes to a page"),
-            rel("M720,294 V340 H500 V378"),
-            label(512, 358, "Asks where a place is"),
-            rel("M690,432 H562"),
-            label(626, 406, "Turns screen points", "middle"),
-            label(626, 421, "into page points", "middle"),
-            rel("M850,378 V296"),
-            label(838, 332, "Asks which marks", "end"),
-            label(838, 347, "are under a point", "end"),
+            box("external", 20, 16, 210, 96, "Document source", "[External system]", ["A server, or this browser"]),
+            box("component", 270, 16, 300, 104, "pagemark's own frame", "[Component: createViewer]", ["Lays out the pages,", "zooms and scrolls them"], True),
+            box("external", 610, 16, 310, 104, "A frame of your own", "[External system]", ["Your pane, your page elements,", "your zoom and your bar"], True),
+            box("component", 330, 210, 420, 100, "View", "[Interface]", ["The page elements, where each is on", "screen, and word of every change"], True),
+            rel("M420,122 V208"),
+            label(408, 170, "Is a view", "end"),
+            rel("M765,122 V160 H660 V208"),
+            label(777, 150, "viewOver measures it"),
+            boundary(10, 370, 920, 208, "Parts", "[Made over a view, each knowing the view alone]"),
+            part(24, "Pictures", ["Page images", "and tiles"]),
+            part(174, "Text", ["Words a reader", "selects and copies"]),
+            part(324, "Links", ["The file's", "own links"]),
+            part(474, "Marks", ["Marks, by", "named layer"]),
+            part(624, "Attachments", ["Your elements,", "held at a place"]),
+            part(774, "Pointer", ["Hover, press", "and drag"]),
+            rel("M540,368 V312"),
+            label(552, 346, "Ask where the pages are, hear of every change"),
+            rel("M94,408 V114"),
+            label(106, 250, "Asks for page"),
+            label(106, 265, "images and tiles"),
+            rel("M844,508 V540 H544 V508"),
+            label(694, 560, "Asks which marks are under a point", "middle"),
         ],
     )
 

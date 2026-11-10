@@ -1,8 +1,9 @@
 # Viewer
 
-The viewer's options, the calls it offers, its marks and its styles. `createViewer` is exported from
-`pagemark/viewer`, and `PagemarkViewer` and `PagemarkAttachment` from `pagemark/react`. To build a screen with it,
-follow [Show a document](../guides/show-a-document.md).
+The viewer's options, the calls it offers, its marks and its styles, and the parts it is made of. `createViewer`,
+the parts and `viewOver` are exported from `pagemark/viewer`, and `PagemarkViewer` and `PagemarkAttachment` from
+`pagemark/react`. To build a screen with the viewer, follow [Show a document](../guides/show-a-document.md). To lay
+the parts over a frame of your own, follow [Use the parts in a viewer frame of your own](../guides/use-your-own-frame.md).
 
 ## `createViewer(element, options)`
 
@@ -146,6 +147,68 @@ Refer to [Behaviours and hooks](behaviours-and-hooks.md#functions-that-stand-alo
 |---|---|
 | `over`, the default | Covers the box and scales with the page |
 | `above`, `below`, `left`, `right` | Sits beside the box at its own size, `gap` pixels away. It flips to the other side when its own side would leave the pane. |
+
+## Parts
+
+`createViewer` is made of six parts, and each is exported for a frame of your own. A part is made over a
+[view](#views) and has `destroy()`, which removes what the part added.
+
+| Part | Made by | Gives |
+|---|---|---|
+| Pictures | `createPictures(view, { imageUrl, tileUrl, releaseImage, scales, onIdle })` | Nothing to call. It fills the pages near the pane, and sharpens the ones on screen. |
+| Text | `createText(view)` | `setText(lines)` |
+| Links | `createLinks(view)` | `setLinks(links)` |
+| Marks | `createMarks(view)` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `marksAt(point)` |
+| Attachments | `createAttachments(view)` | `attach(element, place, { placement, gap })` |
+| Pointer | `createPointer(view, { marksAt, onPointer, onPress, onDrag, onPointerMarks })` | Nothing to call. It reports through its options. |
+
+The options and the calls mean what they mean for `createViewer`. `marksAt` is a marks part's own `marksAt`. Left
+out, a press and the pointer are over no mark.
+
+Each part lays one layer over a page's element. Whichever part is made first, the layers stand in this order, from
+the bottom: the page image, the tiles, the text, the links, the marks, the attachments.
+
+## Views
+
+A view is what a part stands on: the pages' elements, where each is on screen, and word of every change. Its type is
+`View`.
+
+| Member | Meaning |
+|---|---|
+| `pane` | The element that scrolls the pages |
+| `pages` | For each page, its `index`, its `size` and its `node`, the element sized to it |
+| `zoom` | Screen pixels for each page unit |
+| `pointAt(clientX, clientY)` | The point of a page under a screen position, or `null` over no page |
+| `pointOn(page, clientX, clientY)` | The point of that page under a screen position, which may lie outside the page |
+| `inContent(page, box)` | Where a place sits inside the scrolled content, in pixels |
+| `paneBox()` | The part of the scrolled content the pane shows, in the same pixels |
+| `revealRect(page, rect)` | Scrolls a place into the middle of the pane |
+| `goToPage(page)` | Goes to a page |
+| `onChange(listener)` | Calls `listener(reason, shift)` after a zoom, a scroll or a resize. It returns the function that stops it. |
+| `floats` | The element that holds attachments placed beside a box |
+| `lastScrollAt` | When the pane last scrolled, on the `performance.now()` clock |
+
+`createViewer` makes its own view. `viewOver` makes one over elements you lay out.
+
+### `viewOver(pane, pages, options)`
+
+`pages` is `{ node, size }` for each page, in page order. `options.goToPage(page)` replaces how the view goes to a
+page. The view it returns also has `destroy()`.
+
+| Of | The view requires |
+|---|---|
+| Each page element | The page's width and height times one zoom, the same zoom for every page. No border, no padding, and no transform on it or around it. |
+| The pane | An element that scrolls and holds every page element |
+
+The view reads the zoom from the size of the page elements, so you never tell it of a zoom or a scroll.
+
+| The view changes | To |
+|---|---|
+| The pane and each page element with no `position` | `position: relative` |
+| Each page element | `--pm-zoom`, which the text sizes its letters from |
+| The pane | One more child, for attachments placed beside a box, once one is attached |
+
+`destroy()` undoes all three.
 
 ## `PagemarkViewer`
 
