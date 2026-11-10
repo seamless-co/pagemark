@@ -11,8 +11,8 @@ export type Marks = Part & {
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
   /** NOTE: several marks may be in focus at once, as the pieces of one change are; `reveal` brings the first into view. */
   focusMark(id: string | ReadonlyArray<string> | null, options?: { reveal?: boolean }): void;
-  /** NOTE: the ids of the marks a point lies on. */
-  marksAt(point: PagePoint): string[];
+  /** NOTE: the marks a point lies on, each as it was set. */
+  marksAt(point: PagePoint): ViewerMark[];
 };
 
 export function createMarks(view: View): Marks {
@@ -74,17 +74,17 @@ export function createMarks(view: View): Marks {
     },
 
     marksAt(point) {
-      const ids: string[] = [];
+      const under: ViewerMark[] = [];
       for (const drawn of layers.values()) {
         for (const { mark } of drawn.values()) {
           if (mark.page !== point.page) continue;
           const isUnder = mark.rects.some(
             (rect) => point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height,
           );
-          if (isUnder) ids.push(mark.id);
+          if (isUnder) under.push(mark);
         }
       }
-      return ids;
+      return under;
     },
 
     destroy() {

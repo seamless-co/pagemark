@@ -3,22 +3,7 @@ import { test } from "node:test";
 
 import type { Change, ParagraphChange, ParagraphSide } from "pagemark-core";
 
-import {
-  changeMarkId,
-  changeNote,
-  changeOf,
-  comparisonMarks,
-  hiddenReason,
-  linkViewers,
-  locateQuotes,
-  markOrder,
-  matchMarks,
-  paragraphChangeOf,
-  paragraphMarkIds,
-  paragraphMarks,
-  paragraphNote,
-  SEARCH_MARKS,
-} from "../src/index.ts";
+import { changeNote, comparisonMarks, hiddenReason, linkViewers, locateQuotes, markIds, markOfKind, matchMarks, paragraphMarks, paragraphNote, quoteMarks } from "../src/index.ts";
 import { hiddenMarks } from "../src/hidden.ts";
 import { describeLine, hoverMarks, hoveredLine } from "../src/hover.ts";
 import { regionFromDrag, regionMarks, regionReading } from "../src/region.ts";
@@ -36,11 +21,19 @@ test("a search marks every place and keeps the focus inside what was found", () 
   assert.deepEqual(
     found.marks.map((mark) => [mark.id, mark.page]),
     [
-      [`${SEARCH_MARKS}-0`, 0],
-      [`${SEARCH_MARKS}-1`, 1],
+      ["match-0", 0],
+      ["match-1", 1],
     ],
   );
-  assert.equal(found.focusedMarkId, `${SEARCH_MARKS}-0`);
+  assert.deepEqual(
+    found.marks.map((mark) => [mark.of.kind, mark.of.order, mark.of.match === found.matches[mark.of.order]]),
+    [
+      ["match", 0, true],
+      ["match", 1, true],
+    ],
+    "each mark carries the match it stands for",
+  );
+  assert.equal(found.focusedMarkId, "match-0");
 
   assert.equal(quoteSearch(PAGES, "total", 9).focused, 1, "a focus past the end is held at the last match");
   const nothing = quoteSearch(PAGES, "absent", 3);
@@ -50,23 +43,57 @@ test("a search marks every place and keeps the focus inside what was found", () 
   assert.equal(stepFocus(1, 1, 2), 0, "stepping past the last goes to the first");
   assert.equal(stepFocus(0, -1, 2), 1, "stepping before the first goes to the last");
   assert.equal(stepFocus(0, 1, 0), 0);
-
-  assert.equal(markOrder(`${SEARCH_MARKS}-1`, SEARCH_MARKS), 1);
-  assert.equal(markOrder("quote-1", SEARCH_MARKS), null);
 });
 
 test("a match that runs over a page break is marked on both pages, and either mark leads back to it", () => {
   const rects = [{ x: 50, y: 50, width: 90, height: 12 }];
   const overBreak = { page: 0, firstWord: 4, lastWord: 5, rects, continued: { page: 1, firstWord: 0, lastWord: 1, rects } };
   const onePage = { page: 1, firstWord: 6, lastWord: 7, rects };
-  assert.deepEqual(matchMarks([overBreak, onePage], "match", "quote"), [
-    { id: "match-0", page: 0, rects, tone: "quote" },
-    { id: "match-0-next", page: 1, rects, tone: "quote" },
-    { id: "match-1", page: 1, rects, tone: "quote" },
-  ]);
-  assert.equal(markOrder("match-0-next", "match"), 0);
-  assert.equal(markOrder("match-12-next", "match"), 12);
-  assert.equal(markOrder("match-next", "match"), null);
+  const matches = [overBreak, onePage];
+  const marks = matchMarks(matches, "match", "quote");
+  assert.deepEqual(
+    marks.map(({ id, page: on, tone }) => [id, on, tone]),
+    [
+      ["match-0", 0, "quote"],
+      ["match-0-next", 1, "quote"],
+      ["match-1", 1, "quote"],
+    ],
+  );
+  assert.deepEqual(
+    marks.map((mark) => [mark.of.kind, mark.of.group, mark.of.order, mark.of.match === matches[mark.of.order]]),
+    [
+      ["match", "match", 0, true],
+      ["match", "match", 0, true],
+      ["match", "match", 1, true],
+    ],
+    "both marks of a match over a page break carry that match",
+  );
+
+  const hover = { id: "hover", page: 1, rects };
+  const [, onNextPage] = marks;
+  assert.ok(onNextPage);
+  assert.equal(markOfKind([hover, onNextPage], "match")?.of.match, overBreak, "a press on the part on the next page leads back to the match");
+  assert.equal(markOfKind([hover], "match"), null, "a mark that stands for nothing is passed over");
+  assert.equal(markOfKind(marks, "hidden"), null, "a mark of one kind is not taken for another");
+  assert.equal(markOfKind([{ ...hover, of: "a note of the application's own" }, { ...hover, of: { kind: 7 } }, { ...hover, of: null }], "match"), null, "nor is an application's own");
+  assert.deepEqual(markIds(marks, 0), ["match-0", "match-0-next"], "every mark of one match, to light it whole");
+  assert.deepEqual(markIds(marks, 5), []);
+});
+
+test("the marks of a list of quotes say which quote each is, and which of its places", () => {
+  const located = locateQuotes(PAGES, "total\nabsent\nthank you");
+  const marks = quoteMarks(located);
+  assert.deepEqual(
+    marks.map((mark) => [mark.id, mark.page, mark.tone, mark.of.quote, mark.of.order, mark.of.text]),
+    [
+      ["quote-0-0", 0, "quote", 0, 0, "total"],
+      ["quote-0-1", 1, "quote", 0, 1, "total"],
+      ["quote-2-0", 1, "quote", 2, 0, "thank you"],
+    ],
+    "a quote found nowhere has no mark, and the others keep their place in the list",
+  );
+  assert.equal(markOfKind(marks, "quote")?.of.match, located[0]?.matches[0]);
+  assert.equal(quoteMarks(located, "found")[0]?.tone, "found");
 });
 
 test("a list of quotes is found line by line, and a missing one has no place", () => {
@@ -107,9 +134,10 @@ test("what a reader cannot see is marked where it sits, and a line says how much
     { page: 1, firstWord: 3, lastWord: 3, hidden: "tiny" as const, text: "you", rects },
   ];
   assert.deepEqual(hiddenMarks(runs), [
-    { id: "hidden-0", page: 0, rects, tone: "hidden" },
-    { id: "hidden-1", page: 1, rects, tone: "hidden" },
+    { id: "hidden-0", page: 0, rects, tone: "hidden", of: { kind: "hidden", order: 0, run: runs[0] } },
+    { id: "hidden-1", page: 1, rects, tone: "hidden", of: { kind: "hidden", order: 1, run: runs[1] } },
   ]);
+  assert.equal(markOfKind(hiddenMarks(runs).slice(1), "hidden")?.of.run, runs[1]);
   assert.deepEqual(runs.map(hiddenReason), ["nothing shows where it sits", "too small to read"]);
 
   const first = PAGES[0];
@@ -161,16 +189,25 @@ test("a change is marked on each side and traced back from its mark", () => {
     { kind: "changed", before: [span(1)], after: [span(1), span(2)], beforeText: "old", afterText: "new words" },
     { kind: "added", before: [], after: [span(5)], beforeText: "", afterText: "extra" },
   ];
+  const after = comparisonMarks(changes, "after");
   assert.deepEqual(
-    comparisonMarks(changes, "before").map((mark) => [mark.id, mark.tone]),
-    [[changeMarkId(0), "removed"]],
+    comparisonMarks(changes, "before").map((mark) => [mark.id, mark.tone, mark.of.side]),
+    [["change-0-0", "removed", "before"]],
   );
   assert.deepEqual(
-    comparisonMarks(changes, "after").map((mark) => mark.id),
-    [changeMarkId(0, 0), changeMarkId(0, 1), changeMarkId(1, 0)],
+    after.map((mark) => [mark.id, mark.of.order, mark.of.span, mark.of.side, mark.of.change === changes[mark.of.order]]),
+    [
+      ["change-0-0", 0, 0, "after", true],
+      ["change-0-1", 0, 1, "after", true],
+      ["change-1-0", 1, 0, "after", true],
+    ],
+    "each mark carries its change, and which of the change's runs it is",
   );
-  assert.deepEqual(changeOf(["hover", changeMarkId(1, 0)]), { change: 1, span: 0 });
-  assert.equal(changeOf(["hover"]), null);
+  const [, , ofAdded] = after;
+  assert.ok(ofAdded);
+  assert.equal(markOfKind([{ id: "hover", page: 0, rects: [] }, ofAdded], "change")?.of.change, changes[1]);
+  assert.equal(markOfKind([{ id: "hover", page: 0, rects: [] }], "change"), null);
+  assert.deepEqual(markIds(after, 0), ["change-0-0", "change-0-1"]);
 
   const [changed, added] = changes;
   assert.ok(changed && added);
@@ -215,11 +252,14 @@ test("a paragraph change is one mark on each page it touches, and is lit and nam
     "a change that runs onto a second page has a mark there, and a side with nothing has none",
   );
 
-  assert.deepEqual(paragraphMarkIds(changes, 0, "after"), ["paragraph-0-0", "paragraph-0-1"], "every mark of a change, to light it whole");
-  assert.deepEqual(paragraphMarkIds(changes, 3, "after"), []);
-  assert.deepEqual(paragraphMarkIds(changes, 9, "before"), []);
-  assert.equal(paragraphChangeOf(["hover", "paragraph-2-1"]), 2);
-  assert.equal(paragraphChangeOf(["hover"]), null);
+  assert.deepEqual(markIds(after, 0), ["paragraph-0-0", "paragraph-0-1"], "every mark of a change, to light it whole");
+  assert.deepEqual(markIds(after, 3), []);
+  assert.deepEqual(markIds(before, 9), []);
+  const [, , , ofMoved] = after;
+  assert.ok(ofMoved);
+  const pressed = markOfKind([{ id: "hover", page: 1, rects: [] }, ofMoved], "paragraph");
+  assert.deepEqual([pressed?.of.order, pressed?.of.side, pressed?.of.change === changes[2]], [2, "after", true], "a mark leads back to its change with no id read");
+  assert.equal(markOfKind([{ id: "hover", page: 1, rects: [] }], "paragraph"), null);
 
   const [reworded, , moved, removed] = changes;
   assert.ok(reworded && moved && removed);

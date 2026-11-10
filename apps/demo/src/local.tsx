@@ -2,7 +2,7 @@ import "pagemark-viewer/viewer.css";
 import "./app.css";
 
 import engineUrl from "@hyzyla/pdfium/pdfium.wasm?url";
-import { hiddenReason } from "pagemark-behaviours";
+import { hiddenReason, markIds } from "pagemark-behaviours";
 import { browserSource } from "pagemark-browser";
 import type { PageReading } from "pagemark-core";
 import { PagemarkViewer, useDocument, useDocumentState, useHiddenWords, useLineHover, useSearch } from "pagemark-react";
@@ -37,7 +37,7 @@ function LocalApp() {
   const hovering = useLineHover(document);
   const hiding = useHiddenWords(document);
   const unread = words.filter((page) => page.unread);
-  const focusedMarkId = activeHidden === null ? found.focusedMarkId : `hidden-${activeHidden}`;
+  const focusedMarkId = activeHidden === null ? found.focusedMarkId : markIds(hiding.marks, activeHidden);
 
   return (
     <div className="app">

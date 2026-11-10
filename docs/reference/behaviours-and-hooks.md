@@ -53,7 +53,7 @@ of dependencies.
 | Inputs | The quote, a string, for `set(quote)` and `stateFor(quote)` |
 
 `focused` is the match in focus, counted from 0, or -1 when there is none. `next` goes round from the last match to
-the first. The marks are named `match-<order>`.
+the first. Each mark carries its match.
 
 Setting a quote shows what is found in the words already here, and fetches the rest of the document's words.
 `isPartial` is true while some have not arrived, so no match is not yet "not found".
@@ -116,8 +116,10 @@ These take pages, a list of `PageReading`, and hold no state.
 | Function | Gives |
 |---|---|
 | `locateQuotes(pages, text)` | For each line of `text`, `{ quote, matches }` |
-| `matchMarks(matches, prefix, tone)` | A mark for each match, named `<prefix>-<order>`. A match that runs over a page break has a second mark on the next page, `<prefix>-<order>-next`. |
-| `markOrder(id, prefix)` | The order a mark's id names, for either of those |
+| `matchMarks(matches, group, tone)` | A mark for each match. A match that runs over a page break has a second mark on the next page. `group` names these marks apart from others in the viewer. |
+| `quoteMarks(located, tone)` | A mark for each match of each quote `locateQuotes` gave. The tone is `quote` when left out. |
+| `markOfKind(marks, kind)` | The first of `marks` that stands for a thing of `kind`, or `null` |
+| `markIds(marks, order)` | The ids of every mark that stands for the thing at `order`, to hand a viewer as `focusedMarkId` |
 | `textLines(pages)` | The lines a viewer lets a reader select. A viewer given a document needs no call. |
 | `viewerLinks(pages)` | The links a viewer lays over the pages. A viewer given a document needs no call. |
 | `documentViewerOptions(document)` | What `createViewer` needs of a document |
@@ -125,27 +127,45 @@ These take pages, a list of `PageReading`, and hold no state.
 `textLines` leaves hidden words out, since the text stands for what the page shows. A page keeps the same list of
 lines while its reading is the same, so the viewer draws again only the pages whose words arrived.
 
+## What a mark stands for
+
+Every mark made here carries what it stands for in `of`. A viewer hands the marks back on a press and on a hover,
+and `markOfKind(marks, kind)` picks the one you ask for, typed. An id is only an identity: nothing reads one to find
+out what a mark is.
+
+| `kind` | Made by | `of` also has |
+|---|---|---|
+| `match` | `matchMarks`, and `Search` with the group `match` | `group`, `order`, `match` |
+| `quote` | `quoteMarks` | `quote`, the quote's place in the list, and `order`, `text`, `match` |
+| `hidden` | `HiddenWords` | `order`, `run` |
+| `change` | `comparisonMarks` | `order`, `span`, `side`, `change` |
+| `paragraph` | `paragraphMarks` | `order`, `side`, `change` |
+
+`order` is the place of the match, the run or the change in the list it came from. The marks of a line under the
+pointer, of selected words and of a dragged box carry nothing. A mark of your own can carry anything in `of`, and
+`markOfKind` passes it over.
+
 ## Comparison by words
 
 | | |
 |---|---|
-| Functions | `comparisonMarks(changes, side)`, `changeMarkId(change, span)`, `changeOf(ids)`, `changeNote(change, side)`, `changeSummary(change)` |
+| Functions | `comparisonMarks(changes, side)`, `changeNote(change, side)`, `changeSummary(change)` |
 | Hook | `useComparison(before, after)` |
 | Gives | `changes`, `marksBefore`, `marksAfter` |
 
 `before` and `after` are anything that holds pages, such as a document's state. `side` is `"before"` or `"after"`.
-There is one mark for each run of words, named `change-<change>-<span>`.
+There is one mark for each run of words, and `of.span` says which of the change's runs it is.
 
 ## Comparison by paragraph
 
 | | |
 |---|---|
-| Functions | `paragraphMarks(changes, side)`, `paragraphMarkIds(changes, change, side)`, `paragraphChangeOf(ids)`, `paragraphNote(change, side)`, `paragraphMarkId(change, page)` |
+| Functions | `paragraphMarks(changes, side)`, `paragraphNote(change, side)` |
 | Hook | `useParagraphComparison(before, after)` |
 | Gives | `changes`, `marksBefore`, `marksAfter`, and `focusOf(change, side)` |
 
-There is one mark for each page a change touches on a side, named `paragraph-<change>-<page>`. `focusOf` returns the
-ids of one change's marks on one side, to hand a viewer as `focusedMarkId`.
+There is one mark for each page a change touches on a side. `focusOf` returns the ids of one change's marks on one
+side, to hand a viewer as `focusedMarkId`. Without React, `markIds(marks, change)` gives the same.
 
 ## Linked viewers
 

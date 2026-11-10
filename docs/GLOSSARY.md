@@ -88,7 +88,8 @@ One place where a quote occurs in a reading, on one page or running from the end
 _Avoid_: Hit, result, occurrence, anchor
 
 **Mark**:
-A match or a region drawn over the page for a reader to see.
+A match or a region drawn over the page for a reader to see. It carries what it stands for, so a press on it leads
+back to the match or the change.
 _Avoid_: Highlight, annotation, overlay
 
 **Region**:

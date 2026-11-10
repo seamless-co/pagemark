@@ -1,4 +1,4 @@
-import { paragraphChangeOf, paragraphNote, type Side } from "pagemark-behaviours";
+import { markOfKind, paragraphNote, type Side } from "pagemark-behaviours";
 import type { Box, Reading } from "pagemark-core";
 import { serverSource } from "pagemark-document";
 import { PagemarkAttachment, PagemarkViewer, useDocument, useLinkedViewers, useParagraphComparison } from "pagemark-react";
@@ -36,15 +36,14 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
           text={null}
           marks={marks}
           focusedMarkId={focusOf(active, side)}
-          onPointerMarks={(ids) => {
-            const change = paragraphChangeOf(ids);
-            const mark = marks.find((each) => ids.includes(each.id));
+          onPointerMarks={(pointed) => {
+            const mark = markOfKind(pointed, "paragraph");
             const box = mark?.rects[0];
-            setUnder(change !== null && mark && box ? { side, change, page: mark.page, box } : null);
+            setUnder(mark && box ? { side, change: mark.of.order, page: mark.page, box } : null);
           }}
-          onPress={(_point, ids) => {
-            const pressed = paragraphChangeOf(ids);
-            if (pressed !== null) setActive(pressed);
+          onPress={(_point, pressed) => {
+            const mark = markOfKind(pressed, "paragraph");
+            if (mark) setActive(mark.of.order);
           }}
           onViewer={(created) => setViewers((known) => ({ ...known, [side]: created }))}
         />

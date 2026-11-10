@@ -40,14 +40,23 @@ is still being read, `search.isPartial` is true and the count covers the pages r
 match is in the list with none, so you can say that it was not found.
 
 ```ts
-import { locateQuotes, matchMarks } from "pagemark/behaviours";
+import { locateQuotes, quoteMarks } from "pagemark/behaviours";
 
 const located = locateQuotes(pages, "hourly rate\nSchedule B");
-const marks = located.flatMap((entry, order) => matchMarks(entry.matches, `quote-${order}`, "quote"));
+const marks = quoteMarks(located);
 ```
 
-`matchMarks` names each mark `<prefix>-<order>`. `markOrder(id, prefix)` turns an id back into the order of its
-match, so a press on a mark leads back to the quote.
+Each mark carries the quote it stands for, so a press on a mark leads back to the quote with no id to read:
+
+```tsx
+onPress={(_point, pressed) => {
+  const mark = markOfKind(pressed, "quote");
+  if (mark) console.log(mark.of.text, mark.of.quote, mark.of.order);
+}}
+```
+
+`mark.of.quote` is the quote's place in the list, and `mark.of.order` the place among that quote's matches. To bring
+one match into focus, hand the viewer `markIds(marks, order)` for the marks of one quote.
 
 ## Handle a quote that runs over a page break
 

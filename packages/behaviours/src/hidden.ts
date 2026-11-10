@@ -1,14 +1,12 @@
 import { type HiddenRun, hiddenRuns } from "pagemark-core";
 import type { PagemarkDocument } from "pagemark-document";
-import type { ViewerMark } from "pagemark-viewer";
 
 import { Behaviour } from "./behaviour.ts";
+import type { HiddenMark } from "./marks.ts";
 
-export const HIDDEN_MARKS = "hidden";
-
-/** NOTE: one mark for each stretch of hidden words, named `hidden-<order>`, so a reader is shown where a file says something they cannot see. */
-export function hiddenMarks(runs: ReadonlyArray<HiddenRun>): ViewerMark[] {
-  return runs.map((run, order) => ({ id: `${HIDDEN_MARKS}-${order}`, page: run.page, rects: run.rects, tone: "hidden" }));
+/** NOTE: one mark for each stretch of hidden words, carrying the stretch, so a reader is shown where a file says something they cannot see. */
+export function hiddenMarks(runs: ReadonlyArray<HiddenRun>): HiddenMark[] {
+  return runs.map((run, order) => ({ id: `hidden-${order}`, page: run.page, rects: run.rects, tone: "hidden", of: { kind: "hidden", order, run } }));
 }
 
 /** NOTE: why a stretch of words is hidden, in words a reader can be shown. */
@@ -18,7 +16,7 @@ export function hiddenReason(run: Pick<HiddenRun, "hidden">): string {
 
 export type HiddenWordsState = {
   runs: HiddenRun[];
-  marks: ViewerMark[];
+  marks: HiddenMark[];
   /** NOTE: how many words the runs hold between them. */
   count: number;
 };

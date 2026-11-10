@@ -10,12 +10,15 @@ export type ViewerPage = {
   sharpest?: number;
 };
 
-export type ViewerMark = {
+export type ViewerMark<Of = unknown> = {
+  /** NOTE: tells the mark from every other in the viewer, and names it to bring it into focus. It says nothing of what the mark is. */
   id: string;
   page: number;
   rects: ReadonlyArray<Box>;
   /** NOTE: names the mark's look; it becomes the class `pm-mark-<tone>`. */
   tone?: string;
+  /** NOTE: what the mark stands for, of the caller's own choosing. The viewer keeps it with the mark and never reads it. */
+  of?: Of;
 };
 
 /**
@@ -90,10 +93,10 @@ export type ViewerOptions = {
   /** NOTE: the point under the pointer while no button is held, or null once it leaves the pages. */
   onPointer?: (point: PagePoint | null) => void;
   onDrag?: (drag: ViewerDrag) => void;
-  /** NOTE: a press that did not become a drag, with the marks under it. */
-  onPress?: (point: PagePoint, markIds: ReadonlyArray<string>) => void;
+  /** NOTE: a press that did not become a drag, with the marks under it, each as the caller set it. */
+  onPress?: (point: PagePoint, marks: ReadonlyArray<ViewerMark>) => void;
   /** NOTE: called whenever the set of marks under the pointer changes; empty once it is over none. */
-  onPointerMarks?: (markIds: ReadonlyArray<string>, point: PagePoint | null) => void;
+  onPointerMarks?: (marks: ReadonlyArray<ViewerMark>, point: PagePoint | null) => void;
   /** NOTE: called after a zoom, scroll or resize, for a caller that places its own drawings with `toScreen`. */
   onViewChange?: () => void;
   /** NOTE: called each time every page on screen has become as sharp as it needs to be, a good moment for a caller to start its own background downloads. */

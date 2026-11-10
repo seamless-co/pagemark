@@ -1,23 +1,62 @@
-import type { Match } from "pagemark-core";
+import type { Change, HiddenRun, Match, ParagraphChange } from "pagemark-core";
 import type { ViewerMark } from "pagemark-viewer";
+
+import type { Side } from "./comparison.ts";
+import type { LocatedQuote } from "./quotes.ts";
 
 const NEXT_PAGE = "-next";
 
 /**
- * NOTE: one mark per place a quote occurs, named `<prefix>-<order>` so a press or a hover can be traced back to it.
- * A match that runs over a page break has a second mark on the page after, named `<prefix>-<order>-next`.
+ * NOTE: a mark that carries what it stands for, as every mark made here does. A viewer hands a mark back on a press
+ * and on a hover, so the match or the change behind it is read from the mark itself.
+ * INVARIANT: a mark's id is an identity and nothing more. Nothing builds one to say what a mark is, and nothing reads
+ * one to find out.
  */
-export function matchMarks(matches: ReadonlyArray<Match>, prefix: string, tone?: string): ViewerMark[] {
-  return matches.flatMap((match, order) => {
-    const first = { id: `${prefix}-${order}`, page: match.page, rects: match.rects, tone };
-    return match.continued ? [first, { id: `${prefix}-${order}${NEXT_PAGE}`, page: match.continued.page, rects: match.continued.rects, tone }] : [first];
-  });
+export type Marked<Of> = ViewerMark<Of> & { of: Of };
+
+/** NOTE: `order` is the match's place among the matches it was made with, and `group` the name they were given. */
+export type MatchMark = Marked<{ kind: "match"; group: string; order: number; match: Match }>;
+/** NOTE: `quote` is the quote's place in the list, `order` the match's place among that quote's matches. */
+export type QuoteMark = Marked<{ kind: "quote"; quote: number; order: number; text: string; match: Match }>;
+export type HiddenMark = Marked<{ kind: "hidden"; order: number; run: HiddenRun }>;
+/** NOTE: `order` is the change's place among the changes, `span` which of its runs of words on that side. */
+export type ChangeMark = Marked<{ kind: "change"; order: number; span: number; side: Side; change: Change }>;
+export type ParagraphMark = Marked<{ kind: "paragraph"; order: number; side: Side; change: ParagraphChange }>;
+
+/** NOTE: everything a mark made here can stand for, told apart by `kind`. */
+export type MarkOf = (MatchMark | QuoteMark | HiddenMark | ChangeMark | ParagraphMark)["of"];
+
+/** NOTE: one mark for a match, or two for one that runs over a page break, the second on the page after. Both carry the same thing. */
+function marksOf<Of>(match: Match, id: string, tone: string | undefined, of: Of): Marked<Of>[] {
+  const first = { id, page: match.page, rects: match.rects, tone, of };
+  return match.continued ? [first, { id: `${id}${NEXT_PAGE}`, page: match.continued.page, rects: match.continued.rects, tone, of }] : [first];
 }
 
-/** NOTE: the order of the match a mark from `matchMarks` belongs to, or null when the id is not one of `prefix`'s. */
-export function markOrder(id: string, prefix: string): number | null {
-  if (!id.startsWith(`${prefix}-`)) return null;
-  const rest = id.slice(prefix.length + 1);
-  const digits = rest.endsWith(NEXT_PAGE) ? rest.slice(0, -NEXT_PAGE.length) : rest;
-  return /^\d+$/.test(digits) ? Number(digits) : null;
+/** NOTE: the marks of every place a quote occurs. `group` names them apart from other marks in the same viewer. */
+export function matchMarks(matches: ReadonlyArray<Match>, group: string, tone?: string): MatchMark[] {
+  return matches.flatMap((match, order) => marksOf(match, `${group}-${order}`, tone, { kind: "match" as const, group, order, match }));
+}
+
+/** NOTE: the marks of a list of quotes, as `locateQuotes` gives it. Each says which quote it is and which of that quote's places. */
+export function quoteMarks(located: ReadonlyArray<LocatedQuote>, tone = "quote"): QuoteMark[] {
+  return located.flatMap((entry, quote) =>
+    entry.matches.flatMap((match, order) => marksOf(match, `quote-${quote}-${order}`, tone, { kind: "quote" as const, quote, order, text: entry.quote, match })),
+  );
+}
+
+/**
+ * NOTE: the first of `marks` that stands for a thing of `kind`, or null: how a press or a hover is traced back to a
+ * match or a change. A mark that stands for nothing, or for something of an application's own, is passed over.
+ */
+export function markOfKind<Kind extends MarkOf["kind"]>(marks: ReadonlyArray<ViewerMark>, kind: Kind): Marked<Extract<MarkOf, { kind: Kind }>> | null {
+  for (const mark of marks) {
+    const of: unknown = mark.of;
+    if (typeof of === "object" && of !== null && "kind" in of && of.kind === kind) return mark as Marked<Extract<MarkOf, { kind: Kind }>>;
+  }
+  return null;
+}
+
+/** NOTE: the ids of every mark that stands for the thing at `order`: what to hand a viewer's focus to light the whole of it. */
+export function markIds(marks: ReadonlyArray<Marked<{ order: number }>>, order: number): string[] {
+  return marks.filter((mark) => mark.of.order === order).map((mark) => mark.id);
 }

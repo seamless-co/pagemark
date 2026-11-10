@@ -21,9 +21,9 @@ Builds a viewer inside `element` and returns a `Viewer`. The viewer fills the el
 | `onZoom` | `(zoom) => void` | Called after each zoom, with screen pixels for each page unit |
 | `onPageInView` | `(page) => void` | Called when the page at the middle of the pane changes |
 | `onPointer` | `(point \| null) => void` | The point under the pointer while no button is held, or `null` once it leaves the pages |
-| `onPress` | `(point, markIds) => void` | A press, by click or tap, that did not become a drag, with the marks under it |
+| `onPress` | `(point, marks) => void` | A press, by click or tap, that did not become a drag, with the marks under it |
 | `onDrag` | `(drag) => void` | A drag: its `phase`, its page, and where it started and is now |
-| `onPointerMarks` | `(markIds, point) => void` | Called when the set of marks under the pointer changes |
+| `onPointerMarks` | `(marks, point) => void` | Called when the set of marks under the pointer changes |
 | `onViewChange` | `() => void` | Called after each zoom, scroll or resize |
 | `onIdle` | `() => void` | Called each time every page on screen has become as sharp as it needs to be |
 
@@ -69,10 +69,15 @@ A `ViewerMark` is:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `id` | string | Names the mark, for focus and for events |
+| `id` | string | Tells the mark from every other in the viewer, and names it for focus |
 | `page` | number | The page it is on |
 | `rects` | `Box[]` | Its boxes, in page units |
 | `tone` | string, optional | Names its look |
+| `of` | anything, optional | What the mark stands for, of your own choosing |
+
+The viewer keeps `of` with the mark and never reads it. `onPress` and `onPointerMarks` hand back the marks as you
+set them, so what a mark stands for is read from the mark, and an id is only an identity.
+[Behaviours and hooks](behaviours-and-hooks.md#what-a-mark-stands-for) lists what the marks pagemark makes carry.
 
 Each box of a mark is an element with the class `pm-mark`, and `pm-mark-<tone>` when it has a tone. It carries the
 mark's id in `data-mark-id`. A mark in focus also has `pm-mark-focused`.

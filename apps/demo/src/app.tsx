@@ -1,4 +1,4 @@
-import { HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, SEARCH_MARKS } from "pagemark-behaviours";
+import { hiddenReason, locateQuotes, markIds, markOfKind, type QuoteMark, quoteMarks } from "pagemark-behaviours";
 import { browserSource } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
 import { type DocumentSource, type Handover, type HandoverSource, handoverSource, serverSource, splitSource } from "pagemark-document";
@@ -9,9 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { documentUrl, getReading, listDocuments, uploadDocument } from "./api.ts";
 import { CompareView } from "./compare.tsx";
 
-const NO_MARKS: ViewerMark[] = [];
+const NO_MARKS: QuoteMark[] = [];
 const NO_WORDS: ReadonlyArray<PageReading> = [];
-const QUOTE_MARKS = "quote";
 /** NOTE: who turns the pages into pictures: the server, this browser, or the server until this browser's engine has arrived. */
 type DrawMode = "server" | "browser" | "auto";
 const DRAW_MODES: ReadonlyArray<DrawMode> = ["server", "browser", "auto"];
@@ -63,7 +62,7 @@ export function App() {
   const [activeHidden, setActiveHidden] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
   const [viewerInstance, setViewerInstance] = useState<Viewer | null>(null);
-  const [marksUnder, setMarksUnder] = useState<ReadonlyArray<string>>([]);
+  const [marksUnder, setMarksUnder] = useState<ReadonlyArray<ViewerMark>>([]);
   const [compareId, setCompareId] = useState<string | null>(null);
   const [earlier, setEarlier] = useState<Reading | null>(null);
   const [isSettled, setIsSettled] = useState(false);
@@ -175,21 +174,20 @@ export function App() {
   const { region, read: regionRead, onDrag: dragRegion, clear: clearRegion } = boxing;
 
   const quotes = useMemo(() => locateQuotes(words, quotesText), [words, quotesText]);
-  const quoteMarks = useMemo<ViewerMark[]>(() => {
-    const shown = activeQuote ? quotes[activeQuote.quote] : undefined;
-    return activeQuote && shown ? matchMarks(shown.matches, `${QUOTE_MARKS}-${activeQuote.quote}`, "quote") : NO_MARKS;
-  }, [activeQuote, quotes]);
+  const everyQuoteMark = useMemo(() => quoteMarks(quotes), [quotes]);
+  /** NOTE: one quote's places are marked at a time, the one last chosen from the list. */
+  const shownQuoteMarks = useMemo(() => (activeQuote ? everyQuoteMark.filter((mark) => mark.of.quote === activeQuote.quote) : NO_MARKS), [activeQuote, everyQuoteMark]);
 
   const hiding = useHiddenWords(document);
 
   const layers = useMemo(
-    () => ({ hidden: hiding.marks, quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
-    [hiding.marks, quoteMarks, hovering.marks, selecting.marks, boxing.marks],
+    () => ({ hidden: hiding.marks, quote: shownQuoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
+    [hiding.marks, shownQuoteMarks, hovering.marks, selecting.marks, boxing.marks],
   );
 
-  const quoteFocusId = activeQuote ? `${QUOTE_MARKS}-${activeQuote.quote}-${activeQuote.occurrence}` : null;
-  const hiddenFocusId = activeHidden < hiding.runs.length ? `${HIDDEN_MARKS}-${activeHidden}` : null;
-  const focusedMarkId = lastActed === "hidden" && hiddenFocusId ? hiddenFocusId : lastActed === "quote" && quoteFocusId ? quoteFocusId : searching.focusedMarkId;
+  const quoteFocus = activeQuote ? markIds(shownQuoteMarks, activeQuote.occurrence) : [];
+  const hiddenFocus = markIds(hiding.marks, activeHidden);
+  const focusedMarkId = lastActed === "hidden" && hiddenFocus.length > 0 ? hiddenFocus : lastActed === "quote" && quoteFocus.length > 0 ? quoteFocus : searching.focusedMarkId;
 
   const showHidden = useCallback((order: number) => {
     setLastActed("hidden");
@@ -234,17 +232,16 @@ export function App() {
   );
 
   const onPress = useCallback(
-    (_point: PagePoint, ids: ReadonlyArray<string>) => {
+    (_point: PagePoint, pressed: ReadonlyArray<ViewerMark>) => {
       clearSelection();
       clearRegion();
-      const quote = ids.find((id) => id.startsWith(`${QUOTE_MARKS}-`));
-      const match = ids.map((id) => markOrder(id, SEARCH_MARKS)).find((order) => order !== null);
+      const quote = markOfKind(pressed, "quote");
+      const match = markOfKind(pressed, "match");
       if (quote) {
-        const [, quoteIndex = "0", occurrence = "0"] = quote.split("-");
-        showQuote(Number(quoteIndex), Number(occurrence));
-      } else if (match !== undefined && match !== null) {
+        showQuote(quote.of.quote, quote.of.order);
+      } else if (match) {
         setLastActed("search");
-        focusSearch(match);
+        focusSearch(match.of.order);
       }
     },
     [clearSelection, clearRegion, showQuote, focusSearch],
@@ -274,13 +271,12 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [copy, region, regionRead, selectionText, clearSelection, clearRegion]);
 
-  const tipId = marksUnder.find((id) => id.startsWith(`${QUOTE_MARKS}-`) || id.startsWith(`${SEARCH_MARKS}-`));
-  const tipMark = tipId ? (quoteMarks.find((mark) => mark.id === tipId) ?? marks.find((mark) => mark.id === tipId)) : undefined;
+  const quoteUnder = markOfKind(marksUnder, "quote");
+  const tipMark = quoteUnder ?? markOfKind(marksUnder, "match");
   const tipRect = tipMark?.rects[0];
-  const shownQuote = activeQuote ? quotes[activeQuote.quote] : undefined;
-  const isQuoteTip = tipId?.startsWith(`${QUOTE_MARKS}-`) ?? false;
-  const tipOrder = (tipId ? (markOrder(tipId, isQuoteTip ? `${QUOTE_MARKS}-${activeQuote?.quote ?? 0}` : SEARCH_MARKS) ?? 0) : 0) + 1;
-  const tipText = isQuoteTip ? `"${shownQuote?.quote ?? ""}"\nPlace ${tipOrder} of ${shownQuote?.matches.length ?? 0}` : `Match ${tipOrder} of ${matches.length}`;
+  const tipText = quoteUnder
+    ? `"${quoteUnder.of.text}"\nPlace ${quoteUnder.of.order + 1} of ${quotes[quoteUnder.of.quote]?.matches.length ?? 0}`
+    : `Match ${(tipMark?.of.order ?? 0) + 1} of ${matches.length}`;
 
   const ocrPages = ready ? ready.pages.filter((page) => page.source === "ocr").length : 0;
   const hoveredLine = hovering.line;
@@ -475,18 +471,16 @@ export function App() {
             <div className="tip">{tipText}</div>
           </PagemarkAttachment>
         ) : null}
-        {activeQuote
-          ? quoteMarks.map((mark, index) => {
-              const rect = mark.rects[0];
-              return rect ? (
-                <PagemarkAttachment key={mark.id} viewer={viewerInstance} page={mark.page} box={rect} placement="left" gap={4}>
-                  <button type="button" className="pin" onClick={() => showQuote(activeQuote.quote, index)}>
-                    {index + 1}
-                  </button>
-                </PagemarkAttachment>
-              ) : null;
-            })
-          : null}
+        {shownQuoteMarks.map((mark) => {
+          const rect = mark.rects[0];
+          return rect ? (
+            <PagemarkAttachment key={mark.id} viewer={viewerInstance} page={mark.page} box={rect} placement="left" gap={4}>
+              <button type="button" className="pin" onClick={() => showQuote(mark.of.quote, mark.of.order)}>
+                {mark.of.order + 1}
+              </button>
+            </PagemarkAttachment>
+          ) : null;
+        })}
       </main>
 
       <aside className="panel">

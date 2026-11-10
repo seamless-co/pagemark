@@ -1,5 +1,5 @@
 import { clamp } from "./dom.ts";
-import type { PagePoint, ViewerOptions } from "./types.ts";
+import type { PagePoint, ViewerMark, ViewerOptions } from "./types.ts";
 import type { Part, View } from "./view.ts";
 
 const DRAG_THRESHOLD_PX = 4;
@@ -14,11 +14,11 @@ const TAP_MS = 500;
 export type Pointer = Part;
 
 export type PointerOptions = Pick<ViewerOptions, "onPointer" | "onPointerMarks" | "onDrag" | "onPress"> & {
-  /** NOTE: the ids of the marks a point lies on, as a marks part's `marksAt` gives them. Left out, a press and the pointer are over none. */
-  marksAt?: (point: PagePoint) => string[];
+  /** NOTE: the marks a point lies on, as a marks part's `marksAt` gives them. Left out, a press and the pointer are over none. */
+  marksAt?: (point: PagePoint) => ViewerMark[];
 };
 
-const NO_MARKS = (): string[] => [];
+const NO_MARKS = (): ViewerMark[] => [];
 
 export function createPointer(view: View, options: PointerOptions): Pointer {
   const scroll = view.pane;
@@ -38,11 +38,11 @@ export function createPointer(view: View, options: PointerOptions): Pointer {
     if (press?.isDragging) return;
     const point = last ? view.pointAt(last.clientX, last.clientY) : null;
     options.onPointer?.(point);
-    const ids = point ? marksAt(point) : [];
-    const key = ids.join("\n");
+    const under = point ? marksAt(point) : [];
+    const key = under.map((mark) => mark.id).join("\n");
     if (key === marksUnder) return;
     marksUnder = key;
-    options.onPointerMarks?.(ids, point);
+    options.onPointerMarks?.(under, point);
   };
 
   const reportSoon = () => {

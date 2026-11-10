@@ -78,14 +78,17 @@ Every run of words that differs is lit, on every page the change touches, and ea
 A side where no word differs still has a mark over the paragraph, in the tone `place`, or `moved` for a paragraph
 that moved. Both viewers therefore go to the change.
 
-To find the change a reader pressed, pass the ids from `onPress` to `paragraphChangeOf`:
+Each mark carries the change it stands for. To find the change a reader pressed, ask the marks from `onPress` for
+the one of a paragraph change:
 
 ```tsx
-onPress={(_point, ids) => {
-  const pressed = paragraphChangeOf(ids);
-  if (pressed !== null) setActive(pressed);
+onPress={(_point, marks) => {
+  const pressed = markOfKind(marks, "paragraph");
+  if (pressed) setActive(pressed.of.order);
 }}
 ```
+
+`pressed.of.order` is the change's place in `changes`, and `pressed.of.change` is the change itself.
 
 `paragraphNote(change, side)` gives a short note for a tooltip, such as `Was: …` or `Moved here`.
 

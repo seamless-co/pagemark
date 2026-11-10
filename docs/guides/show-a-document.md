@@ -118,8 +118,8 @@ The viewer reports what the reader does in page units, so your code never conver
 | Prop | Called with | Use it to |
 |---|---|---|
 | `onPointer` | The point under the pointer, or `null` | Show the line under the pointer |
-| `onPress` | The point, and the ids of the marks under it | Open a mark |
-| `onPointerMarks` | The ids of the marks under the pointer | Show a note beside a mark |
+| `onPress` | The point, and the marks under it | Open what a mark stands for |
+| `onPointerMarks` | The marks under the pointer | Show a note beside a mark |
 | `onDrag` | The start and current point of a drag | Select words, or read a box |
 | `onZoom`, `onPageInView` | The zoom, or the page in view | Update a toolbar |
 

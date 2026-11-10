@@ -1,4 +1,4 @@
-import { type Behaviour, BoxSelection, comparisonMarks, HiddenWords, LineHover, linkViewers, paragraphMarkIds, paragraphMarks, Search, type Side, WordSelection } from "pagemark-behaviours";
+import { type Behaviour, BoxSelection, comparisonMarks, HiddenWords, LineHover, linkViewers, markIds, paragraphMarks, Search, type Side, WordSelection } from "pagemark-behaviours";
 import { compareParagraphs, compareReadings, type PageReading } from "pagemark-core";
 import { type DocumentSource, type DocumentState, NOT_OPEN, openDocument, type OpenDocumentOptions, type PagemarkDocument, type Readable } from "pagemark-document";
 import type { Viewer } from "pagemark-viewer";
@@ -121,7 +121,7 @@ export function useParagraphComparison(before: HasPages | null, after: HasPages 
   const changes = useMemo(() => (before && after ? compareParagraphs(before.pages, after.pages) : []), [before, after]);
   const marksBefore = useMemo(() => paragraphMarks(changes, "before"), [changes]);
   const marksAfter = useMemo(() => paragraphMarks(changes, "after"), [changes]);
-  const focusOf = useCallback((change: number, side: Side) => paragraphMarkIds(changes, change, side), [changes]);
+  const focusOf = useCallback((change: number, side: Side) => markIds(side === "before" ? marksBefore : marksAfter, change), [marksBefore, marksAfter]);
   return { changes, marksBefore, marksAfter, focusOf };
 }
 

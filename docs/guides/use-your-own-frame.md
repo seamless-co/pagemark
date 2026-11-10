@@ -106,7 +106,7 @@ hover.subscribe(() => marks.setLayer("hover", hover.get().marks));
 const pointer = createPointer(view, {
   marksAt: marks.marksAt,
   onPointer: hover.onPointer,
-  onPress: (point, markIds) => console.log(point, markIds),
+  onPress: (point, pressed) => console.log(point, pressed),
 });
 ```
 

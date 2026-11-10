@@ -423,6 +423,8 @@ await check("a caller's note and pins sit at their marks and follow a zoom", asy
   const [tip, noted] = await boxesOf(page, [".tip", ".pm-mark-quote"]);
   assert.ok(tip && noted && tip.y + tip.height <= noted.y + 2, "the note sits above its mark");
   assert.equal(await page.locator(".pin").count(), 4);
+  await page.locator(".pin").nth(2).click();
+  await page.waitForFunction(() => /3 of 4/.test(document.querySelector(".quotes li:nth-child(1) button")?.textContent ?? ""), undefined, { timeout: 10_000 });
   await page.click('button[aria-label="Zoom in"]');
   await page.waitForTimeout(700);
   const [pin, moved] = await boxesOf(page, [".pin", ".pm-mark-quote"]);
@@ -659,6 +661,18 @@ await check("two versions are compared by paragraph, and a change says what it r
   await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
   await page.waitForTimeout(400);
   assert.equal(squash(await page.locator(".tip").first().innerText()), "Was: Led a team of 5 engineers to rebuild the billing service.");
+
+  const others = await page.locator('.pane:nth-child(2) [data-mark-id^="paragraph-"]:not(.pm-mark-focused)').evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.markId ?? ""));
+  const other = others.at(-1);
+  assert.ok(other, "another change has a mark on the later side");
+  const order = Number(other.split("-")[1]);
+  const target = page.locator(`.pane:nth-child(2) [data-mark-id="${other}"]`).first();
+  await target.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const pressed = await boxOf(target);
+  await page.mouse.click(pressed.x + pressed.width / 2, pressed.y + pressed.height / 2);
+  await waitForCount(page, `Change ${order + 1} of 5`);
+  assert.equal(await page.locator(`.changes li:nth-child(${order + 1}) button[aria-current="true"]`).count(), 1, "a press on a change's mark makes it the change in hand");
 });
 
 await check("a reworded sentence is one change, and a line that moved is lit where it was and where it is", async (page) => {
