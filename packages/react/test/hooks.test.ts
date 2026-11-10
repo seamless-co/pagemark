@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { PageReading } from "pagemark-core";
+import { openDocument, type PagemarkDocument, readingSource } from "pagemark-document";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+
+import { useBoxSelection, useHiddenWords, useLineHover, useSearch, useWordSelection } from "../src/hooks.ts";
+
+/** NOTE: a page of one line, its words laid side by side. */
+function page(index: number, line: string, hidden: ReadonlyArray<number> = []): PageReading {
+  const texts = line.split(" ");
+  let at = 0;
+  const words = texts.map((text, order) => {
+    const start = at;
+    at += text.length + 1;
+    return { text, box: { x: 50 + order * 50, y: 50, width: 40, height: 12 }, line: 0, start, end: start + text.length, ...(hidden.includes(order) ? { hidden: "unseen" as const } : {}) };
+  });
+  return { index, width: 600, height: 800, source: "layer", text: line, words, lines: [{ box: { x: 50, y: 50, width: texts.length * 50 - 10, height: 12 }, firstWord: 0, lastWord: words.length - 1 }], hiddenWords: hidden.length };
+}
+
+async function opened(pages: PageReading[]): Promise<PagemarkDocument> {
+  const document = openDocument(readingSource({ id: "doc", name: "doc.pdf", kind: "pdf", status: "ready", pageCount: pages.length, pagesRead: pages.length, pages }));
+  await document.whole();
+  return document;
+}
+
+/**
+ * NOTE: what a hook gives in one render with nothing after it. A server renders once and runs no effect, so this is
+ * what a screen would show before a hook could set anything late.
+ */
+function firstRender<T>(use: () => T): T {
+  const seen: T[] = [];
+  renderToString(
+    createElement(() => {
+      seen.push(use());
+      return null;
+    }),
+  );
+  assert.equal(seen.length, 1);
+  return seen[0] as T;
+}
+
+const PAGES = [page(0, "The hourly rate applies"), page(1, "Nothing here"), page(2, "An hourly rate again and unseen", [5])];
+
+test("a search has what its quote finds in the very render that gives it the quote", async () => {
+  const document = await opened(PAGES);
+  const search = firstRender(() => useSearch(document, "hourly rate"));
+  assert.deepEqual([search.quote, search.matches.map((match) => match.page), search.focused, search.focusedMarkId, search.isPartial], ["hourly rate", [0, 2], 0, "match-0", false]);
+  assert.equal(search.marks.length, 2);
+  assert.deepEqual([typeof search.next, typeof search.previous, typeof search.focus], ["function", "function", "function"]);
+  document.close();
+});
+
+test("each behaviour's hook gives its state and its commands as one object", async () => {
+  const document = await opened(PAGES);
+  const hover = firstRender(() => useLineHover(document));
+  assert.deepEqual([hover.line, hover.marks, typeof hover.onPointer], [null, [], "function"]);
+  const words = firstRender(() => useWordSelection(document));
+  assert.deepEqual([words.range, words.text, words.marks, typeof words.onDrag, typeof words.clear], [null, "", [], "function", "function"]);
+  const box = firstRender(() => useBoxSelection(document));
+  assert.deepEqual([box.region, box.read, box.marks, typeof box.onDrag, typeof box.clear], [null, null, [], "function", "function"]);
+  const hidden = firstRender(() => useHiddenWords(document));
+  assert.deepEqual([hidden.count, hidden.runs.map((run) => run.page), hidden.marks.length], [1, [2], 1]);
+  document.close();
+});
+
+test("with no document every hook has nothing, and its commands can still be called", () => {
+  const search = firstRender(() => useSearch(null, "hourly rate"));
+  assert.deepEqual([search.matches, search.focused, search.isPartial], [[], -1, false]);
+  search.next();
+  const hover = firstRender(() => useLineHover(null));
+  hover.onPointer({ page: 0, x: 60, y: 55 });
+  assert.equal(hover.line, null);
+  firstRender(() => useWordSelection(null)).clear();
+  firstRender(() => useBoxSelection(null)).clear();
+  assert.equal(firstRender(() => useHiddenWords(null)).count, 0);
+});

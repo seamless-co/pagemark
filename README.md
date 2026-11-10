@@ -96,6 +96,6 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 | `packages/browser` | The source that opens a PDF in the reader's own browser. |
 | `packages/viewer` | The viewer, with no framework. |
 | `packages/behaviours` | Search, hover, selection, comparison and the rest, with no framework. |
-| `packages/react` | The React component, the attachment, and one hook that binds any behaviour. |
+| `packages/react` | The React component, the attachment, and a hook for each behaviour. |
 | `apps/demo` | A demo built from the hooks, and a second page that works with no server. |
 | `docs` | This documentation, its diagrams, and the script that draws them. |

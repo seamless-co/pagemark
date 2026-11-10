@@ -1,8 +1,8 @@
 # Behaviours and hooks
 
 A behaviour is what a screen does with a document: search it, follow the pointer over it, read a box of it. Each is
-an object in `pagemark/behaviours` that holds its own state, with no framework. One React hook in `pagemark/react`
-binds any of them. This page lists the behaviours, the hook, and the functions that stand alone.
+an object in `pagemark/behaviours` that holds its own state, with no framework. Each has a React hook in
+`pagemark/react`. This page lists the behaviours, their hooks, and the functions that stand alone.
 
 ## What every behaviour has
 
@@ -20,26 +20,34 @@ by itself, as in `onPointer={hover.onPointer}`. The `marks` in a state are `View
 
 ## In React
 
-`useBehaviour(Type, document, inputs)` returns the state and the behaviour.
+Each behaviour has a hook that takes the document and returns one object: the behaviour's state and its commands.
 
 ```tsx
-const [found, search] = useBehaviour(Search, document, { quote });
+const search = useSearch(document, quote);
+const hover = useLineHover(document);
 
-<PagemarkViewer document={document} marks={found.marks} focusedMarkId={found.focusedMarkId} />
+<PagemarkViewer
+  document={document}
+  marks={search.marks}
+  focusedMarkId={search.focusedMarkId}
+  layers={{ hover: hover.marks }}
+  onPointer={hover.onPointer}
+/>
 <button onClick={search.next}>Next</button>
 ```
 
-The hook follows the state as it changes and makes a new behaviour when the document changes. `inputs` is for a
-behaviour that takes some, as a search takes its quote. Leave it out for the others.
+A hook makes a new behaviour when the document changes, and follows its state from then on. The object is new when
+the state changes. Each command keeps its identity for as long as the document is the same, so it is safe in a list
+of dependencies.
 
 ## Search
 
 | | |
 |---|---|
 | Class | `Search` |
+| Hook | `useSearch(document, quote)` |
 | State | `quote`, `matches`, `marks`, `focused`, `focusedMarkId`, `isPartial` |
-| Commands | `setQuote(quote)`, `next()`, `previous()`, `focus(index)` |
-| Inputs | `{ quote }` |
+| Commands | `next()`, `previous()`, `focus(index)`. The class also has `setQuote(quote)` and `stateFor(quote)`. |
 
 `focused` is the match in focus, counted from 0, or -1 when there is none. `next` goes round from the last match to
 the first. The marks are named `match-<order>`.
@@ -47,11 +55,16 @@ the first. The marks are named `match-<order>`.
 Setting a quote shows what is found in the words already here, and fetches the rest of the document's words.
 `isPartial` is true while some have not arrived, so no match is not yet "not found".
 
+The hook is given the quote, so it has no `setQuote`. It returns the matches of a new quote in the same render that
+gives it the quote. `stateFor(quote)` is what makes that possible outside React: it returns the state the search
+would have for a quote and changes nothing.
+
 ## Line hover
 
 | | |
 |---|---|
 | Class | `LineHover` |
+| Hook | `useLineHover(document)` |
 | State | `hovered`, `line`, `marks` |
 | Commands | `onPointer(point)`, for the viewer's `onPointer` |
 
@@ -63,6 +76,7 @@ gave any word of the line, or `null` for a line from the text layer.
 | | |
 |---|---|
 | Class | `WordSelection` |
+| Hook | `useWordSelection(document)` |
 | State | `range`, `text`, `marks` |
 | Commands | `onDrag(drag)`, for the viewer's `onDrag`, and `clear()` |
 
@@ -74,6 +88,7 @@ as a mark. The browser's own selection needs no behaviour. Refer to [Viewer](vie
 | | |
 |---|---|
 | Class | `BoxSelection` |
+| Hook | `useBoxSelection(document)` |
 | State | `region`, `read`, `marks` |
 | Commands | `onDrag(drag)`, for the viewer's `onDrag`, and `clear()` |
 
@@ -85,6 +100,7 @@ A region is `{ page, box, isFinal }`. `isFinal` is true once the drag has ended.
 | | |
 |---|---|
 | Class | `HiddenWords` |
+| Hook | `useHiddenWords(document)` |
 | State | `runs`, `marks`, `count` |
 | Commands | None |
 
@@ -147,6 +163,14 @@ Extend `Behaviour<State>`. Call `super(document, initialState)`, and implement `
 state for the document's words as they are now. Inside the class, `this.pages` is the document's pages,
 `this.isComplete` says whether every word has arrived, and `this.change(next)` takes a new state and tells whoever
 listens. Write each command as an arrow function, so it works when handed on by itself.
+
+In React, make it once for a document and follow it with `useReadable`, which follows anything that has `get` and
+`subscribe`:
+
+```tsx
+const outline = useMemo(() => new Outline(document), [document]);
+const state = useReadable(outline);
+```
 
 ## Related
 

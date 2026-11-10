@@ -25,7 +25,7 @@ package exists for.
 | `pagemark-browser` | The source that draws a PDF's pages and reads its text layer in the reader's own browser, in a worker. |
 | `pagemark-viewer` | The viewer: page images, tiles, selectable text, links, marks, attachments, zoom and pointer. |
 | `pagemark-behaviours` | What a screen does with a reading: search, hover, selection, comparison. |
-| `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and `useBehaviour`, the one hook that binds any behaviour. |
+| `pagemark-react` | `PagemarkViewer`, `PagemarkAttachment`, and a hook for each behaviour. |
 
 `apps/demo` is an application built from the hooks. Only an application chooses implementations:
 `packages/server/src/main.ts` is the one place that names PDFium, Tesseract and the folder store.
@@ -41,8 +41,8 @@ package exists for.
    an implementation. It never imports one.
 4. **The viewer draws only what it is handed: page images, lines of text, links, marks and attachments.** It knows
    nothing of readings. A feature such as comparison or notes is a behaviour built on top of it.
-5. **A behaviour is written once, with no framework.** It holds its own state and says when it changes. One React
-   hook, or any other binding, follows any of them the same way.
+5. **A behaviour is written once, with no framework.** It holds its own state and says when it changes. A React
+   hook, or any other binding, only follows it.
 
 ## What sits behind a seam
 
@@ -97,5 +97,5 @@ to build it and use it.
 ## Related
 
 - [How a document is read](how-a-document-is-read.md) follows a file through the reader.
-- [Behaviours and hooks](../reference/behaviours-and-hooks.md) lists every behaviour and the hook that binds them.
+- [Behaviours and hooks](../reference/behaviours-and-hooks.md) lists every behaviour and its hook.
 - Return to the [documentation map](../../README.md#documentation).

@@ -41,7 +41,7 @@ test("a search looks in the words that have arrived, says it is not done, and en
 test("stepping through a search goes round, and a new quote starts at its first place", async () => {
   const document = await opened(FIVE);
   const search = new Search(document);
-  search.set({ quote: "hourly rate" });
+  search.setQuote("hourly rate");
   await later();
   assert.equal(search.get().focused, 0);
   search.next();
@@ -62,6 +62,48 @@ test("stepping through a search goes round, and a new quote starts at its first 
   const { next } = search;
   next();
   assert.equal(search.get().focused, 0, "a command works when handed on by itself");
+  document.close();
+});
+
+test("a search says what a quote would find, and changes nothing until it is given the quote", async () => {
+  const document = await opened(FIVE);
+  const search = new Search(document);
+  let told = 0;
+  search.subscribe(() => told++);
+
+  const foretold = search.stateFor("hourly rate");
+  assert.deepEqual([foretold.quote, foretold.matches.length, foretold.focused], ["hourly rate", 3, 0]);
+  assert.deepEqual([search.get().quote, told], ["", 0], "asking changed nothing and told nobody");
+  assert.equal(search.stateFor("hourly rate"), foretold, "asked again it is the same state, so a screen that draws it does not draw twice");
+
+  search.setQuote("hourly rate");
+  assert.equal(search.get(), foretold, "given the quote, the search takes the state it foretold");
+  assert.equal(told, 1);
+  search.next();
+  assert.equal(search.stateFor("hourly rate"), search.get(), "for the quote it has, it says its own state");
+  assert.equal(search.stateFor("hourly rate").focused, 1);
+  document.close();
+});
+
+test("what a search would find follows the words as they arrive", async () => {
+  const document = await opened(FIVE, 2);
+  const search = new Search(document);
+  const early = search.stateFor("hourly rate");
+  assert.deepEqual([early.matches.length, early.isPartial], [1, true]);
+  await document.whole();
+  const whole = search.stateFor("hourly rate");
+  assert.deepEqual([whole.matches.length, whole.isPartial], [3, false]);
+  document.close();
+});
+
+test("a search with no quote tells nobody as a document's words arrive", async () => {
+  const document = await opened(FIVE, 2);
+  const search = new Search(document);
+  let told = 0;
+  search.subscribe(() => told++);
+  const empty = search.get();
+  await document.whole();
+  assert.deepEqual([search.get() === empty, told], [true, 0]);
   document.close();
 });
 

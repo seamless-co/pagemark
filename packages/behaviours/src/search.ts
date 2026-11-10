@@ -41,17 +41,34 @@ const NO_SEARCH: SearchState = { quote: "", matches: [], marks: [], focused: -1,
  * here is shown at once; setting a quote fetches the rest, and `isPartial` says while they are on their way.
  */
 export class Search extends Behaviour<SearchState> {
+  #foretold: { pages: ReadonlyArray<PageReading>; isComplete: boolean; state: SearchState } | null = null;
+
   constructor(document: PagemarkDocument | null) {
     super(document, NO_SEARCH);
   }
 
   readonly setQuote = (quote: string): void => {
     if (quote === this.get().quote) return;
-    this.change(this.#found(quote, 0));
+    this.change(this.stateFor(quote));
     if (quote.trim() !== "") this.document?.whole().catch(() => undefined);
   };
 
-  readonly set = (inputs: { quote: string }): void => this.setQuote(inputs.quote);
+  /**
+   * NOTE: the state this search would have for `quote`, with nothing changed and nobody told. A binding that is
+   * handed a quote draws this at once and sets the quote after, so a screen never shows the matches of a quote it
+   * no longer has.
+   * INVARIANT: asked again with nothing changed, it is the same object, and `setQuote` takes that object for its
+   * state. A binding compares states by identity, and would draw again for an equal one.
+   */
+  readonly stateFor = (quote: string): SearchState => {
+    const state = this.get();
+    if (quote === state.quote) return state;
+    const { pages, isComplete } = this;
+    const foretold = this.#foretold;
+    if (foretold && foretold.state.quote === quote && foretold.pages === pages && foretold.isComplete === isComplete) return foretold.state;
+    this.#foretold = { pages, isComplete, state: this.#found(quote, 0) };
+    return this.#foretold.state;
+  };
   readonly next = (): void => this.focus(stepFocus(this.get().focused, 1, this.get().matches.length));
   readonly previous = (): void => this.focus(stepFocus(this.get().focused, -1, this.get().matches.length));
 
@@ -62,8 +79,9 @@ export class Search extends Behaviour<SearchState> {
     if (focused !== state.focused) this.change({ ...state, focused, focusedMarkId: focused === -1 ? null : `${SEARCH_MARKS}-${focused}` });
   };
 
+  /** NOTE: with no quote, new words change nothing, so the state is kept and nobody is told as a document arrives. */
   protected follow(state: SearchState): SearchState {
-    return this.#found(state.quote, state.focused);
+    return state.quote.trim() === "" ? state : this.#found(state.quote, state.focused);
   }
 
   #found(quote: string, focus: number): SearchState {

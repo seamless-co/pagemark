@@ -2,10 +2,10 @@ import "pagemark-viewer/viewer.css";
 import "./app.css";
 
 import engineUrl from "@hyzyla/pdfium/pdfium.wasm?url";
-import { hiddenReason, HiddenWords, LineHover, Search } from "pagemark-behaviours";
+import { hiddenReason } from "pagemark-behaviours";
 import { browserSource } from "pagemark-browser";
 import type { PageReading } from "pagemark-core";
-import { PagemarkViewer, useBehaviour, useDocument, useDocumentState } from "pagemark-react";
+import { PagemarkViewer, useDocument, useDocumentState, useHiddenWords, useLineHover, useSearch } from "pagemark-react";
 import { useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -33,9 +33,9 @@ function LocalApp() {
 
   const { status, pages: read, sizes, error } = useDocumentState(document);
   const words = status === "ready" ? read : NO_WORDS;
-  const [found, search] = useBehaviour(Search, document, { quote: query });
-  const [hovering, hover] = useBehaviour(LineHover, document);
-  const [hiding] = useBehaviour(HiddenWords, document);
+  const found = useSearch(document, query);
+  const hovering = useLineHover(document);
+  const hiding = useHiddenWords(document);
   const unread = words.filter((page) => page.unread);
   const focusedMarkId = activeHidden === null ? found.focusedMarkId : `hidden-${activeHidden}`;
 
@@ -63,7 +63,7 @@ function LocalApp() {
               setQuery(event.target.value);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") (event.shiftKey ? search.previous : search.next)();
+              if (event.key === "Enter") (event.shiftKey ? found.previous : found.next)();
             }}
           />
           <span className="count" aria-live="polite">
@@ -80,7 +80,7 @@ function LocalApp() {
             marks={found.marks}
             focusedMarkId={focusedMarkId}
             layers={{ hidden: hiding.marks, hover: hovering.marks }}
-            onPointer={hover.onPointer}
+            onPointer={hovering.onPointer}
           />
         ) : (
           <p className="note">Nothing is uploaded: the file is opened, read and drawn by this page alone.</p>

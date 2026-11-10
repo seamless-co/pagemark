@@ -1,3 +1,15 @@
-export { useBehaviour, useComparison, useDocument, useDocumentState, useLinkedViewers, useParagraphComparison, useReadable } from "./hooks.ts";
+export {
+  useBoxSelection,
+  useComparison,
+  useDocument,
+  useDocumentState,
+  useHiddenWords,
+  useLineHover,
+  useLinkedViewers,
+  useParagraphComparison,
+  useReadable,
+  useSearch,
+  useWordSelection,
+} from "./hooks.ts";
 export { PagemarkAttachment, PagemarkViewer } from "./viewer.tsx";
 export type { PagemarkAttachmentProps, PagemarkViewerProps } from "./viewer.tsx";
