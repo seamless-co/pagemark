@@ -26,7 +26,7 @@ test("a search looks in the words that have arrived, says it is not done, and en
   search.subscribe(() => seen.push([search.get().matches.length, search.get().isPartial]));
 
   assert.deepEqual([search.get().matches.length, search.get().focused, search.get().isPartial], [0, -1, false], "with no quote there is nothing to find or to wait for");
-  search.setQuote("hourly rate");
+  search.set("hourly rate");
   assert.deepEqual([search.get().matches.length, search.get().isPartial], [1, true], "what is found so far is shown at once, and said to be part of it");
   assert.equal(document.get().pagesLoaded, 2);
 
@@ -41,7 +41,7 @@ test("a search looks in the words that have arrived, says it is not done, and en
 test("stepping through a search goes round, and a new quote starts at its first place", async () => {
   const document = await opened(FIVE);
   const search = new Search(document);
-  search.setQuote("hourly rate");
+  search.set("hourly rate");
   await later();
   assert.equal(search.get().focused, 0);
   search.next();
@@ -55,9 +55,9 @@ test("stepping through a search goes round, and a new quote starts at its first 
   assert.equal(search.get().focused, 1);
 
   const before = search.get();
-  search.setQuote("hourly rate");
+  search.set("hourly rate");
   assert.equal(search.get(), before, "the same quote again changes nothing, and tells nobody");
-  search.setQuote("first day");
+  search.set("first day");
   assert.deepEqual([search.get().matches.length, search.get().focused], [1, 0]);
   const { next } = search;
   next();
@@ -76,7 +76,7 @@ test("a search says what a quote would find, and changes nothing until it is giv
   assert.deepEqual([search.get().quote, told], ["", 0], "asking changed nothing and told nobody");
   assert.equal(search.stateFor("hourly rate"), foretold, "asked again it is the same state, so a screen that draws it does not draw twice");
 
-  search.setQuote("hourly rate");
+  search.set("hourly rate");
   assert.equal(search.get(), foretold, "given the quote, the search takes the state it foretold");
   assert.equal(told, 1);
   search.next();
@@ -107,9 +107,22 @@ test("a search with no quote tells nobody as a document's words arrive", async (
   document.close();
 });
 
+test("a behaviour that takes no inputs says its own state for any, and setting them changes nothing", async () => {
+  const document = await opened(FIVE);
+  const hover = new LineHover(document);
+  let told = 0;
+  hover.subscribe(() => told++);
+  hover.onPointer({ page: 0, ...middleOf(FIVE[0] as PageReading, 1) });
+  const state = hover.get();
+  assert.equal(hover.stateFor(), state);
+  hover.set();
+  assert.deepEqual([hover.get() === state, told], [true, 1]);
+  document.close();
+});
+
 test("with no document a behaviour has nothing, and takes every command", () => {
   const search = new Search(null);
-  search.setQuote("anything");
+  search.set("anything");
   search.next();
   assert.deepEqual([search.get().matches, search.get().focused, search.get().isPartial], [[], -1, false]);
   const hover = new LineHover(null);

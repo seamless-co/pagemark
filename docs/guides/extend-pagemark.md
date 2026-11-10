@@ -84,8 +84,8 @@ then give it a hook.
    itself.
 3. Test it in `packages/behaviours/test`. Behaviours run without a browser, on a document opened from
    `readingSource`.
-4. Add its hook to `packages/react/src/hooks.ts`. The hook makes the behaviour for the document, follows it with
-   `useReadable`, and returns its state and commands as one object. It holds no logic.
+4. Add its hook to `packages/react/src/hooks.ts`. The hook hands the class to `useBaseBehaviour`, which does the
+   binding, and returns the state and the commands as one object. It holds no logic.
 
 [Behaviours and hooks](../reference/behaviours-and-hooks.md#a-behaviour-of-your-own) lists what the base class
 gives.

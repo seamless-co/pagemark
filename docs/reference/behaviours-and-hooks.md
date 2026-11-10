@@ -13,6 +13,8 @@ open, and the behaviour then has nothing.
 |---|---|
 | `get()` | The state. It keeps its identity until something changes. |
 | `subscribe(listener)` | Calls `listener` when the state changes. It returns the function that stops it. |
+| `set(inputs)` | Takes what a caller hands it from outside, as a search takes its quote. A behaviour with no inputs does nothing. |
+| `stateFor(inputs)` | The state it would have for those inputs, with nothing changed. A behaviour with no inputs returns its own state. |
 
 A behaviour watches its document only while something is subscribed to it, so it needs no closing. A new document
 needs a new behaviour, which is how the state starts over. Every member that is a function works when you hand it on
@@ -47,7 +49,8 @@ of dependencies.
 | Class | `Search` |
 | Hook | `useSearch(document, quote)` |
 | State | `quote`, `matches`, `marks`, `focused`, `focusedMarkId`, `isPartial` |
-| Commands | `next()`, `previous()`, `focus(index)`. The class also has `setQuote(quote)` and `stateFor(quote)`. |
+| Commands | `next()`, `previous()`, `focus(index)` |
+| Inputs | The quote, a string, for `set(quote)` and `stateFor(quote)` |
 
 `focused` is the match in focus, counted from 0, or -1 when there is none. `next` goes round from the last match to
 the first. The marks are named `match-<order>`.
@@ -55,9 +58,8 @@ the first. The marks are named `match-<order>`.
 Setting a quote shows what is found in the words already here, and fetches the rest of the document's words.
 `isPartial` is true while some have not arrived, so no match is not yet "not found".
 
-The hook is given the quote, so it has no `setQuote`. It returns the matches of a new quote in the same render that
-gives it the quote. `stateFor(quote)` is what makes that possible outside React: it returns the state the search
-would have for a quote and changes nothing.
+The hook is given the quote, so what it returns has no `set`. It returns the matches of a new quote in the same
+render that gives it the quote, because it reads `stateFor(quote)` during the render and sets the quote after.
 
 ## Line hover
 
@@ -163,6 +165,10 @@ Extend `Behaviour<State>`. Call `super(document, initialState)`, and implement `
 state for the document's words as they are now. Inside the class, `this.pages` is the document's pages,
 `this.isComplete` says whether every word has arrived, and `this.change(next)` takes a new state and tells whoever
 listens. Write each command as an arrow function, so it works when handed on by itself.
+
+A behaviour that takes inputs names their type second, as in `Behaviour<State, string>`, and overrides `set` and
+`stateFor`. `stateFor` returns the same object when asked again with nothing changed, and `set` takes that object
+for the state.
 
 In React, make it once for a document and follow it with `useReadable`, which follows anything that has `get` and
 `subscribe`:

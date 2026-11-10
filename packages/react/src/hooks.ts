@@ -1,4 +1,4 @@
-import { BoxSelection, comparisonMarks, HiddenWords, LineHover, linkViewers, paragraphMarkIds, paragraphMarks, Search, type Side, WordSelection } from "pagemark-behaviours";
+import { type Behaviour, BoxSelection, comparisonMarks, HiddenWords, LineHover, linkViewers, paragraphMarkIds, paragraphMarks, Search, type Side, WordSelection } from "pagemark-behaviours";
 import { compareParagraphs, compareReadings, type PageReading } from "pagemark-core";
 import { type DocumentSource, type DocumentState, NOT_OPEN, openDocument, type OpenDocumentOptions, type PagemarkDocument, type Readable } from "pagemark-document";
 import type { Viewer } from "pagemark-viewer";
@@ -55,44 +55,55 @@ export function useDocumentState(document: PagemarkDocument | null): DocumentSta
   return useReadable(document, NOT_OPEN);
 }
 
+type Made<B> = new (document: PagemarkDocument | null) => B;
+
+/**
+ * NOTE: the one place a behaviour is bound to a component. Every hook below hands it a behaviour's class and shapes
+ * what comes back. It is not exported: a caller sees the hooks, not the class behind each.
+ * NOTE: the behaviour is made anew for a new document, which is how its state starts over.
+ * CONSTRAINT: the state comes from `stateFor(inputs)` during the render, and the inputs are set after it. Reading
+ * the behaviour's own state would show the last inputs' state for one render.
+ */
+function useBaseBehaviour<State, B extends Behaviour<State>>(Type: Made<B & Behaviour<State>>, document: PagemarkDocument | null): [State, B];
+function useBaseBehaviour<State, Inputs, B extends Behaviour<State, Inputs>>(Type: Made<B & Behaviour<State, Inputs>>, document: PagemarkDocument | null, inputs: Inputs): [State, B];
+function useBaseBehaviour<State, Inputs>(Type: Made<Behaviour<State, Inputs>>, document: PagemarkDocument | null, inputs?: Inputs): [State, Behaviour<State, Inputs>] {
+  const behaviour = useMemo(() => new Type(document), [Type, document]);
+  const stateFor = useCallback(() => behaviour.stateFor(inputs as Inputs), [behaviour, inputs]);
+  const state = useSyncExternalStore(behaviour.subscribe, stateFor, stateFor);
+  useEffect(() => behaviour.set(inputs as Inputs), [behaviour, inputs]);
+  return [state, behaviour];
+}
+
 /**
  * NOTE: looks for `quote` in a document: the places it occurs, their marks, the one in focus, and the commands that
  * step through them. A new document starts a new search.
- * CONSTRAINT: the state comes from `stateFor(quote)` during the render, and the quote is set after it. Reading the
- * search's own state would show the last quote's matches for one render.
  */
 export function useSearch(document: PagemarkDocument | null, quote: string) {
-  const search = useMemo(() => new Search(document), [document]);
-  const found = useCallback(() => search.stateFor(quote), [search, quote]);
-  const state = useSyncExternalStore(search.subscribe, found, found);
-  useEffect(() => search.setQuote(quote), [search, quote]);
+  const [state, search] = useBaseBehaviour(Search, document, quote);
   return useMemo(() => ({ ...state, next: search.next, previous: search.previous, focus: search.focus }), [state, search]);
 }
 
 /** NOTE: the line under the pointer, described, with its mark. Hand `onPointer` to the viewer. */
 export function useLineHover(document: PagemarkDocument | null) {
-  const hover = useMemo(() => new LineHover(document), [document]);
-  const state = useReadable(hover);
+  const [state, hover] = useBaseBehaviour(LineHover, document);
   return useMemo(() => ({ ...state, onPointer: hover.onPointer }), [state, hover]);
 }
 
 /** NOTE: the words a drag runs over, in reading order, with their text and marks. Hand `onDrag` to the viewer. */
 export function useWordSelection(document: PagemarkDocument | null) {
-  const selection = useMemo(() => new WordSelection(document), [document]);
-  const state = useReadable(selection);
+  const [state, selection] = useBaseBehaviour(WordSelection, document);
   return useMemo(() => ({ ...state, onDrag: selection.onDrag, clear: selection.clear }), [state, selection]);
 }
 
 /** NOTE: a box a reader drags, and the words inside it. Hand `onDrag` to the viewer. */
 export function useBoxSelection(document: PagemarkDocument | null) {
-  const box = useMemo(() => new BoxSelection(document), [document]);
-  const state = useReadable(box);
+  const [state, box] = useBaseBehaviour(BoxSelection, document);
   return useMemo(() => ({ ...state, onDrag: box.onDrag, clear: box.clear }), [state, box]);
 }
 
 /** NOTE: the words a reader cannot see, in runs, with a mark for each and their count. */
 export function useHiddenWords(document: PagemarkDocument | null) {
-  return useReadable(useMemo(() => new HiddenWords(document), [document]));
+  return useBaseBehaviour(HiddenWords, document)[0];
 }
 
 export function useComparison(before: HasPages | null, after: HasPages | null) {

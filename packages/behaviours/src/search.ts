@@ -40,27 +40,21 @@ const NO_SEARCH: SearchState = { quote: "", matches: [], marks: [], focused: -1,
  * NOTE: looks for a quote in a document and steps through the places it occurs. What is found in the words already
  * here is shown at once; setting a quote fetches the rest, and `isPartial` says while they are on their way.
  */
-export class Search extends Behaviour<SearchState> {
+export class Search extends Behaviour<SearchState, string> {
   #foretold: { pages: ReadonlyArray<PageReading>; isComplete: boolean; state: SearchState } | null = null;
 
   constructor(document: PagemarkDocument | null) {
     super(document, NO_SEARCH);
   }
 
-  readonly setQuote = (quote: string): void => {
+  /** NOTE: takes the quote to look for. What the words already here hold is found at once, and the rest are fetched. */
+  override readonly set = (quote: string): void => {
     if (quote === this.get().quote) return;
     this.change(this.stateFor(quote));
     if (quote.trim() !== "") this.document?.whole().catch(() => undefined);
   };
 
-  /**
-   * NOTE: the state this search would have for `quote`, with nothing changed and nobody told. A binding that is
-   * handed a quote draws this at once and sets the quote after, so a screen never shows the matches of a quote it
-   * no longer has.
-   * INVARIANT: asked again with nothing changed, it is the same object, and `setQuote` takes that object for its
-   * state. A binding compares states by identity, and would draw again for an equal one.
-   */
-  readonly stateFor = (quote: string): SearchState => {
+  override readonly stateFor = (quote: string): SearchState => {
     const state = this.get();
     if (quote === state.quote) return state;
     const { pages, isComplete } = this;

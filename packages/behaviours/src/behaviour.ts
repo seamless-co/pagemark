@@ -11,9 +11,10 @@ const NO_PAGES: ReadonlyArray<PageReading> = [];
  * So it needs no closing: one that nobody listens to holds on to nothing.
  * NOTE: it is made for one document, or for none yet. A new document gets a new behaviour, which is how its state
  * starts over.
+ * NOTE: `Inputs` is what a caller hands it from outside, as a search is handed its quote. Most take none.
  * INVARIANT: every member that is a function works when handed on by itself, as `search.next`.
  */
-export abstract class Behaviour<State> implements Readable<State> {
+export abstract class Behaviour<State, Inputs = void> implements Readable<State> {
   protected readonly document: PagemarkDocument | null;
   readonly #listeners = new Set<() => void>();
   #state: State;
@@ -40,6 +41,18 @@ export abstract class Behaviour<State> implements Readable<State> {
       this.#unwatch = null;
     };
   };
+
+  /**
+   * NOTE: the state this behaviour would have for `inputs`, with nothing changed and nobody told. A binding that is
+   * handed inputs draws this at once and sets them after, so a screen never shows the state of inputs it no longer
+   * has. A behaviour that takes none says its own state.
+   * INVARIANT: asked again with nothing changed, it is the same object, and `set` takes that object for the state. A
+   * binding compares states by identity, and would draw again for an equal one.
+   */
+  readonly stateFor: (inputs: Inputs) => State = () => this.get();
+
+  /** NOTE: takes inputs from outside. A behaviour that takes none has nothing to do. */
+  readonly set: (inputs: Inputs) => void = () => undefined;
 
   /** NOTE: the document's pages as they are now, with whatever words have arrived; none with no document. */
   protected get pages(): ReadonlyArray<PageReading> {
