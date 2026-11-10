@@ -1,90 +1,111 @@
 # Behaviours and hooks
 
-A behaviour is what a screen does with a reading: search it, compare it, follow the pointer over it. Each is plain
-functions in `pagemark/behaviours`, with no framework, and each has a React hook in `pagemark/react` that holds its
-state. This page lists both.
+A behaviour is what a screen does with a document: search it, follow the pointer over it, read a box of it. Each is
+an object in `pagemark/behaviours` that holds its own state, with no framework. One React hook in `pagemark/react`
+binds any of them. This page lists the behaviours, the hook, and the functions that stand alone.
 
-`pages` below is a reading's pages, `PageReading[]`. Marks are `ViewerMark[]`, ready to hand to the viewer.
+## What every behaviour has
 
-## Search and step
+A behaviour is made for one document, as in `new Search(document)`. `document` can be `null` while no document is
+open, and the behaviour then has nothing.
+
+| Member | Meaning |
+|---|---|
+| `get()` | The state. It keeps its identity until something changes. |
+| `subscribe(listener)` | Calls `listener` when the state changes. It returns the function that stops it. |
+
+A behaviour watches its document only while something is subscribed to it, so it needs no closing. A new document
+needs a new behaviour, which is how the state starts over. Every member that is a function works when you hand it on
+by itself, as in `onPointer={hover.onPointer}`. The `marks` in a state are `ViewerMark[]`, ready for the viewer.
+
+## In React
+
+`useBehaviour(Type, document, inputs)` returns the state and the behaviour.
+
+```tsx
+const [found, search] = useBehaviour(Search, document, { quote });
+
+<PagemarkViewer document={document} marks={found.marks} focusedMarkId={found.focusedMarkId} />
+<button onClick={search.next}>Next</button>
+```
+
+The hook follows the state as it changes and makes a new behaviour when the document changes. `inputs` is for a
+behaviour that takes some, as a search takes its quote. Leave it out for the others.
+
+## Search
 
 | | |
 |---|---|
-| Functions | `quoteSearch(pages, quote, focusIndex)`, `stepFocus(current, by, count)` |
-| Hook | `useQuoteSearch(pages, quote, resetKey?)` |
-| Gives | `matches`, `marks`, `focused`, `focusedMarkId`, `step(by)`, `focus(index)` |
+| Class | `Search` |
+| State | `quote`, `matches`, `marks`, `focused`, `focusedMarkId`, `isPartial` |
+| Commands | `setQuote(quote)`, `next()`, `previous()`, `focus(index)` |
+| Inputs | `{ quote }` |
 
-`focused` is the match in focus, counted from 0, or -1 when there is none. `step` goes round from the last match to
+`focused` is the match in focus, counted from 0, or -1 when there is none. `next` goes round from the last match to
 the first. The marks are named `match-<order>`.
 
-## Quote list
+Setting a quote shows what is found in the words already here, and fetches the rest of the document's words.
+`isPartial` is true while some have not arrived, so no match is not yet "not found".
+
+## Line hover
 
 | | |
 |---|---|
-| Functions | `locateQuotes(pages, text)`, `matchMarks(matches, prefix, tone?)`, `markOrder(id, prefix)` |
-| Hook | None. `locateQuotes` is one call. |
-| Gives | For each line of `text`, `{ quote, matches }` |
-
-`matchMarks` names each mark `<prefix>-<order>`. A match that runs over a page break has a second mark on the next
-page, `<prefix>-<order>-next`. `markOrder` returns the order for either.
-
-## Hover a line
-
-| | |
-|---|---|
-| Functions | `hoveredLine(pages, point, current)`, `hoverMarks(pages, hovered)`, `describeLine(pages, hovered)` |
-| Hook | `useHoverLine(pages, resetKey?)` |
-| Gives | `hovered`, `marks`, `line`, and `onPointer` for the viewer |
+| Class | `LineHover` |
+| State | `hovered`, `line`, `marks` |
+| Commands | `onPointer(point)`, for the viewer's `onPointer` |
 
 `line` is `{ page, text, source, sourceReason, leastSure, hiddenWords }`. `leastSure` is the lowest confidence OCR
 gave any word of the line, or `null` for a line from the text layer.
 
-## Select words
+## Word selection
 
 | | |
 |---|---|
-| Functions | `selectionFromDrag(pages, drag)`, `selectionText(pages, selection)`, `selectionMarks(pages, selection)` |
-| Hook | `useSelection(pages, resetKey?)` |
-| Gives | `selection`, `text`, `marks`, `clear()`, and `onDrag` for the viewer |
+| Class | `WordSelection` |
+| State | `range`, `text`, `marks` |
+| Commands | `onDrag(drag)`, for the viewer's `onDrag`, and `clear()` |
 
-A selection is `{ page, first, last }`, a range of words on one page.
+A range is `{ page, first, last }`, a run of whole words on one page. This is the application's own selection, kept
+as a mark. The browser's own selection needs no behaviour. Refer to [Viewer](viewer.md#selectable-text).
 
-## Read a box
-
-| | |
-|---|---|
-| Functions | `regionFromDrag(drag)`, `regionReading(pages, region)`, `regionMarks(region, read)` |
-| Hook | `useRegion(pages, resetKey?)` |
-| Gives | `region`, `read`, `marks`, `clear()`, and `onDrag` for the viewer |
-
-A region is `{ page, box, isFinal }`. `isFinal` is true once the drag has ended. `read` is `{ text, rects, wordCount }`.
-
-## Selectable text
+## Box selection
 
 | | |
 |---|---|
-| Function | `textLines(pages)` |
-| Hook | `useSelectableText(pages)`. A viewer given a document needs neither. |
-| Gives | One list of lines for each page, for the viewer's `text` |
+| Class | `BoxSelection` |
+| State | `region`, `read`, `marks` |
+| Commands | `onDrag(drag)`, for the viewer's `onDrag`, and `clear()` |
 
-Hidden words are left out, since the text stands for what the page shows. A page keeps the same list while its
-reading is the same, so the viewer draws again only the pages whose words arrived.
-
-## Links
-
-| | |
-|---|---|
-| Function | `viewerLinks(pages)` |
-| Hook | `usePageLinks(pages)`. A viewer given a document needs neither. |
-| Gives | The links every page's reading carries, for the viewer's `links` |
+A region is `{ page, box, isFinal }`. `isFinal` is true once the drag has ended. `read` is
+`{ text, rects, wordCount }`.
 
 ## Hidden words
 
 | | |
 |---|---|
-| Functions | `hiddenMarks(runs)`, `hiddenReason(run)` |
-| Hook | `useHiddenWords(pages)` |
-| Gives | `runs`, `marks`, and `count`, the number of hidden words |
+| Class | `HiddenWords` |
+| State | `runs`, `marks`, `count` |
+| Commands | None |
+
+`count` is the number of hidden words. The state fills in as the document's words arrive. `hiddenReason(run)` says
+why a run is hidden, in words you can show a reader.
+
+## Functions that stand alone
+
+These take pages, a list of `PageReading`, and hold no state.
+
+| Function | Gives |
+|---|---|
+| `locateQuotes(pages, text)` | For each line of `text`, `{ quote, matches }` |
+| `matchMarks(matches, prefix, tone)` | A mark for each match, named `<prefix>-<order>`. A match that runs over a page break has a second mark on the next page, `<prefix>-<order>-next`. |
+| `markOrder(id, prefix)` | The order a mark's id names, for either of those |
+| `textLines(pages)` | The lines a viewer lets a reader select. A viewer given a document needs no call. |
+| `viewerLinks(pages)` | The links a viewer lays over the pages. A viewer given a document needs no call. |
+| `documentViewerOptions(document)` | What `createViewer` needs of a document |
+
+`textLines` leaves hidden words out, since the text stands for what the page shows. A page keeps the same list of
+lines while its reading is the same, so the viewer draws again only the pages whose words arrived.
 
 ## Comparison by words
 
@@ -94,7 +115,8 @@ reading is the same, so the viewer draws again only the pages whose words arrive
 | Hook | `useComparison(before, after)` |
 | Gives | `changes`, `marksBefore`, `marksAfter` |
 
-`side` is `"before"` or `"after"`. There is one mark for each run of words, named `change-<change>-<span>`.
+`before` and `after` are anything that holds pages, such as a document's state. `side` is `"before"` or `"after"`.
+There is one mark for each run of words, named `change-<change>-<span>`.
 
 ## Comparison by paragraph
 
@@ -119,14 +141,16 @@ A zoom in one viewer is the same zoom in the others. A reader's scroll in one mo
 `scroll: false` links the zoom alone. The hook's list holds the same number of viewers on every render. One that is
 not built yet is `null`.
 
-## What every hook shares
+## A behaviour of your own
 
-- `resetKey` starts a hook over when its value changes, as for a new document.
-- A hook that returns `onPointer` or `onDrag` expects you to hand it to the viewer.
-- `useReadable(readable, fallback)` reads any behaviour that offers `get` and `subscribe`.
+Extend `Behaviour<State>`. Call `super(document, initialState)`, and implement `follow(state)`, which returns the
+state for the document's words as they are now. Inside the class, `this.pages` is the document's pages,
+`this.isComplete` says whether every word has arrived, and `this.change(next)` takes a new state and tells whoever
+listens. Write each command as an arrow function, so it works when handed on by itself.
 
 ## Related
 
 - [Locate text](../guides/locate-text.md) and [Compare two versions](../guides/compare-versions.md) use these.
+- [Document](document.md) lists what a behaviour reads from.
 - [Viewer](viewer.md) lists the events that feed them.
 - Return to the [documentation map](../../README.md#documentation).

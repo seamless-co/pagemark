@@ -75,13 +75,18 @@ page images agree.
 
 ## Add a behaviour
 
-A behaviour is what a screen does with a reading, such as search or selection. Write it once with no framework,
-then wrap it.
+A behaviour is what a screen does with a document, such as search or selection. Write it once with no framework.
+`useBehaviour` then binds it in React with no hook of its own.
 
-1. Add plain functions to `packages/behaviours`. Take a reading and what the reader did, and return marks and
-   whatever the screen needs. Keep state out, or keep it in a `writable` store.
-2. Test it in `packages/behaviours/test`. Behaviours run without a browser.
-3. Wrap it in a hook in `packages/react/src/hooks.ts`. The hook holds state and memoises, and nothing more.
+1. Add a class to `packages/behaviours` that extends `Behaviour<State>`. Its state holds the marks and whatever
+   else the screen needs. `follow(state)` returns the state for the words the document has now.
+2. Write what the reader does as arrow functions that call `this.change(next)`, so each works when handed on by
+   itself.
+3. Test it in `packages/behaviours/test`. Behaviours run without a browser, on a document opened from
+   `readingSource`.
+
+[Behaviours and hooks](../reference/behaviours-and-hooks.md#a-behaviour-of-your-own) lists what the base class
+gives.
 
 ## Add a package
 

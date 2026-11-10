@@ -40,7 +40,7 @@ no words and the reason, which this guide shows you how to handle.
    leaves the document.
 
 From here, everything that works on a reading works unchanged: `findQuote`, `compareParagraphs`, `hiddenRuns`, and
-the hooks built on them.
+the behaviours built on them.
 
 ## Get every word before anything else
 

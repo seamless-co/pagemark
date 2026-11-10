@@ -12,6 +12,7 @@ each one needs, and the members they share. To put one on a screen, follow
 | `browserSource(file, { wasmUrl, id, name })` | `pagemark/browser` | The PDF's text layer, read in the browser | The engine in the browser |
 | `splitSource({ words, pictures })` | `pagemark/document` | The `words` source | The `pictures` source |
 | `handoverSource(first, second)` | `pagemark/document` | The `first` source, always | `first` until `second` has opened, then `second` |
+| `readingSource(reading)` | `pagemark/document` | A reading you already have | Nowhere. Asking for one fails. |
 
 ### `serverSource`
 
@@ -40,6 +41,11 @@ It has two members of its own.
 | `state` | `{ second, error }`, with `get()` and `subscribe(listener)`. `second` is `"waiting"`, `"opening"`, `"ready"` or `"failed"`. |
 
 When `second` fails to open, `first` goes on drawing and `error` says why.
+
+### `readingSource`
+
+`reading` is a whole `Reading`, such as one your own backend made. The source has no page images, so split it with a
+source that draws: `splitSource({ words: readingSource(reading), pictures: browserSource(file, options) })`.
 
 ## What every source has
 

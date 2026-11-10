@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { Reading } from "pagemark-core";
 
-import { type DocumentSource, handoverSource, serverSource, splitSource } from "../src/index.ts";
+import { type DocumentSource, handoverSource, readingSource, serverSource, splitSource } from "../src/index.ts";
 
 const BOX = { x: 64, y: 128, width: 64, height: 64 };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -130,4 +130,18 @@ test("a handover closed while its second source opens does not take it up afterw
   await settled();
   assert.equal(source.state.get().second, "opening", "nothing is told after the close");
   assert.equal(source.pageImage(0, 1), "server/0@1");
+});
+
+test("a reading a caller already has is a source of its words, and has no pictures", async () => {
+  const page = (index: number, text: string) => ({ index, width: 612, height: 792, source: "layer" as const, text, words: [{ text, box: BOX, line: 0, start: 0, end: text.length }], lines: [{ box: BOX, firstWord: 0, lastWord: 0 }] });
+  const reading: Reading = { ...outlineOf("mine"), pageCount: 3, pagesRead: 3, pages: [page(0, "one"), page(1, "two"), page(2, "three")] };
+  const source = readingSource(reading);
+  const outline = await source.outline();
+  assert.deepEqual(outline.pages.map((each) => [each.index, each.width, each.words.length]), [[0, 612, 0], [1, 612, 0], [2, 612, 0]], "the outline has every page's size and no words");
+  assert.deepEqual((await source.pages(1, 5)).map((each) => each.text), ["two", "three"]);
+  await assert.rejects(Promise.resolve().then(() => source.pageImage(0, 1)), /no pictures/);
+  const drawn = splitSource({ words: source, pictures: fake("browser") });
+  assert.equal(drawn.pageImage(0, 2), "browser/0@2", "split with a source that draws, it is a whole document");
+  source.release("anything");
+  source.close();
 });

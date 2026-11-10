@@ -1,8 +1,8 @@
-import { HIDDEN_MARKS, hiddenReason, locateQuotes, markOrder, matchMarks, SEARCH_MARKS } from "pagemark-behaviours";
+import { BoxSelection, HIDDEN_MARKS, hiddenReason, HiddenWords, LineHover, locateQuotes, markOrder, matchMarks, Search, SEARCH_MARKS, WordSelection } from "pagemark-behaviours";
 import { browserSource } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
 import { type DocumentSource, type Handover, type HandoverSource, handoverSource, serverSource, splitSource } from "pagemark-document";
-import { PagemarkAttachment, PagemarkViewer, useDocument, useDocumentState, useHiddenWords, useHoverLine, useQuoteSearch, useReadable, useRegion, useSelection } from "pagemark-react";
+import { PagemarkAttachment, PagemarkViewer, useBehaviour, useDocument, useDocumentState, useReadable } from "pagemark-react";
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -102,7 +102,6 @@ export function App() {
   const { summary, pages: read, sizes, isComplete: isAllRead, error: readingError } = useDocumentState(document);
   const reading = useMemo<Reading | null>(() => (summary ? { ...summary, pages: [...read] } : null), [summary, read]);
   const ready = reading?.status === "ready" ? reading : null;
-  const readingId = ready?.id;
   const words = ready ? ready.pages : NO_WORDS;
   const status = reading?.status;
 
@@ -167,12 +166,12 @@ export function App() {
   /** NOTE: once the pages on screen are sharp, the thumbnails may load. The document is told by the viewer, and fetches the rest of its words. */
   const onIdle = useCallback(() => setIsSettled(true), []);
 
-  const searching = useQuoteSearch(words, query, readingId);
-  const hovering = useHoverLine(words, readingId);
-  const selecting = useSelection(words, readingId);
-  const boxing = useRegion(words, readingId);
-  const { matches, marks, focused } = searching;
-  const { selection, text: selectionText } = selecting;
+  const [found, searching] = useBehaviour(Search, document, { quote: query });
+  const [hovering, hover] = useBehaviour(LineHover, document);
+  const [selecting, wordSelection] = useBehaviour(WordSelection, document);
+  const [boxing, boxSelection] = useBehaviour(BoxSelection, document);
+  const { matches, marks, focused } = found;
+  const { range: selection, text: selectionText } = selecting;
   const { region, read: regionRead } = boxing;
 
   const quotes = useMemo(() => locateQuotes(words, quotesText), [words, quotesText]);
@@ -181,7 +180,7 @@ export function App() {
     return activeQuote && shown ? matchMarks(shown.matches, `${QUOTE_MARKS}-${activeQuote.quote}`, "quote") : NO_MARKS;
   }, [activeQuote, quotes]);
 
-  const hiding = useHiddenWords(words);
+  const [hiding] = useBehaviour(HiddenWords, document);
 
   const layers = useMemo(
     () => ({ hidden: hiding.marks, quote: quoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
@@ -190,20 +189,20 @@ export function App() {
 
   const quoteFocusId = activeQuote ? `${QUOTE_MARKS}-${activeQuote.quote}-${activeQuote.occurrence}` : null;
   const hiddenFocusId = activeHidden < hiding.runs.length ? `${HIDDEN_MARKS}-${activeHidden}` : null;
-  const focusedMarkId = lastActed === "hidden" && hiddenFocusId ? hiddenFocusId : lastActed === "quote" && quoteFocusId ? quoteFocusId : searching.focusedMarkId;
+  const focusedMarkId = lastActed === "hidden" && hiddenFocusId ? hiddenFocusId : lastActed === "quote" && quoteFocusId ? quoteFocusId : found.focusedMarkId;
 
   const showHidden = useCallback((order: number) => {
     setLastActed("hidden");
     setActiveHidden(order);
   }, []);
 
-  const stepSearch = searching.step;
   const step = useCallback(
     (by: number) => {
       setLastActed("search");
-      stepSearch(by);
+      if (by > 0) searching.next();
+      else searching.previous();
     },
-    [stepSearch],
+    [searching],
   );
 
   const showQuote = useCallback((quote: number, occurrence: number) => {
@@ -221,8 +220,8 @@ export function App() {
     );
   }, []);
 
-  const { onDrag: dragSelection, clear: clearSelection } = selecting;
-  const { onDrag: dragRegion, clear: clearRegion } = boxing;
+  const { onDrag: dragSelection, clear: clearSelection } = wordSelection;
+  const { onDrag: dragRegion, clear: clearRegion } = boxSelection;
   const onDrag = useCallback(
     (drag: ViewerDrag) => {
       if (mode === "region") {
@@ -382,7 +381,7 @@ export function App() {
             }}
           />
           <span className="count" aria-live="polite">
-            {query.trim() === "" ? "" : matches.length === 0 ? (isAllRead ? "Not found" : "Reading…") : `${focused + 1} of ${matches.length}${isAllRead ? "" : "…"}`}
+            {query.trim() === "" ? "" : matches.length === 0 ? (found.isPartial ? "Reading…" : "Not found") : `${focused + 1} of ${matches.length}${found.isPartial ? "…" : ""}`}
           </span>
           <button type="button" onClick={() => step(-1)} disabled={matches.length === 0} aria-label="Previous match">
             ↑
@@ -455,7 +454,7 @@ export function App() {
             text={mode === "text" ? undefined : null}
             onZoom={setZoom}
             onPageInView={setPageInView}
-            onPointer={hovering.onPointer}
+            onPointer={hover.onPointer}
             onDrag={onDrag}
             onPress={onPress}
             onPointerMarks={setMarksUnder}

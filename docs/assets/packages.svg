@@ -73,7 +73,7 @@
 <text class="name small on-light" x="205.0" y="78">pagemark-react</text>
 <text class="type on-light" x="205.0" y="96">[Component: bindings]</text>
 <text class="text on-light" x="205.0" y="118">A component, an attachment</text>
-<text class="text on-light" x="205.0" y="135">and a hook for each behaviour</text>
+<text class="text on-light" x="205.0" y="135">and a hook for any behaviour</text>
 <rect class="component" x="60" y="204" width="290" height="104" rx="10"/>
 <text class="name small on-light" x="205.0" y="234">pagemark-behaviours</text>
 <text class="type on-light" x="205.0" y="252">[Component: no framework]</text>
@@ -119,7 +119,7 @@
 <text class="type on-light" x="490.0" y="738">[Component: no dependencies]</text>
 <text class="text on-light" x="490.0" y="760">The reading format. Find a quote, locate, compare, paragraphs.</text>
 <path class="rel" d="M205,152 V202" marker-end="url(#arrow)"/>
-<text class="label" x="217" y="182">Wraps each as a hook</text>
+<text class="label" x="217" y="182">Binds any of them</text>
 <path class="rel" d="M205,308 V358" marker-end="url(#arrow)"/>
 <text class="label" x="217" y="338">Makes marks for</text>
 <path class="rel" d="M130,464 V742 H248" marker-end="url(#arrow)"/>

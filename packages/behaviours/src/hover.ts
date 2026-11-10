@@ -1,5 +1,8 @@
 import { lineAt, lineText, type PageReading } from "pagemark-core";
+import type { PagemarkDocument } from "pagemark-document";
 import type { PagePoint, ViewerMark } from "pagemark-viewer";
+
+import { Behaviour } from "./behaviour.ts";
 
 export type HoveredLine = { page: number; line: number };
 
@@ -38,4 +41,30 @@ export function describeLine(pages: ReadonlyArray<PageReading>, hovered: Hovered
     if (word.hidden) hiddenWords += 1;
   }
   return { page: hovered.page, text: lineText(page, hovered.line), source: page.source, sourceReason: page.sourceReason, leastSure, hiddenWords };
+}
+
+export type LineHoverState = { hovered: HoveredLine | null; line: LineDescription | null; marks: ViewerMark[] };
+
+const NO_HOVER: LineHoverState = { hovered: null, line: null, marks: [] };
+
+/** NOTE: follows the pointer over a document's lines: the line under it, marked, and what was read there. Hand `onPointer` to the viewer. */
+export class LineHover extends Behaviour<LineHoverState> {
+  constructor(document: PagemarkDocument | null) {
+    super(document, NO_HOVER);
+  }
+
+  readonly onPointer = (point: PagePoint | null): void => {
+    const state = this.get();
+    const hovered = hoveredLine(this.pages, point, state.hovered);
+    if (hovered !== state.hovered) this.change(this.#over(hovered));
+  };
+
+  protected follow(state: LineHoverState): LineHoverState {
+    return this.#over(state.hovered);
+  }
+
+  #over(hovered: HoveredLine | null): LineHoverState {
+    const line = describeLine(this.pages, hovered);
+    return hovered && line ? { hovered, line, marks: hoverMarks(this.pages, hovered) } : NO_HOVER;
+  }
 }

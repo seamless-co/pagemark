@@ -105,8 +105,8 @@ and copies as on any web page, and a screen reader reads the page.
 | `box` | `Box` | The line's box, in page units. Its top and height place every word on the line. |
 | `words` | `{ text, box }[]` | The line's words in reading order, each with its own box |
 
-`textLines` and `useSelectableText` make these lines from a reading. Refer to
-[Behaviours and hooks](behaviours-and-hooks.md#selectable-text).
+`textLines` makes these lines from a document's pages, and `PagemarkViewer` calls it for the document it is given.
+Refer to [Behaviours and hooks](behaviours-and-hooks.md#functions-that-stand-alone).
 
 | When text is set | What happens |
 |---|---|
@@ -135,8 +135,8 @@ Each link is an anchor with the class `pm-link`, so a keyboard reaches it and th
 an address with `safeLinkUrl` before it draws the link, and draws none for an address that fails. A press on a link
 is not reported by `onPress`. `--pm-link-hover` and `--pm-link-focus` set its colours.
 
-`viewerLinks` and `usePageLinks` make this list from a reading. Refer to
-[Behaviours and hooks](behaviours-and-hooks.md#links).
+`viewerLinks` makes this list from a document's pages, and `PagemarkViewer` calls it for the document it is given.
+Refer to [Behaviours and hooks](behaviours-and-hooks.md#functions-that-stand-alone).
 
 ## Attachments
 

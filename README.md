@@ -71,7 +71,7 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 | What an open document offers | [Document](docs/reference/document.md) |
 | Where a document's words and page images come from | [Sources](docs/reference/sources.md) |
 | The viewer's options, calls, marks and styles | [Viewer](docs/reference/viewer.md) |
-| Each behaviour and its React hook | [Behaviours and hooks](docs/reference/behaviours-and-hooks.md) |
+| Each behaviour and the React hooks | [Behaviours and hooks](docs/reference/behaviours-and-hooks.md) |
 | Environment variables and limits | [Server settings](docs/reference/server-settings.md) |
 | What reading, drawing and zooming cost | [Performance](docs/reference/performance.md) |
 | What pagemark does not do | [Limitations](docs/reference/limitations.md) |
@@ -96,6 +96,6 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 | `packages/browser` | The source that opens a PDF in the reader's own browser. |
 | `packages/viewer` | The viewer, with no framework. |
 | `packages/behaviours` | Search, hover, selection, comparison and the rest, with no framework. |
-| `packages/react` | The React component, the attachment and a hook for each behaviour. |
+| `packages/react` | The React component, the attachment, and one hook that binds any behaviour. |
 | `apps/demo` | A demo built from the hooks, and a second page that works with no server. |
 | `docs` | This documentation, its diagrams, and the script that draws them. |

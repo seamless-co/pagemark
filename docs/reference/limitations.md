@@ -28,7 +28,7 @@ use depends on.
 
 - **A quote that runs over more than one page break is not found.** Neither is one with a heading between its
   halves that appears on that page only.
-- **Words marked with `useSelection` cannot run from one page onto the next.** The browser's own selection can, when
+- **Words marked with `WordSelection` cannot run from one page onto the next.** The browser's own selection can, when
   the viewer is given text.
 - **Matching is by letters and digits.** It does not know that two different words mean the same.
 

@@ -321,7 +321,7 @@ def packages_diagram():
         [
             band(20, 16, 370, 484, "ON SCREEN"),
             band(410, 16, 550, 484, "READING AND DRAWING"),
-            component(60, 48, 290, "pagemark-react", "[Component: bindings]", ["A component, an attachment", "and a hook for each behaviour"]),
+            component(60, 48, 290, "pagemark-react", "[Component: bindings]", ["A component, an attachment", "and a hook for any behaviour"]),
             component(60, 204, 290, "pagemark-behaviours", "[Component: no framework]", ["Search, hover, select and", "compare, over a document"]),
             component(60, 360, 290, "pagemark-viewer", "[Component: no framework]", ["Page images, tiles, marks,", "attachments, zoom and pointer"]),
             component(430, 48, 245, "pagemark-browser", "[Component: delivery]", ["Opens a PDF in the reader's", "own browser"]),
@@ -332,7 +332,7 @@ def packages_diagram():
             component(250, 540, 270, "pagemark-document", "[Component: no framework]", ["An open document, and its source:", "a server, a browser, or both"]),
             box("component", 250, 690, 480, 104, "pagemark-core", "[Component: no dependencies]", ["The reading format. Find a quote, locate, compare, paragraphs."], True),
             rel("M205,152 V202"),
-            label(217, 182, "Wraps each as a hook"),
+            label(217, 182, "Binds any of them"),
             rel("M205,308 V358"),
             label(217, 338, "Makes marks for"),
             rel("M130,464 V742 H248"),

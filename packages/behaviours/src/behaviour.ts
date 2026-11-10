@@ -1,0 +1,70 @@
+import type { PageReading } from "pagemark-core";
+import type { PagemarkDocument, Readable } from "pagemark-document";
+
+const NO_PAGES: ReadonlyArray<PageReading> = [];
+
+/**
+ * NOTE: what a screen does with a document, as one object: it holds its own state, says when the state changes, and
+ * takes commands. A framework binds to any of them the same way, through `get` and `subscribe`, so a behaviour is
+ * written once and its state lives here and not in a component.
+ * NOTE: it watches its document only while something is listening to it, and catches up when asked for its state.
+ * So it needs no closing: one that nobody listens to holds on to nothing.
+ * NOTE: it is made for one document, or for none yet. A new document gets a new behaviour, which is how its state
+ * starts over.
+ * INVARIANT: every member that is a function works when handed on by itself, as `search.next`.
+ */
+export abstract class Behaviour<State> implements Readable<State> {
+  protected readonly document: PagemarkDocument | null;
+  readonly #listeners = new Set<() => void>();
+  #state: State;
+  #followed: { pages: ReadonlyArray<PageReading>; isComplete: boolean } | null = null;
+  #unwatch: (() => void) | null = null;
+
+  constructor(document: PagemarkDocument | null, initial: State) {
+    this.document = document;
+    this.#state = initial;
+  }
+
+  readonly get = (): State => {
+    this.#follow();
+    return this.#state;
+  };
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    if (!this.#unwatch && this.document) this.#unwatch = this.document.subscribe(() => this.#follow());
+    return () => {
+      this.#listeners.delete(listener);
+      if (this.#listeners.size > 0) return;
+      this.#unwatch?.();
+      this.#unwatch = null;
+    };
+  };
+
+  /** NOTE: the document's pages as they are now, with whatever words have arrived; none with no document. */
+  protected get pages(): ReadonlyArray<PageReading> {
+    return this.document?.pages ?? NO_PAGES;
+  }
+
+  /** NOTE: whether every word that will arrive is here. With no document none will, so there is nothing to wait for. */
+  protected get isComplete(): boolean {
+    return this.document?.isComplete ?? true;
+  }
+
+  /** NOTE: takes a new state and tells whoever listens. The same state again tells nobody. */
+  protected change(next: State): void {
+    if (next === this.#state) return;
+    this.#state = next;
+    for (const listener of [...this.#listeners]) listener();
+  }
+
+  /** NOTE: what the state becomes when the document's words have changed under it. */
+  protected abstract follow(state: State): State;
+
+  #follow(): void {
+    const { pages, isComplete } = this;
+    if (this.#followed && this.#followed.pages === pages && this.#followed.isComplete === isComplete) return;
+    this.#followed = { pages, isComplete };
+    this.change(this.follow(this.#state));
+  }
+}

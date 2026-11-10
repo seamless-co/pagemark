@@ -22,16 +22,17 @@ const matches = findQuote(pages, "hourly rate");
 The match is folded: case, accents, punctuation, spacing and line breaks are ignored, and a different letter never
 matches. A quote that folds to fewer than two characters finds nothing.
 
-In React, `useQuoteSearch` adds marks and a match in focus:
+In a viewer, `Search` adds a mark for each match and keeps one match in focus:
 
 ```tsx
-const search = useQuoteSearch(pages, quote);
+const [found, search] = useBehaviour(Search, document, { quote });
 
-<PagemarkViewer pages={sizes} imageUrl={imageUrl} marks={search.marks} focusedMarkId={search.focusedMarkId} />
-<button onClick={() => search.step(1)}>Next</button>
+<PagemarkViewer document={document} marks={found.marks} focusedMarkId={found.focusedMarkId} />
+<button onClick={search.next}>Next</button>
 ```
 
-`search.matches.length` is the count, and `search.focused` is the match in focus, counted from 0.
+`found.matches.length` is the count, and `found.focused` is the match in focus, counted from 0. While the document
+is still being read, `found.isPartial` is true and the count covers the pages read so far.
 
 ## Find several quotes
 
@@ -71,42 +72,47 @@ import { readRegion } from "pagemark/core";
 const { text, wordCount, rects } = readRegion(pages[0], { x: 72, y: 100, width: 200, height: 40 });
 ```
 
-To let a reader drag the box, hand `useRegion`'s `onDrag` to the viewer while a drag means a box:
+To let a reader drag the box, hand a `BoxSelection`'s `onDrag` to the viewer while a drag means a box. Turn the
+viewer's text off meanwhile, so a drag that starts on a word is not the browser's:
 
 ```tsx
-const region = useRegion(pages);
+const [box, boxSelection] = useBehaviour(BoxSelection, document);
 
-<PagemarkViewer pages={sizes} imageUrl={imageUrl} layers={{ region: region.marks }} onDrag={region.onDrag} />
-<pre>{region.read?.text}</pre>
+<PagemarkViewer document={document} text={null} layers={{ region: box.marks }} onDrag={boxSelection.onDrag} />
+<pre>{box.read?.text}</pre>
 ```
 
 ## Let a reader select words
 
-`useSelection` turns a drag into the words between where it began and where it is now, in reading order.
+A reader selects and copies text with the browser's own selection whenever the viewer has a document. That needs
+nothing from you.
+
+To keep what a reader picked as a mark of your own, with its words and boxes, use `WordSelection`. It turns a drag
+into the words between where it began and where it is now, in reading order.
 
 ```tsx
-const selection = useSelection(pages);
+const [selected, wordSelection] = useBehaviour(WordSelection, document);
 
-<PagemarkViewer pages={sizes} imageUrl={imageUrl} layers={{ selection: selection.marks }} onDrag={selection.onDrag} />
+<PagemarkViewer document={document} text={null} layers={{ selection: selected.marks }} onDrag={wordSelection.onDrag} />
 ```
 
-`selection.text` is the selected text. Copying it to the clipboard is yours to do, for example on Ctrl+C. The viewer
-shows page images, so the browser's own text selection does not apply.
+`selected.text` is the text and `selected.range` the words. `wordSelection.clear()` puts the selection down.
 
-A viewer has one `onDrag`. Hand it the selection's or the region's, depending on what a drag means at that moment.
+A viewer has one `onDrag`. Hand it the word selection's or the box selection's, depending on what a drag means at
+that moment.
 
 ## Show what was read under the pointer
 
-`useHoverLine` follows the pointer and describes the line under it.
+`LineHover` follows the pointer and describes the line under it.
 
 ```tsx
-const hover = useHoverLine(pages);
+const [hovered, hover] = useBehaviour(LineHover, document);
 
-<PagemarkViewer pages={sizes} imageUrl={imageUrl} layers={{ hover: hover.marks }} onPointer={hover.onPointer} />
-{hover.line ? <p>{hover.line.text} ({hover.line.source})</p> : null}
+<PagemarkViewer document={document} layers={{ hover: hovered.marks }} onPointer={hover.onPointer} />
+{hovered.line ? <p>{hovered.line.text} ({hovered.line.source})</p> : null}
 ```
 
-`hover.line` carries the line's text, its `source`, the reason when there is one, the lowest confidence OCR gave any
+`hovered.line` carries the line's text, its `source`, the reason when there is one, the lowest confidence OCR gave any
 of its words, and how many of its words are hidden.
 
 ## List the words a reader cannot see
@@ -120,7 +126,7 @@ import { hiddenRuns } from "pagemark/core";
 for (const run of hiddenRuns(pages)) console.log(run.page, run.text, hiddenReason(run));
 ```
 
-In React, `useHiddenWords(pages)` gives the runs, a mark for each, and the count of hidden words. A page's
+In a viewer, `HiddenWords` gives the runs, a mark for each, and the count of hidden words. A page's
 `hiddenWords` says how many it has without reading its words, which is enough to warn a reader early.
 
 [How a document is read](../explanation/how-a-document-is-read.md#hidden-words) explains how a word is judged
@@ -130,5 +136,5 @@ hidden.
 
 - [How text is found and compared](../explanation/how-text-is-found-and-compared.md) explains the folded match and
   page breaks.
-- [Behaviours and hooks](../reference/behaviours-and-hooks.md) lists what each hook returns.
+- [Behaviours and hooks](../reference/behaviours-and-hooks.md) lists what each behaviour holds.
 - Return to the [documentation map](../../README.md#documentation).

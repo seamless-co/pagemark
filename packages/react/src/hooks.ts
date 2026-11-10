@@ -1,30 +1,7 @@
-import {
-  comparisonMarks,
-  describeLine,
-  hiddenMarks,
-  hoveredLine,
-  type HoveredLine,
-  hoverMarks,
-  linkViewers,
-  paragraphMarkIds,
-  paragraphMarks,
-  quoteSearch,
-  type Region,
-  regionFromDrag,
-  regionMarks,
-  regionReading,
-  selectionFromDrag,
-  selectionMarks,
-  selectionText,
-  type Side,
-  stepFocus,
-  textLines,
-  viewerLinks,
-  type WordSelection,
-} from "pagemark-behaviours";
-import { compareParagraphs, compareReadings, hiddenRuns, type PageReading } from "pagemark-core";
+import { type Behaviour, comparisonMarks, linkViewers, paragraphMarkIds, paragraphMarks, type Side } from "pagemark-behaviours";
+import { compareParagraphs, compareReadings, type PageReading } from "pagemark-core";
 import { type DocumentSource, type DocumentState, NOT_OPEN, openDocument, type OpenDocumentOptions, type PagemarkDocument, type Readable } from "pagemark-document";
-import type { PagePoint, Viewer, ViewerDrag } from "pagemark-viewer";
+import type { Viewer } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 /**
@@ -69,72 +46,25 @@ export function useDocumentState(document: PagemarkDocument | null): DocumentSta
   return useReadable(document, NOT_OPEN);
 }
 
-/** NOTE: every place a quote occurs, the one in focus, and stepping between them. `resetKey` starts over, as for a new document. */
-export function useQuoteSearch(pages: ReadonlyArray<PageReading>, quote: string, resetKey?: unknown) {
-  const [focusIndex, setFocusIndex] = useState(0);
-  useEffect(() => setFocusIndex(0), [quote, resetKey]);
-  const search = useMemo(() => quoteSearch(pages, quote, focusIndex), [pages, quote, focusIndex]);
-  const count = search.matches.length;
-  const step = useCallback((by: number) => setFocusIndex((current) => stepFocus(current, by, count)), [count]);
-  return { ...search, step, focus: setFocusIndex };
+type StateOf<B> = B extends Readable<infer State> ? State : never;
+type InputsOf<B> = B extends { set(inputs: infer Inputs): void } ? [inputs: Inputs] : [];
+
+/**
+ * NOTE: binds any behaviour to a component: `[found, search] = useBehaviour(Search, document, { quote })`. The first
+ * is the behaviour's state, followed as it changes; the second is the behaviour, for its commands. A behaviour that
+ * takes inputs, as a search takes its quote, is given them here and told when they change.
+ * NOTE: the behaviour is made anew for a new document, which is how its state starts over, and for none it has
+ * nothing. It is safe to make while rendering, since a behaviour holds on to nothing until it is listened to.
+ */
+export function useBehaviour<B extends Behaviour<unknown>>(Type: new (document: PagemarkDocument | null) => B, document: PagemarkDocument | null, ...inputs: InputsOf<B>): [StateOf<B>, B] {
+  const behaviour = useMemo(() => new Type(document), [Type, document]);
+  const given = (inputs as ReadonlyArray<unknown>)[0];
+  useEffect(() => {
+    if (given !== undefined) (behaviour as unknown as { set(inputs: unknown): void }).set(given);
+  });
+  return [useSyncExternalStore(behaviour.subscribe, behaviour.get) as StateOf<B>, behaviour];
 }
 
-/** NOTE: the line under the pointer. Hand `onPointer` to the viewer. */
-export function useHoverLine(pages: ReadonlyArray<PageReading>, resetKey?: unknown) {
-  const [hovered, setHovered] = useState<HoveredLine | null>(null);
-  useEffect(() => setHovered(null), [resetKey]);
-  const onPointer = useCallback((point: PagePoint | null) => setHovered((current) => hoveredLine(pages, point, current)), [pages]);
-  const marks = useMemo(() => hoverMarks(pages, hovered), [pages, hovered]);
-  const line = useMemo(() => describeLine(pages, hovered), [pages, hovered]);
-  return { hovered, marks, line, onPointer };
-}
-
-/** NOTE: words selected by dragging across them. Hand `onDrag` to the viewer while selecting is what a drag means. */
-export function useSelection(pages: ReadonlyArray<PageReading>, resetKey?: unknown) {
-  const [selection, setSelection] = useState<WordSelection | null>(null);
-  useEffect(() => setSelection(null), [resetKey]);
-  const onDrag = useCallback(
-    (drag: ViewerDrag) => {
-      const next = selectionFromDrag(pages, drag);
-      if (next) setSelection(next);
-    },
-    [pages],
-  );
-  const clear = useCallback(() => setSelection(null), []);
-  const marks = useMemo(() => selectionMarks(pages, selection), [pages, selection]);
-  return { selection, text: selectionText(pages, selection), marks, onDrag, clear };
-}
-
-/** NOTE: a box dragged on a page and the words inside it. Hand `onDrag` to the viewer while a drag means a box. */
-export function useRegion(pages: ReadonlyArray<PageReading>, resetKey?: unknown) {
-  const [region, setRegion] = useState<Region | null>(null);
-  useEffect(() => setRegion(null), [resetKey]);
-  const onDrag = useCallback((drag: ViewerDrag) => setRegion(regionFromDrag(drag)), []);
-  const clear = useCallback(() => setRegion(null), []);
-  const read = useMemo(() => regionReading(pages, region), [pages, region]);
-  const marks = useMemo(() => regionMarks(region, read), [region, read]);
-  return { region, read, marks, onDrag, clear };
-}
-
-/** NOTE: everything the document carries that a reader cannot see, and a mark for each stretch of it. */
-/** NOTE: every page's words as lines for `PagemarkViewer`'s `text`, so a reader can select and copy them. */
-export function useSelectableText(pages: ReadonlyArray<PageReading>) {
-  return useMemo(() => textLines(pages), [pages]);
-}
-
-/** NOTE: the links the pages' readings carry, for `PagemarkViewer`'s `links`. */
-export function usePageLinks(pages: ReadonlyArray<PageReading>) {
-  return useMemo(() => viewerLinks(pages), [pages]);
-}
-
-export function useHiddenWords(pages: ReadonlyArray<PageReading>) {
-  const runs = useMemo(() => hiddenRuns(pages), [pages]);
-  const marks = useMemo(() => hiddenMarks(runs), [runs]);
-  const count = useMemo(() => runs.reduce((sum, run) => sum + run.lastWord - run.firstWord + 1, 0), [runs]);
-  return { runs, marks, count };
-}
-
-/** NOTE: what changed between two versions of a document, by words, and each side's marks. */
 export function useComparison(before: HasPages | null, after: HasPages | null) {
   const changes = useMemo(() => (before && after ? compareReadings(before.pages, after.pages) : []), [before, after]);
   const marksBefore = useMemo(() => comparisonMarks(changes, "before"), [changes]);

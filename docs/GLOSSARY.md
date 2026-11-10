@@ -106,7 +106,8 @@ Something the calling application supplies and the viewer keeps at a place, such
 _Avoid_: Tooltip, popover, overlay, widget
 
 **Behaviour**:
-What a screen does with a reading, written once with no framework: search, hover, selection, comparison.
+What a screen does with a document, written once with no framework: search, hover, selection, comparison. It holds
+its own state and says when the state changes.
 _Avoid_: Feature, plugin, controller
 
 **Comparison**:

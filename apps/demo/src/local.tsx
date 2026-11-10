@@ -2,10 +2,10 @@ import "pagemark-viewer/viewer.css";
 import "./app.css";
 
 import engineUrl from "@hyzyla/pdfium/pdfium.wasm?url";
-import { hiddenReason } from "pagemark-behaviours";
+import { hiddenReason, HiddenWords, LineHover, Search } from "pagemark-behaviours";
 import { browserSource } from "pagemark-browser";
 import type { PageReading } from "pagemark-core";
-import { PagemarkViewer, useDocument, useDocumentState, useHiddenWords, useHoverLine, useQuoteSearch } from "pagemark-react";
+import { PagemarkViewer, useBehaviour, useDocument, useDocumentState } from "pagemark-react";
 import { useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -31,13 +31,13 @@ function LocalApp() {
   /** NOTE: a file is told from the last one by what a browser knows of it, so choosing the same file again opens nothing new. */
   const document = useDocument(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob(), { wasmUrl: engineUrl }));
 
-  const { status, pages: read, sizes, isComplete, error } = useDocumentState(document);
+  const { status, pages: read, sizes, error } = useDocumentState(document);
   const words = status === "ready" ? read : NO_WORDS;
-  const searching = useQuoteSearch(words, query, opened);
-  const hovering = useHoverLine(words, opened);
-  const hiding = useHiddenWords(words);
+  const [found, search] = useBehaviour(Search, document, { quote: query });
+  const [hovering, hover] = useBehaviour(LineHover, document);
+  const [hiding] = useBehaviour(HiddenWords, document);
   const unread = words.filter((page) => page.unread);
-  const focusedMarkId = activeHidden === null ? searching.focusedMarkId : `hidden-${activeHidden}`;
+  const focusedMarkId = activeHidden === null ? found.focusedMarkId : `hidden-${activeHidden}`;
 
   return (
     <div className="app">
@@ -63,11 +63,11 @@ function LocalApp() {
               setQuery(event.target.value);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") searching.step(event.shiftKey ? -1 : 1);
+              if (event.key === "Enter") (event.shiftKey ? search.previous : search.next)();
             }}
           />
           <span className="count" aria-live="polite">
-            {query.trim() === "" ? "" : searching.matches.length === 0 ? (isComplete ? "Not found" : "Reading…") : `${searching.focused + 1} of ${searching.matches.length}${isComplete ? "" : "…"}`}
+            {query.trim() === "" ? "" : found.matches.length === 0 ? (found.isPartial ? "Reading…" : "Not found") : `${found.focused + 1} of ${found.matches.length}${found.isPartial ? "…" : ""}`}
           </span>
           <span className="spacer" />
           <span className="readout">{opened ? `${sizes.length} ${sizes.length === 1 ? "page" : "pages"}, read here` : ""}</span>
@@ -77,10 +77,10 @@ function LocalApp() {
             key={opened.name}
             className="viewer"
             document={document}
-            marks={searching.marks}
+            marks={found.marks}
             focusedMarkId={focusedMarkId}
             layers={{ hidden: hiding.marks, hover: hovering.marks }}
-            onPointer={hovering.onPointer}
+            onPointer={hover.onPointer}
           />
         ) : (
           <p className="note">Nothing is uploaded: the file is opened, read and drawn by this page alone.</p>

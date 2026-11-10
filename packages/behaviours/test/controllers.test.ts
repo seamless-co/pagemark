@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { PageReading } from "pagemark-core";
+import { openDocument, type PagemarkDocument, readingSource } from "pagemark-document";
+
+import { BoxSelection, HiddenWords, LineHover, Search, WordSelection } from "../src/index.ts";
+import { middleOf, page } from "./pages.ts";
+
+const later = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** NOTE: a document over made-up pages, opened, with the words of its first run here. */
+async function opened(pages: PageReading[], batch = 10): Promise<PagemarkDocument> {
+  const document = openDocument(readingSource({ id: "doc", name: "doc.pdf", kind: "pdf", status: "ready", pageCount: pages.length, pagesRead: pages.length, pages }), { batch });
+  await document.opened;
+  await later(0);
+  return document;
+}
+
+const FIVE = [page(0, ["The hourly rate applies", "from the first day"]), page(1, ["Nothing here"]), page(2, ["Nor here"]), page(3, ["An hourly rate again"]), page(4, ["The last hourly rate"])];
+
+test("a search looks in the words that have arrived, says it is not done, and ends with the whole document", async () => {
+  const document = await opened(FIVE, 2);
+  const search = new Search(document);
+  const seen: Array<[number, boolean]> = [];
+  search.subscribe(() => seen.push([search.get().matches.length, search.get().isPartial]));
+
+  assert.deepEqual([search.get().matches.length, search.get().focused, search.get().isPartial], [0, -1, false], "with no quote there is nothing to find or to wait for");
+  search.setQuote("hourly rate");
+  assert.deepEqual([search.get().matches.length, search.get().isPartial], [1, true], "what is found so far is shown at once, and said to be part of it");
+  assert.equal(document.get().pagesLoaded, 2);
+
+  await later();
+  assert.deepEqual([search.get().matches.map((match) => match.page), search.get().isPartial], [[0, 3, 4], false], "searching fetched the pages it had to look in");
+  assert.deepEqual(seen.at(-1), [3, false]);
+  assert.equal(search.get().marks.length, 3);
+  assert.equal(search.get().focusedMarkId, "match-0");
+  document.close();
+});
+
+test("stepping through a search goes round, and a new quote starts at its first place", async () => {
+  const document = await opened(FIVE);
+  const search = new Search(document);
+  search.set({ quote: "hourly rate" });
+  await later();
+  assert.equal(search.get().focused, 0);
+  search.next();
+  search.next();
+  assert.equal(search.get().focused, 2);
+  search.next();
+  assert.equal(search.get().focused, 0, "after the last comes the first");
+  search.previous();
+  assert.deepEqual([search.get().focused, search.get().focusedMarkId], [2, "match-2"]);
+  search.focus(1);
+  assert.equal(search.get().focused, 1);
+
+  const before = search.get();
+  search.setQuote("hourly rate");
+  assert.equal(search.get(), before, "the same quote again changes nothing, and tells nobody");
+  search.setQuote("first day");
+  assert.deepEqual([search.get().matches.length, search.get().focused], [1, 0]);
+  const { next } = search;
+  next();
+  assert.equal(search.get().focused, 0, "a command works when handed on by itself");
+  document.close();
+});
+
+test("with no document a behaviour has nothing, and takes every command", () => {
+  const search = new Search(null);
+  search.setQuote("anything");
+  search.next();
+  assert.deepEqual([search.get().matches, search.get().focused, search.get().isPartial], [[], -1, false]);
+  const hover = new LineHover(null);
+  hover.onPointer({ page: 0, x: 60, y: 60 });
+  assert.equal(hover.get().hovered, null);
+});
+
+test("a behaviour follows its document while someone listens, and catches up when asked", async () => {
+  const unseen = (reading: PageReading): PageReading => ({ ...reading, hiddenWords: 1, words: reading.words.map((word, order) => (order === 0 ? { ...word, hidden: "unseen" } : word)) });
+  const document = await opened([FIVE[0], FIVE[1], unseen(FIVE[2] as PageReading), FIVE[3], unseen(FIVE[4] as PageReading)] as PageReading[], 2);
+  let watching = 0;
+  /** NOTE: the same document, counting who is listening to it. */
+  const counted = new Proxy(document, {
+    get(target, key) {
+      if (key !== "subscribe") return Reflect.get(target, key, target);
+      return (listener: () => void) => {
+        watching += 1;
+        const stop = target.subscribe(listener);
+        return () => {
+          watching -= 1;
+          stop();
+        };
+      };
+    },
+  });
+  const hidden = new HiddenWords(counted);
+  const first = hidden.get();
+  assert.equal(watching, 0, "a behaviour nobody listens to does not listen to its document");
+  assert.equal(first.count, 0, "nothing is hidden in the pages that are here");
+  assert.equal(hidden.get(), first, "what it knows keeps its identity until something changes");
+
+  const told: number[] = [];
+  const stop = hidden.subscribe(() => told.push(hidden.get().count));
+  const stopSecond = hidden.subscribe(() => undefined);
+  assert.equal(watching, 1, "however many listen to it, it listens to its document once");
+  await document.page(4);
+  assert.deepEqual(told, [1], "it says so when words arrive that change what it knows");
+  stop();
+  assert.equal(watching, 1, "while one still listens, so does it");
+  stopSecond();
+  assert.equal(watching, 0, "once nobody does, it lets its document go, so it never needs closing");
+  await document.whole();
+  assert.deepEqual(told, [1], "it tells nobody who stopped listening");
+  assert.equal(hidden.get().count, 2, "and still has the latest when asked");
+  document.close();
+});
+
+test("the line under the pointer is marked and described, and the same line again changes nothing", async () => {
+  const pages = [page(0, ["Total due today", "Net thirty days"]), page(1, ["Total paid", "Thank you"], 81)];
+  const document = await opened(pages);
+  const hover = new LineHover(document);
+  let told = 0;
+  hover.subscribe(() => {
+    told += 1;
+  });
+  hover.onPointer({ page: 1, ...middleOf(pages[1] as PageReading, 0) });
+  assert.deepEqual(hover.get().hovered, { page: 1, line: 0 });
+  assert.deepEqual(hover.get().marks.map((mark) => [mark.id, mark.page, mark.tone]), [["hover", 1, "hover"]]);
+  assert.deepEqual([hover.get().line?.text, hover.get().line?.source, hover.get().line?.leastSure], ["Total paid", "ocr", 81]);
+  hover.onPointer({ page: 1, ...middleOf(pages[1] as PageReading, 1) });
+  assert.equal(told, 1, "another word of the same line is the same line");
+  hover.onPointer(null);
+  assert.deepEqual([hover.get().hovered, hover.get().marks, hover.get().line], [null, [], null]);
+  document.close();
+});
+
+test("a drag across words selects them in reading order, whichever way it went, until it is cleared", async () => {
+  const pages = [page(0, ["Total due today", "Net thirty days"])];
+  const document = await opened(pages);
+  const selection = new WordSelection(document);
+  const [from, to] = [middleOf(pages[0] as PageReading, 4), middleOf(pages[0] as PageReading, 1)];
+  selection.onDrag({ phase: "move", page: 0, from, to });
+  assert.deepEqual(selection.get().range, { page: 0, first: 1, last: 4 });
+  assert.equal(selection.get().text, "due today\nNet thirty");
+  assert.deepEqual(selection.get().marks.map((mark) => [mark.id, mark.tone, mark.rects.length]), [["selection", "selection", 2]]);
+  selection.clear();
+  assert.deepEqual([selection.get().range, selection.get().text, selection.get().marks], [null, "", []]);
+  document.close();
+});
+
+test("a dragged box reads the words inside it, and is final once the drag ends", async () => {
+  const pages = [page(0, ["Total due today", "Net thirty days"])];
+  const document = await opened(pages);
+  const box = new BoxSelection(document);
+  const corner = (word: number, dx: number, dy: number) => {
+    const middle = middleOf(pages[0] as PageReading, word);
+    return { x: middle.x + dx, y: middle.y + dy };
+  };
+  box.onDrag({ phase: "move", page: 0, from: corner(0, -30, -10), to: corner(1, 30, 10) });
+  assert.deepEqual([box.get().region?.isFinal, box.get().read?.text, box.get().read?.wordCount], [false, "Total due", 2]);
+  box.onDrag({ phase: "end", page: 0, from: corner(0, -30, -10), to: corner(4, 30, 10) });
+  assert.deepEqual([box.get().region?.isFinal, box.get().read?.wordCount], [true, 4]);
+  assert.deepEqual(box.get().marks.map((mark) => mark.id), ["region", "region-words"]);
+  box.clear();
+  assert.deepEqual([box.get().region, box.get().read, box.get().marks], [null, null, []]);
+  document.close();
+});
+
+test("words a reader cannot see are gathered from every page as its words arrive", async () => {
+  const hide = (reading: PageReading, ...words: number[]): PageReading => ({ ...reading, hiddenWords: words.length, words: reading.words.map((word, order) => (words.includes(order) ? { ...word, hidden: "unseen" } : word)) });
+  const pages = [hide(page(0, ["Seen words and unseen ones"]), 3, 4), page(1, ["All seen"]), hide(page(2, ["tiny print here"]), 0)];
+  const document = await opened(pages, 2);
+  const hidden = new HiddenWords(document);
+  assert.deepEqual([hidden.get().runs.length, hidden.get().count], [1, 2], "from the pages that are here");
+  await document.whole();
+  assert.deepEqual([hidden.get().runs.map((run) => run.page), hidden.get().count], [[0, 2], 3]);
+  assert.deepEqual(hidden.get().marks.map((mark) => [mark.id, mark.tone]), [["hidden-0", "hidden"], ["hidden-1", "hidden"]]);
+  document.close();
+});
