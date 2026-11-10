@@ -12,6 +12,6 @@ export type { Marks } from "./marks.ts";
 export type { PictureOptions, Pictures } from "./pictures.ts";
 export type { Pointer, PointerOptions } from "./pointer.ts";
 export type { SelectableText } from "./text.ts";
-export type { Attachment, PagePoint, Place, Placement, ScreenBox, Viewer, ViewerDrag, ViewerLink, ViewerMark, ViewerOptions, ViewerPage, ViewerTextLine, ViewMove } from "./types.ts";
+export type { Attachment, PagePoint, Place, Placement, ScreenBox, Viewer, ViewerDrag, ViewerEvents, ViewerLink, ViewerMark, ViewerOptions, ViewerPage, ViewerTextLine, ViewMove } from "./types.ts";
 export type { Part, View, ViewChange, ViewPage, ViewShift } from "./view.ts";
 export type { FrameOptions, FramePage } from "./view-over.ts";

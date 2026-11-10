@@ -287,9 +287,12 @@ function fakeViewer() {
       viewer.place = { x: viewer.place.x + x, y: viewer.place.y + y };
       for (const watcher of watchers) watcher({ zoom: viewer.zoom, x, y, byReader: false });
     },
-    watchView(watcher: (move: { zoom: number; x: number; y: number; byReader: boolean }) => void) {
+    on(event: "view", watcher: (move: { zoom: number; x: number; y: number; byReader: boolean }) => void) {
+      assert.equal(event, "view");
       watchers.add(watcher);
-      return () => watchers.delete(watcher);
+      return () => {
+        watchers.delete(watcher);
+      };
     },
     /** NOTE: what a reader does with the wheel, the scroll bar or two fingers. */
     readerScrolls(x: number, y: number) {

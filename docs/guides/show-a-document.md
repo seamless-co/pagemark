@@ -122,6 +122,8 @@ The viewer reports what the reader does in page units, so your code never conver
 | `onPointerMarks` | The marks under the pointer | Show a note beside a mark |
 | `onDrag` | The start and current point of a drag | Select words, or read a box |
 | `onZoom`, `onPageInView` | The zoom, or the page in view | Update a toolbar |
+| `onView` | How the pages moved: `{ zoom, x, y, byReader }` | Place drawings of your own with `toScreen` |
+| `onIdle` | Nothing | Start your own downloads once the pages on screen are sharp |
 
 To zoom or scroll from your own controls, keep the viewer from `onViewer` and call `zoomIn()`, `zoomOut()`,
 `fitWidth()` or `goToPage(page)`.
@@ -150,10 +152,11 @@ come from the server, which has read the scans. [Sources](../reference/sources.m
 
 ## Without React
 
-Open the document, wait for its pages' sizes, and build the viewer from it. The behaviours are plain functions.
+Open the document, wait for its pages' sizes, and build the viewer from it. Listen to what the reader does with
+`viewer.on`.
 
 ```ts
-import { documentViewerOptions, matchMarks, textLines, viewerLinks } from "pagemark/behaviours";
+import { documentViewerOptions, markIds, markOfKind, matchMarks, textLines, viewerLinks } from "pagemark/behaviours";
 import { openDocument, serverSource } from "pagemark/document";
 import { createViewer } from "pagemark/viewer";
 import "pagemark/viewer.css";
@@ -161,19 +164,24 @@ import "pagemark/viewer.css";
 const document = openDocument(serverSource(`/api/documents/${id}`));
 await document.opened;
 const viewer = createViewer(element, documentViewerOptions(document));
+viewer.on("idle", document.whenIdle);
 document.subscribe(() => {
   viewer.setText(textLines(document.pages));
   viewer.setLinks(viewerLinks(document.pages));
 });
 
-viewer.setMarks(matchMarks(await document.find("hourly rate"), "match"));
-viewer.focusMark("match-0", { reveal: true });
+const marks = matchMarks(await document.find("hourly rate"), "match");
+viewer.setMarks(marks);
+viewer.focusMark(markIds(marks, 0), { reveal: true });
+viewer.on("press", (_point, pressed) => console.log(markOfKind(pressed, "match")?.of.match));
+viewer.on("zoom", (zoom) => console.log(`${Math.round(zoom * 100)}%`));
 
 viewer.destroy();
 document.close();
 ```
 
-Call `destroy()` and `close()` when the element goes away.
+`viewer.on("idle", document.whenIdle)` lets the document fetch the rest of its words once the pages on screen are
+sharp. Call `destroy()` and `close()` when the element goes away. `destroy()` stops every listener.
 
 ## Check that it works
 

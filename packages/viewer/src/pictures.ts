@@ -40,7 +40,10 @@ type Picture = {
  */
 export type Pictures = Part;
 
-export type PictureOptions = Pick<ViewerOptions, "imageUrl" | "tileUrl" | "releaseImage" | "scales" | "onIdle">;
+export type PictureOptions = Pick<ViewerOptions, "imageUrl" | "tileUrl" | "releaseImage" | "scales"> & {
+  /** NOTE: called each time every page on screen has become as sharp as it needs to be. */
+  onIdle?: () => void;
+};
 
 export function createPictures(view: View, options: PictureOptions): Pictures {
   const { imageUrl, tileUrl } = options;

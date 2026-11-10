@@ -25,6 +25,8 @@ export type Viewport = View & {
   fitWidth(): void;
   /** NOTE: moves the pages under the pane by a distance in page units, at once. */
   moveBy(x: number, y: number): void;
+  /** NOTE: the page at the middle of the pane, or -1 before it was first worked out. */
+  readonly pageInView: number;
   reportPageInView(): void;
   destroy(): void;
 };
@@ -213,6 +215,9 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     },
     get lastScrollAt() {
       return lastScrollAt;
+    },
+    get pageInView() {
+      return pageInView;
     },
     pointOn,
     pointAt,

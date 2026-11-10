@@ -70,8 +70,8 @@ makes the source. `<PagemarkViewer document={document} />` shows the document. R
 ## With no framework
 
 `documentViewerOptions(document)`, exported from `pagemark/behaviours`, gives what `createViewer` needs of a
-document: `pages`, `imageUrl`, `tileUrl`, `releaseImage` and `onIdle`. Call it once the document has opened, since
-the sizes are not known before.
+document: `pages`, `imageUrl`, `tileUrl` and `releaseImage`. Call it once the document has opened, since the sizes
+are not known before. Then tell the document when the screen is idle, with `viewer.on("idle", document.whenIdle)`.
 
 ## Related
 

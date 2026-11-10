@@ -4,7 +4,7 @@ import { NOT_OPEN, type PagemarkDocument } from "pagemark-document";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { createViewer, type Placement, type Viewer, type ViewerLink, type ViewerMark, type ViewerOptions, type ViewerTextLine } from "pagemark-viewer";
+import { createViewer, type Placement, type Viewer, type ViewerEvents, type ViewerLink, type ViewerMark, type ViewerOptions, type ViewerTextLine } from "pagemark-viewer";
 
 import { useReadable } from "./hooks.ts";
 
@@ -16,7 +16,14 @@ const NO_LINKS: ReadonlyArray<ViewerLink> = [];
  * Anything given beside it replaces what it would bring: `text={null}` shows no text to select, as for a tool that
  * drags a box over words.
  */
-export type PagemarkViewerProps = Omit<ViewerOptions, "pages" | "imageUrl"> & {
+/**
+ * NOTE: a prop for each of the viewer's events, named `on` and the event: `onZoom`, `onPress`, `onView`. Each is
+ * called with what the event tells. They are made from the viewer's own list of events, so the two cannot differ.
+ */
+export type PagemarkViewerEvents = { [Name in keyof ViewerEvents as `on${Capitalize<Name>}`]?: (...values: ViewerEvents[Name]) => void };
+
+export type PagemarkViewerProps = Omit<ViewerOptions, "pages" | "imageUrl"> &
+  PagemarkViewerEvents & {
   document?: PagemarkDocument | null;
   pages?: ViewerOptions["pages"];
   imageUrl?: ViewerOptions["imageUrl"];
@@ -64,21 +71,18 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
 
   useEffect(() => {
     if (!host.current || !imageUrl || pages.length === 0) return undefined;
-    const created = createViewer(host.current, {
-      pages,
-      imageUrl,
-      tileUrl,
-      scales,
-      releaseImage: (url) => handlers.current.releaseImage?.(url),
-      onZoom: (zoom) => handlers.current.onZoom?.(zoom),
-      onPageInView: (page) => handlers.current.onPageInView?.(page),
-      onPointer: (point) => handlers.current.onPointer?.(point),
-      onDrag: (drag) => handlers.current.onDrag?.(drag),
-      onPress: (point, ids) => handlers.current.onPress?.(point, ids),
-      onPointerMarks: (ids, point) => handlers.current.onPointerMarks?.(ids, point),
-      onViewChange: () => handlers.current.onViewChange?.(),
-      onIdle: () => handlers.current.onIdle?.(),
-    });
+    const created = createViewer(host.current, { pages, imageUrl, tileUrl, scales, releaseImage: (url) => handlers.current.releaseImage?.(url) });
+    created.on("zoom", (zoom) => handlers.current.onZoom?.(zoom));
+    created.on("pageInView", (page) => handlers.current.onPageInView?.(page));
+    created.on("pointer", (point) => handlers.current.onPointer?.(point));
+    created.on("pointerMarks", (under, point) => handlers.current.onPointerMarks?.(under, point));
+    created.on("press", (point, under) => handlers.current.onPress?.(point, under));
+    created.on("drag", (drag) => handlers.current.onDrag?.(drag));
+    created.on("view", (move) => handlers.current.onView?.(move));
+    created.on("idle", () => handlers.current.onIdle?.());
+    /** NOTE: an event tells of a change, so where the viewer starts is told to these two props here. */
+    handlers.current.onZoom?.(created.zoom);
+    handlers.current.onPageInView?.(created.pageInView);
     viewer.current = created;
     drawnLayers.current = new Map();
     handlers.current.onViewer?.(created);

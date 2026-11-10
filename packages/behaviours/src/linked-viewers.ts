@@ -1,7 +1,9 @@
-import type { Viewer } from "pagemark-viewer";
+import type { Viewer, ViewMove } from "pagemark-viewer";
 
 /** NOTE: the part of a viewer a link needs, so a test, or a caller's own viewer, can stand in for one. */
-export type LinkableViewer = Pick<Viewer, "zoom" | "zoomTo" | "moveBy" | "watchView">;
+export type LinkableViewer = Pick<Viewer, "zoom" | "zoomTo" | "moveBy"> & {
+  on(event: "view", listener: (move: ViewMove) => void): () => void;
+};
 
 /** NOTE: two zooms this close, as a share of the zoom, are the same zoom; a viewer following another must not be told to follow back. */
 const SAME_ZOOM = 0.0005;
@@ -15,7 +17,7 @@ const SAME_ZOOM = 0.0005;
 export function linkViewers(viewers: ReadonlyArray<LinkableViewer>, options: { scroll?: boolean } = {}): () => void {
   const movesTogether = options.scroll ?? true;
   const stops = viewers.map((leader) =>
-    leader.watchView((move) => {
+    leader.on("view", (move) => {
       for (const follower of viewers) {
         if (follower === leader) continue;
         if (Math.abs(follower.zoom - move.zoom) > move.zoom * SAME_ZOOM) follower.zoomTo(move.zoom);

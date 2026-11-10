@@ -88,24 +88,37 @@ export type ViewerOptions = {
   /** NOTE: called when the viewer stops using an address `imageUrl` or `tileUrl` gave, so a source can free what it made for it. */
   releaseImage?: (url: string) => void;
   scales?: ReadonlyArray<number>;
-  onZoom?: (zoom: number) => void;
-  onPageInView?: (page: number) => void;
+};
+
+/**
+ * NOTE: what a viewer tells of, and what a listener to each is called with. A listener asks with `viewer.on(name,
+ * listener)`, at any time, and any number may ask for the same event.
+ */
+export type ViewerEvents = {
+  /** NOTE: after each zoom, with screen pixels per page unit. */
+  zoom: [zoom: number];
+  /** NOTE: when the page at the middle of the pane changes. */
+  pageInView: [page: number];
   /** NOTE: the point under the pointer while no button is held, or null once it leaves the pages. */
-  onPointer?: (point: PagePoint | null) => void;
-  onDrag?: (drag: ViewerDrag) => void;
+  pointer: [point: PagePoint | null];
+  /** NOTE: whenever the set of marks under the pointer changes; empty once it is over none. */
+  pointerMarks: [marks: ReadonlyArray<ViewerMark>, point: PagePoint | null];
   /** NOTE: a press that did not become a drag, with the marks under it, each as the caller set it. */
-  onPress?: (point: PagePoint, marks: ReadonlyArray<ViewerMark>) => void;
-  /** NOTE: called whenever the set of marks under the pointer changes; empty once it is over none. */
-  onPointerMarks?: (marks: ReadonlyArray<ViewerMark>, point: PagePoint | null) => void;
-  /** NOTE: called after a zoom, scroll or resize, for a caller that places its own drawings with `toScreen`. */
-  onViewChange?: () => void;
-  /** NOTE: called each time every page on screen has become as sharp as it needs to be, a good moment for a caller to start its own background downloads. */
-  onIdle?: () => void;
+  press: [point: PagePoint, marks: ReadonlyArray<ViewerMark>];
+  drag: [drag: ViewerDrag];
+  /** NOTE: after every zoom, scroll and resize: for a caller that places its own drawings with `toScreen`, and how two viewers are kept in step. */
+  view: [move: ViewMove];
+  /** NOTE: each time every page on screen has become as sharp as it needs to be, a good moment for a caller to start its own background downloads. */
+  idle: [];
 };
 
 export type Viewer = {
   /** NOTE: screen pixels per page unit. */
   readonly zoom: number;
+  /** NOTE: the page at the middle of the pane, counted from 0. */
+  readonly pageInView: number;
+  /** NOTE: calls `listener` each time the viewer tells of `event`, until the function it returns is called. */
+  on<Name extends keyof ViewerEvents>(event: Name, listener: (...values: ViewerEvents[Name]) => void): () => void;
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
   setMarks(marks: ReadonlyArray<ViewerMark>): void;
@@ -136,7 +149,5 @@ export type Viewer = {
   fitWidth(): void;
   /** NOTE: moves the pages under the pane by a distance in page units, at once and without gliding. */
   moveBy(x: number, y: number): void;
-  /** NOTE: calls `listener` after every zoom, scroll and resize, until the function it returns is called; how two viewers are kept in step. */
-  watchView(listener: (move: ViewMove) => void): () => void;
   destroy(): void;
 };

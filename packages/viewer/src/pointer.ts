@@ -1,5 +1,5 @@
 import { clamp } from "./dom.ts";
-import type { PagePoint, ViewerMark, ViewerOptions } from "./types.ts";
+import type { PagePoint, ViewerDrag, ViewerMark } from "./types.ts";
 import type { Part, View } from "./view.ts";
 
 const DRAG_THRESHOLD_PX = 4;
@@ -13,9 +13,16 @@ const TAP_MS = 500;
  */
 export type Pointer = Part;
 
-export type PointerOptions = Pick<ViewerOptions, "onPointer" | "onPointerMarks" | "onDrag" | "onPress"> & {
+export type PointerOptions = {
   /** NOTE: the marks a point lies on, as a marks part's `marksAt` gives them. Left out, a press and the pointer are over none. */
   marksAt?: (point: PagePoint) => ViewerMark[];
+  /** NOTE: the point under the pointer while no button is held, or null once it leaves the pages. */
+  onPointer?: (point: PagePoint | null) => void;
+  /** NOTE: called whenever the set of marks under the pointer changes; empty once it is over none. */
+  onPointerMarks?: (marks: ReadonlyArray<ViewerMark>, point: PagePoint | null) => void;
+  onDrag?: (drag: ViewerDrag) => void;
+  /** NOTE: a press that did not become a drag, with the marks under it. */
+  onPress?: (point: PagePoint, marks: ReadonlyArray<ViewerMark>) => void;
 };
 
 const NO_MARKS = (): ViewerMark[] => [];

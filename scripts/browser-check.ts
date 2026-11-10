@@ -156,9 +156,15 @@ ids = await ensureFixtures();
 browser = await chromium.launch({ channel: "chromium" });
 
 await check("a document opens, and nothing spills past the window", async (page) => {
-  await open(page, "agreement-digital.pdf");
+  const id = await open(page, "agreement-digital.pdf");
   assert.equal(await page.locator(".pm-page").count(), 4);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+  const first = (await reading(id)).pages[0];
+  assert.ok(first);
+  const fitted = `${Math.round(((await boxOf(page.locator('.pm-page[data-page="0"]'))).width / first.width) * 100)}%`;
+  await page.waitForFunction((wanted) => document.querySelector(".readout.zoom")?.textContent?.trim() === wanted, fitted, { timeout: 10_000 });
+  assert.match(squash(await page.locator(".readout").first().innerText()), /Page 1 of 4/);
+  await page.waitForSelector(".thumbs img[src]", { state: "attached", timeout: 15_000 });
 });
 
 await check("search marks every place, steps through them and brings each into view", async (page) => {

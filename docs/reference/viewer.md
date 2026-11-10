@@ -18,28 +18,47 @@ Builds a viewer inside `element` and returns a `Viewer`. The viewer fills the el
 | `tileUrl` | `(page, scale, box, signal) => string \| Promise<string>` | The address of one box of a page, drawn at exactly `scale`. With it, the page stays sharp at any zoom. |
 | `releaseImage` | `(url) => void` | Called when the viewer stops using an address, so a source can free what it made. |
 | `scales` | `number[]` | The scales whole pages are asked for at. Default `0.5, 1, 1.5, 2, 2.5, 3, 4, 6`. |
-| `onZoom` | `(zoom) => void` | Called after each zoom, with screen pixels for each page unit |
-| `onPageInView` | `(page) => void` | Called when the page at the middle of the pane changes |
-| `onPointer` | `(point \| null) => void` | The point under the pointer while no button is held, or `null` once it leaves the pages |
-| `onPress` | `(point, marks) => void` | A press, by click or tap, that did not become a drag, with the marks under it |
-| `onDrag` | `(drag) => void` | A drag: its `phase`, its page, and where it started and is now |
-| `onPointerMarks` | `(marks, point) => void` | Called when the set of marks under the pointer changes |
-| `onViewChange` | `() => void` | Called after each zoom, scroll or resize |
-| `onIdle` | `() => void` | Called each time every page on screen has become as sharp as it needs to be |
 
 `signal` aborts once the page or the tile is no longer wanted.
 
 `ViewerPage.sharpest` is the most pixels for each page unit the page has to show. Set it to 1 for a picture file,
 whose page units are its own pixels. Leave it out for a PDF.
 
+### Events
+
+`viewer.on(event, listener)` calls `listener` each time the viewer tells of an event. It returns the function that
+stops it. You can ask at any time, and any number of listeners can ask for the same event.
+
+```ts
+const stop = viewer.on("press", (point, marks) => console.log(point, marks));
+stop();
+```
+
+| Event | The listener is called with | When |
+|---|---|---|
+| `zoom` | `zoom`, screen pixels for each page unit | After each zoom |
+| `pageInView` | `page` | When the page at the middle of the pane changes |
+| `pointer` | `point`, or `null` | As the pointer moves over the pages with no button held, and once it leaves them |
+| `pointerMarks` | `marks`, `point` | When the set of marks under the pointer changes |
+| `press` | `point`, `marks` | On a press, by click or tap, that did not become a drag, with the marks under it |
+| `drag` | `drag` | As a drag starts, moves and ends |
+| `view` | `move` | After each zoom, scroll and resize |
+| `idle` | Nothing | Each time every page on screen has become as sharp as it needs to be |
+
+An event tells of a change. Read where the viewer starts from `viewer.zoom` and `viewer.pageInView`.
+
 A `PagePoint` is `{ page, x, y }` in page units. A `ViewerDrag` is `{ phase, page, from, to }`, where `phase` is
-`"start"`, `"move"` or `"end"` and `to` is held inside the page the drag started on.
+`"start"`, `"move"` or `"end"` and `to` is held inside the page the drag started on. A `ViewMove` is
+`{ zoom, x, y, byReader }`. `x` and `y` are how far the pages moved, in page units. `byReader` is false for a move
+the viewer made itself, such as bringing a mark into view.
 
 ### Calls
 
 | Call | Does |
 |---|---|
 | `zoom` | Reads the zoom: screen pixels for each page unit |
+| `pageInView` | Reads the page at the middle of the pane, from 0 |
+| `on(event, listener)` | Listens to one of the [events](#events). Returns the function that stops it. |
 | `setMarks(marks)` | Replaces the marks of the default layer |
 | `setLayer(layer, marks)` | Replaces the marks of one named layer |
 | `setText(text)` | Gives the pages text a reader can select. `text` is one list of lines for each page, or `null` for none. |
@@ -54,14 +73,10 @@ A `PagePoint` is `{ page, x, y }` in page units. A `ViewerDrag` is `{ phase, pag
 | `zoomTo(zoom, anchor)` | Zoom to a value, about a point in the pane or its middle |
 | `fitWidth()` | Fit the widest page to the pane, and keep it fitted when the pane resizes |
 | `moveBy(x, y)` | Move the pages under the pane by a distance in page units, at once |
-| `watchView(listener)` | Calls `listener` after each zoom, scroll and resize. Returns the function that stops it. |
 | `destroy()` | Removes the viewer and frees what it holds |
 
 The zoom runs from 0.15 to 8 screen pixels for each page unit. A reader zooms with Ctrl or Cmd and the wheel, or
 with two fingers on a touch screen.
-
-`watchView`'s listener is given a `ViewMove`: `{ zoom, x, y, byReader }`. `x` and `y` are how far the pages moved,
-in page units. `byReader` is false for a move the viewer made itself, such as bringing a mark into view.
 
 ## Marks and styles
 
@@ -75,8 +90,8 @@ A `ViewerMark` is:
 | `tone` | string, optional | Names its look |
 | `of` | anything, optional | What the mark stands for, of your own choosing |
 
-The viewer keeps `of` with the mark and never reads it. `onPress` and `onPointerMarks` hand back the marks as you
-set them, so what a mark stands for is read from the mark, and an id is only an identity.
+The viewer keeps `of` with the mark and never reads it. The `press` and `pointerMarks` events hand back the marks as
+you set them, so what a mark stands for is read from the mark, and an id is only an identity.
 [Behaviours and hooks](behaviours-and-hooks.md#what-a-mark-stands-for) lists what the marks pagemark makes carry.
 
 Each box of a mark is an element with the class `pm-mark`, and `pm-mark-<tone>` when it has a tone. It carries the
@@ -217,7 +232,10 @@ The view reads the zoom from the size of the page elements, so you never tell it
 
 ## `PagemarkViewer`
 
-The React component takes an open document, or the options above as props, and these:
+The React component takes an open document, or the options above as props. It takes a prop for each
+[event](#events), named `on` and the event: `onZoom`, `onPageInView`, `onPointer`, `onPointerMarks`, `onPress`,
+`onDrag`, `onView` and `onIdle`. `onZoom` and `onPageInView` are also called once when the viewer is built, with
+where it starts. It takes these as well:
 
 | Prop | Type | Meaning |
 |---|---|---|

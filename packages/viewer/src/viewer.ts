@@ -1,11 +1,12 @@
 import { createAttachments } from "./attachments.ts";
+import { createEvents } from "./events.ts";
 import { createLinks } from "./links.ts";
 import { createMarks } from "./marks.ts";
 import { createPictures } from "./pictures.ts";
 import { createPointer } from "./pointer.ts";
 import { createStage } from "./stage.ts";
 import { createText } from "./text.ts";
-import type { Viewer, ViewerOptions, ViewMove } from "./types.ts";
+import type { Viewer, ViewerEvents, ViewerOptions } from "./types.ts";
 import { createViewport } from "./viewport.ts";
 
 const DEFAULT_LAYER = "marks";
@@ -15,33 +16,40 @@ const DEFAULT_LAYER = "marks";
  * The view says where the pages are. Pictures fills them, text lays their words over them for a reader to select,
  * links lays the file's links over them, marks and attachments draw over them, and the pointer reports what a reader
  * does on them. Each part knows the view alone, so an application can make the same parts over a view of its own.
+ * NOTE: everything a part reports is told here as one of the viewer's events, which a caller listens to with `on`.
  * CONSTRAINT: the parts hear of a change in the order they are made here, and that order is part of the behaviour:
  * the pointer and the floats first, then the caller, and pictures are asked for last.
  */
 export function createViewer(container: HTMLElement, options: ViewerOptions): Viewer {
+  const events = createEvents<ViewerEvents>();
   const stage = createStage(container, options.pages);
-  const view = createViewport(stage, { onPageInView: (page) => options.onPageInView?.(page) });
+  const view = createViewport(stage, { onPageInView: (page) => events.emit("pageInView", page) });
   const marks = createMarks(view);
   const text = createText(view);
   const links = createLinks(view);
-  const pointer = createPointer(view, { ...options, marksAt: marks.marksAt });
+  const pointer = createPointer(view, {
+    marksAt: marks.marksAt,
+    onPointer: (point) => events.emit("pointer", point),
+    onPointerMarks: (under, point) => events.emit("pointerMarks", under, point),
+    onDrag: (drag) => events.emit("drag", drag),
+    onPress: (point, under) => events.emit("press", point, under),
+  });
   const attachments = createAttachments(view);
-  view.onChange((reason) => {
-    if (reason === "zoom") options.onZoom?.(view.zoom);
-    options.onViewChange?.();
+  view.onChange((reason, shift) => {
+    if (reason === "zoom") events.emit("zoom", view.zoom);
+    events.emit("view", { zoom: view.zoom, ...shift });
   });
-  const pictures = createPictures(view, options);
-  const watchers = new Set<(move: ViewMove) => void>();
-  view.onChange((_reason, shift) => {
-    for (const watcher of watchers) watcher({ zoom: view.zoom, ...shift });
-  });
-  options.onZoom?.(view.zoom);
+  const pictures = createPictures(view, { ...options, onIdle: () => events.emit("idle") });
   view.reportPageInView();
 
   return {
     get zoom() {
       return view.zoom;
     },
+    get pageInView() {
+      return view.pageInView;
+    },
+    on: events.on,
     setLayer: marks.setLayer,
     setMarks: (drawn) => marks.setLayer(DEFAULT_LAYER, drawn),
     setText: text.setText,
@@ -57,15 +65,9 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     zoomTo: view.zoomTo,
     fitWidth: view.fitWidth,
     moveBy: view.moveBy,
-    watchView(listener) {
-      watchers.add(listener);
-      return () => {
-        watchers.delete(listener);
-      };
-    },
 
     destroy() {
-      watchers.clear();
+      events.clear();
       pictures.destroy();
       pointer.destroy();
       attachments.destroy();
