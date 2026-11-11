@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="title desc">
+  <title id="title">One call across two threads</title>
+  <desc id="desc">Code in the caller's thread calls readPage on the remote. The remote keeps a promise under a new id and posts a message with that id, the method's name and its values to the engine's thread. There, serve runs the method of that name on the engine and posts back a message with the same id and what the engine gave. The remote finds the promise it kept under that id and resolves it, and the caller has its answer.</desc>
+  <style>
+    svg {
+      --bg: #ffffff;
+      --person: #08427b;
+      --container: #1168bd;
+      --component: #85bbf0;
+      --external: #6b7280;
+      --line: #4b5563;
+      --label: #374151;
+      --boundary: #6b7280;
+      --band: #d1d5db;
+      --band-label: #6b7280;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117;
+        --external: #57606a;
+        --line: #9ca3af;
+        --label: #d1d5db;
+        --boundary: #8b949e;
+        --band: #30363d;
+        --band-label: #8b949e;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .person { fill: var(--person); }
+    .container { fill: var(--container); }
+    .component { fill: var(--component); }
+    .external { fill: var(--external); }
+    .planned { fill: none; stroke: var(--container); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .rim { fill: none; stroke: #ffffff; stroke-opacity: 0.55; stroke-width: 1.5; }
+    .name { fill: #ffffff; font-size: 16px; font-weight: 700; text-anchor: middle; }
+    .name.small { font-size: 14px; }
+    .type { fill: #ffffff; fill-opacity: 0.85; font-size: 11px; text-anchor: middle; }
+    .text { fill: #ffffff; font-size: 12.5px; text-anchor: middle; }
+    .on-light { fill: #000000; fill-opacity: 1; }
+    .boundary { fill: none; stroke: var(--boundary); stroke-width: 1.5; stroke-dasharray: 8 5; }
+    .boundary-name { fill: var(--label); font-size: 14px; font-weight: 700; }
+    .boundary-type { fill: var(--band-label); font-size: 11px; }
+    .band { fill: none; stroke: var(--band); stroke-width: 1.25; }
+    .band-label { fill: var(--band-label); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+    .rel { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .rel.async { stroke-dasharray: 6 4; }
+    .arrowhead { fill: var(--line); }
+    .label { fill: var(--label); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+    .label.tech { font-size: 11px; fill-opacity: 0.8; }
+    .decision { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .decision-text { fill: var(--label); font-size: 12.5px; text-anchor: middle; }
+    .lifeline { fill: none; stroke: var(--band-label); stroke-width: 1.25; stroke-dasharray: 3 5; }
+    .note { fill: var(--bg); stroke: var(--band-label); stroke-width: 1.25; }
+    .note-text { fill: var(--label); font-size: 12px; text-anchor: middle; }
+    .start { fill: var(--line); }
+    .entity { fill: var(--bg); stroke: var(--container); stroke-width: 1.5; }
+    .field { fill: var(--label); font-size: 12px; }
+    .field.key { font-weight: 700; }
+    .foot { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="960" height="540"/>
+<rect class="boundary" x="10" y="8" width="390" height="524" rx="12"/>
+<text class="boundary-name" x="26" y="502">The caller's thread</text>
+<text class="boundary-type" x="26" y="519">[Thread: the page, or the server]</text>
+<rect class="boundary" x="620" y="8" width="330" height="524" rx="12"/>
+<text class="boundary-name" x="636" y="502">The engine's thread</text>
+<text class="boundary-type" x="636" y="519">[Thread: a worker]</text>
+<path class="lifeline" d="M90.0,74 V470"/>
+<rect class="container" x="20" y="20" width="140" height="54" rx="10"/>
+<text class="name small" x="90.0" y="43">Your code</text>
+<text class="type" x="90.0" y="60">[Caller]</text>
+<path class="lifeline" d="M285.0,74 V470"/>
+<rect class="component" x="190" y="20" width="190" height="54" rx="10"/>
+<text class="name small on-light" x="285.0" y="43">Remote</text>
+<text class="type on-light" x="285.0" y="60">[remote(port).call]</text>
+<path class="lifeline" d="M712.0,74 V470"/>
+<rect class="component" x="632" y="20" width="160" height="54" rx="10"/>
+<text class="name small on-light" x="712.0" y="43">serve</text>
+<text class="type on-light" x="712.0" y="60">[serve(port, engine)]</text>
+<path class="lifeline" d="M875.0,74 V470"/>
+<rect class="container" x="810" y="20" width="130" height="54" rx="10"/>
+<text class="name small" x="875.0" y="43">Engine</text>
+<text class="type" x="875.0" y="60">[The served object]</text>
+<path class="rel" d="M90,112 H283" marker-end="url(#arrow)"/>
+<text class="label" x="187.5" y="104" text-anchor="middle">readPage(3)</text>
+<rect class="note" x="190" y="124" width="190" height="30" rx="6"/>
+<text class="note-text" x="285.0" y="143.0">Keeps a promise under id 7</text>
+<path class="rel" d="M285,196 H710" marker-end="url(#arrow)"/>
+<text class="label" x="510" y="188" text-anchor="middle">A message: id 7, readPage, [3]</text>
+<text class="label tech" x="510" y="211" text-anchor="middle">postMessage</text>
+<path class="rel" d="M712,250 H873" marker-end="url(#arrow)"/>
+<text class="label" x="793.5" y="242" text-anchor="middle">readPage(3)</text>
+<path class="rel async" d="M875,292 H714" marker-end="url(#arrow)"/>
+<text class="label" x="793.5" y="284" text-anchor="middle">The characters</text>
+<path class="rel async" d="M712,334 H287" marker-end="url(#arrow)"/>
+<text class="label" x="510" y="326" text-anchor="middle">A message: id 7, the characters</text>
+<text class="label tech" x="510" y="349" text-anchor="middle">postMessage</text>
+<rect class="note" x="190" y="362" width="190" height="30" rx="6"/>
+<text class="note-text" x="285.0" y="381.0">Finds the promise under id 7</text>
+<path class="rel async" d="M285,438 H92" marker-end="url(#arrow)"/>
+<text class="label" x="187.5" y="430" text-anchor="middle">The promise resolves</text>
+</svg>

@@ -534,6 +534,38 @@ def zoom_sequence():
     )
 
 
+def remote_call_sequence():
+    caller, held, served, engine = 90, 285, 712, 875
+    between = 510
+    bottom = 470
+    write(
+        "remote-call-sequence.svg",
+        960,
+        540,
+        "One call across two threads",
+        "Code in the caller's thread calls readPage on the remote. The remote keeps a promise under a new id and "
+        "posts a message with that id, the method's name and its values to the engine's thread. There, serve runs the "
+        "method of that name on the engine and posts back a message with the same id and what the engine gave. The "
+        "remote finds the promise it kept under that id and resolves it, and the caller has its answer.",
+        [
+            boundary(10, 8, 390, 524, "The caller's thread", "[Thread: the page, or the server]"),
+            boundary(620, 8, 330, 524, "The engine's thread", "[Thread: a worker]"),
+            participant("container", 20, 140, "Your code", "[Caller]", bottom),
+            participant("component", 190, 190, "Remote", "[remote(port).call]", bottom),
+            participant("component", 632, 160, "serve", "[serve(port, engine)]", bottom),
+            participant("container", 810, 130, "Engine", "[The served object]", bottom),
+            message(112, caller, held, "readPage(3)"),
+            note(190, 124, 190, 30, ["Keeps a promise under id 7"]),
+            message(196, held, served, "A message: id 7, readPage, [3]", False, "postMessage", between),
+            message(250, served, engine, "readPage(3)"),
+            message(292, engine, served, "The characters", True),
+            message(334, served, held, "A message: id 7, the characters", True, "postMessage", between),
+            note(190, 362, 190, 30, ["Finds the promise under id 7"]),
+            message(438, held, caller, "The promise resolves", True),
+        ],
+    )
+
+
 def paragraph_rule_diagram():
     asks = [
         (126, ["Is it higher on the page than", "the middle of the line before?"], "Yes: a new column"),
@@ -621,5 +653,6 @@ if __name__ == "__main__":
     document_status_diagram()
     open_document_sequence()
     zoom_sequence()
+    remote_call_sequence()
     paragraph_rule_diagram()
     reading_model_diagram()

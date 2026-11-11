@@ -98,7 +98,13 @@ while a page is drawn.
 
 Both threads are reached the same way, through `pagemark-engine/remote`. The engine's thread serves one object, and
 the caller's thread holds a remote of it: an object with the same methods, each of which sends its call across and
-answers with what comes back. Neither side writes a message by hand, so a new method is added to the object and to
+answers with what comes back.
+
+![Code in the caller's thread calls readPage on the remote. The remote keeps a promise under a new id and posts a message with that id, the method's name and its values to the engine's thread. There, serve runs the method of that name on the engine and posts back a message with the same id and what the engine gave. The remote finds the promise it kept under that id and resolves it, and the caller has its answer.](../assets/remote-call-sequence.svg)
+
+Two threads share no objects, so one cannot call a function of the other. All that crosses is a message. The remote
+turns a call into a message and its answer back into a promise, and matches the two by an id, since answers may
+come back in any order. Neither side writes a message by hand, so a new method is added to the object and to
 its type and nowhere else. The rules of each side stay beside it and out of the remote: the server's one call at a
 time and its time limit, and the browser's dropping of a page nobody wants any more.
 
