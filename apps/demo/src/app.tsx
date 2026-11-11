@@ -2,12 +2,13 @@ import { hiddenReason, locateQuotes, markIds, markOfKind, type QuoteMark, quoteM
 import { browserSource } from "pagemark-browser";
 import type { DocumentSummary, PageReading, Reading } from "pagemark-core";
 import { type DocumentSource, type Handover, type HandoverSource, handoverSource, serverSource, splitSource } from "pagemark-document";
-import { PagemarkAttachment, PagemarkViewer, useBoxSelection, useDocument, useDocumentState, useHiddenWords, useLineHover, useReadable, useSearch, useWordSelection } from "pagemark-react";
-import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
+import { PagemarkAttachment, PagemarkViewer, useBoxSelection, useDocument, useDocumentState, useHiddenWords, useLineHover, useReadable, useSearch } from "pagemark-react";
+import type { PagePoint, Viewer, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { documentUrl, listDocuments, uploadDocument } from "./api.ts";
 import { CompareView } from "./compare.tsx";
+import { SelectedText } from "./selected-text.tsx";
 
 const NO_MARKS: QuoteMark[] = [];
 const NO_WORDS: ReadonlyArray<PageReading> = [];
@@ -22,7 +23,7 @@ function isHandover(source: DocumentSource): source is HandoverSource {
 const ENGINE_URL = "/api/engine/pdfium.wasm";
 
 /** NOTE: `text` leaves a drag over words to the browser, which selects them; the other two report the drag to the page's own behaviours. */
-type DragMode = "text" | "select" | "region";
+type DragMode = "text" | "region";
 
 function idFromAddress(): string | null {
   return window.location.hash.slice(1) || null;
@@ -152,10 +153,8 @@ export function App() {
 
   const searching = useSearch(document, query);
   const hovering = useLineHover(document);
-  const selecting = useWordSelection(document);
   const boxing = useBoxSelection(document);
   const { matches, marks, focused, next: nextMatch, previous: previousMatch, focus: focusSearch } = searching;
-  const { range: selection, text: selectionText, onDrag: dragSelection, clear: clearSelection } = selecting;
   const { region, read: regionRead, onDrag: dragRegion, clear: clearRegion } = boxing;
 
   const quotes = useMemo(() => locateQuotes(words, quotesText), [words, quotesText]);
@@ -166,8 +165,8 @@ export function App() {
   const hiding = useHiddenWords(document);
 
   const layers = useMemo(
-    () => ({ hidden: hiding.marks, quote: shownQuoteMarks, hover: hovering.marks, selection: selecting.marks, region: boxing.marks }),
-    [hiding.marks, shownQuoteMarks, hovering.marks, selecting.marks, boxing.marks],
+    () => ({ hidden: hiding.marks, quote: shownQuoteMarks, hover: hovering.marks, region: boxing.marks }),
+    [hiding.marks, shownQuoteMarks, hovering.marks, boxing.marks],
   );
 
   const quoteFocus = activeQuote ? markIds(shownQuoteMarks, activeQuote.occurrence) : [];
@@ -203,22 +202,8 @@ export function App() {
     );
   }, []);
 
-  const onDrag = useCallback(
-    (drag: ViewerDrag) => {
-      if (mode === "region") {
-        clearSelection();
-        dragRegion(drag);
-      } else {
-        clearRegion();
-        dragSelection(drag);
-      }
-    },
-    [mode, clearSelection, dragRegion, clearRegion, dragSelection],
-  );
-
   const onPress = useCallback(
     (_point: PagePoint, pressed: ReadonlyArray<ViewerMark>) => {
-      clearSelection();
       clearRegion();
       const quote = markOfKind(pressed, "quote");
       const match = markOfKind(pressed, "match");
@@ -229,7 +214,7 @@ export function App() {
         focusSearch(match.of.order);
       }
     },
-    [clearSelection, clearRegion, showQuote, focusSearch],
+    [clearRegion, showQuote, focusSearch],
   );
 
   useEffect(() => {
@@ -240,21 +225,19 @@ export function App() {
         search.current?.focus();
         search.current?.select();
       }
-      if (isCommand && event.key.toLowerCase() === "c" && !isTyping()) {
-        const text = selectionText || (region?.isFinal ? (regionRead?.text ?? "") : "");
-        if (text) {
-          event.preventDefault();
-          copy(text, "keyboard");
-        }
+      /** NOTE: a box has no selection of the browser's to copy, so the keys copy what it read. Selected text is left to the browser, and so to the viewer. */
+      if (isCommand && event.key.toLowerCase() === "c" && !isTyping() && mode === "region" && region?.isFinal && regionRead?.text) {
+        event.preventDefault();
+        copy(regionRead.text, "keyboard");
       }
       if (event.key === "Escape" && !isTyping()) {
-        clearSelection();
+        window.document.getSelection()?.removeAllRanges();
         clearRegion();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [copy, region, regionRead, selectionText, clearSelection, clearRegion]);
+  }, [copy, mode, region, regionRead, clearRegion]);
 
   const quoteUnder = markOfKind(marksUnder, "quote");
   const tipMark = quoteUnder ?? markOfKind(marksUnder, "match");
@@ -402,9 +385,6 @@ export function App() {
             <button type="button" aria-pressed={mode === "text"} onClick={() => setMode("text")} disabled={!ready}>
               Select text
             </button>
-            <button type="button" aria-pressed={mode === "select"} onClick={() => setMode("select")} disabled={!ready}>
-              Mark words
-            </button>
             <button type="button" aria-pressed={mode === "region"} onClick={() => setMode("region")} disabled={!ready}>
               Drag a box
             </button>
@@ -433,7 +413,7 @@ export function App() {
             onZoom={setZoom}
             onPageInView={setPageInView}
             onPointer={hovering.onPointer}
-            onDrag={onDrag}
+            onDrag={mode === "region" ? dragRegion : undefined}
             onPress={onPress}
             onPointerMarks={setMarksUnder}
             onIdle={onIdle}
@@ -561,25 +541,13 @@ export function App() {
                 {Math.round(region.box.height)} · {regionRead.wordCount} {regionRead.wordCount === 1 ? "word" : "words"}
               </p>
               <button type="button" className="small" disabled={!regionRead.text} onClick={() => copy(regionRead.text, "box")}>
-                {copied === "box" ? "Copied" : "Copy text"}
+                {copied === "box" || copied === "keyboard" ? "Copied" : "Copy text"}
               </button>
             </>
-          ) : mode === "select" && selection && selectionText ? (
-            <>
-              <p className="read">{selectionText}</p>
-              <p className="meta">Page {selection.page + 1}</p>
-              <button type="button" className="small" onClick={() => copy(selectionText, "selection")}>
-                {copied === "selection" || copied === "keyboard" ? "Copied" : "Copy text"}
-              </button>
-            </>
+          ) : mode === "region" ? (
+            <p className="note">Drag a rectangle on the page to read what is inside it.</p>
           ) : (
-            <p className="note">
-              {mode === "region"
-                ? "Drag a rectangle on the page to read what is inside it."
-                : mode === "select"
-                  ? "Drag across words on the page to mark them."
-                  : "Select words on the page as on any web page, and copy them."}
-            </p>
+            <SelectedText />
           )}
         </section>
       </aside>

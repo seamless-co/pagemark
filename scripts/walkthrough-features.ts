@@ -57,7 +57,7 @@ await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/13-box.png` });
 console.log("box:", await panel("Box"));
 
-await page.click("text=Mark words");
+await page.click("text=Select text");
 const start = first.words[first.lines[3]?.firstWord ?? 0];
 const end = first.words[(first.lines[4]?.firstWord ?? 0) + 3];
 if (!start || !end) throw new Error("The first page has too few words.");

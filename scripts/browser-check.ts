@@ -85,6 +85,13 @@ async function panel(page: Page, heading: string): Promise<string> {
   return squash(await page.locator(".panel section", { has: page.locator("h2", { hasText: heading }) }).innerText());
 }
 
+/** NOTE: a panel's text once it holds `words`, or what it holds after a wait when it never does. A panel that follows the browser's selection changes a moment after the selection does. */
+async function panelWith(page: Page, heading: string, words: string): Promise<string> {
+  const section = page.locator(".panel section", { has: page.locator("h2", { hasText: heading }) });
+  await section.filter({ hasText: words }).waitFor({ timeout: 3000 }).catch(() => undefined);
+  return panel(page, heading);
+}
+
 async function waitForCount(page: Page, wanted: string): Promise<void> {
   await page.waitForFunction((text) => document.querySelector(".count")?.textContent?.trim() === text, wanted, { timeout: 15_000 });
 }
@@ -472,34 +479,20 @@ await check("dragging a box reads the words inside it", async (page) => {
   assert.equal(await page.locator(".pm-mark-region").count(), 1);
 });
 
-await check("dragging across words selects exactly those words", async (page) => {
-  const id = await open(page, "agreement-scan.pdf");
-  const read = await reading(id);
-  const first = read.pages[0];
-  const startIndex = first?.lines[3]?.firstWord ?? 0;
-  const endIndex = (first?.lines[4]?.firstWord ?? 0) + 3;
-  const start = first?.words[startIndex];
-  const end = first?.words[endIndex];
-  assert.ok(first && start && end);
-  await page.click("text=Mark words");
-  await page.waitForTimeout(600);
-  const a = await onScreen(page, 0, first.width, start.box);
-  const b = await onScreen(page, 0, first.width, end.box);
-  await drag(page, { x: a.x + 1, y: a.y + a.height / 2 }, { x: b.x + b.width - 1, y: b.y + b.height / 2 });
-  const shown = await panel(page, "Selection");
-  assert.ok(shown.includes(squash(wordRangeText(first, startIndex, endIndex))), `the panel holds the selection: ${shown}`);
-});
-
 /** NOTE: what a copy puts on the clipboard, read from the copy itself so no clipboard permission is needed. */
-async function copiedText(page: Page): Promise<string> {
+async function copiedText(page: Page, by?: () => Promise<void>): Promise<string> {
   await page.evaluate(() => {
     const held = window as unknown as { pagemarkCopied?: string };
     held.pagemarkCopied = undefined;
     document.addEventListener("copy", (event) => (held.pagemarkCopied = event.clipboardData?.getData("text/plain") ?? ""), { once: true });
   });
-  await page.keyboard.press("ControlOrMeta+KeyC");
   const read = () => page.evaluate(() => (window as unknown as { pagemarkCopied?: string }).pagemarkCopied);
-  if ((await read()) === undefined) await page.evaluate(() => document.execCommand("copy"));
+  if (by) {
+    await by();
+  } else {
+    await page.keyboard.press("ControlOrMeta+KeyC");
+    if ((await read()) === undefined) await page.evaluate(() => document.execCommand("copy"));
+  }
   const copied = await read();
   assert.ok(copied !== undefined, "a copy was made");
   return copied;
@@ -531,7 +524,6 @@ await check("a reader selects text as on any web page, and copies exactly those 
   const wanted = wordRangeText(first, startIndex, endIndex);
   assert.equal(squash(await selectedText(page)), squash(wanted), "the browser's own selection runs from the first word to the last");
   assert.equal(await copiedText(page), wanted, "the copy has the words, with a line break where the page has one");
-  assert.equal(await page.locator('[data-mark-id^="selection"]').count(), 0, "the drag was the browser's, so the page marked nothing of its own");
 
   const margin = await boxOf(page.locator('.pm-page[data-page="0"]'));
   await page.mouse.click(margin.x + 12, margin.y + 12);
@@ -544,6 +536,41 @@ await check("a reader selects text as on any web page, and copies exactly those 
   await page.mouse.up();
   const upTo = squash(wordRangeText(first, startIndex, first.lines[4]?.lastWord ?? endIndex));
   assert.ok(held.length > 0 && upTo.startsWith(held), `dragged out into the margin, the selection stops at the words it passed: ${held.slice(-50)}`);
+});
+
+await check("the words a reader selects on a scan are shown beside the page, copied by its button, and put down by Escape", async (page) => {
+  const id = await open(page, "agreement-scan.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const startIndex = first?.lines[3]?.firstWord ?? 0;
+  const endIndex = (first?.lines[4]?.firstWord ?? 0) + 3;
+  const start = first?.words[startIndex];
+  const end = first?.words[endIndex];
+  assert.ok(first && start && end);
+  await page.waitForSelector(".pm-word");
+  assert.ok((await panelWith(page, "Selection", "Select words on the page")).includes("Select words on the page"), "with nothing selected, the panel says how to select");
+  const a = await onScreen(page, 0, first.width, start.box);
+  const b = await onScreen(page, 0, first.width, end.box);
+  await drag(page, { x: a.x + 1, y: a.y + a.height / 2 }, { x: b.x + b.width - 1, y: b.y + b.height / 2 });
+  const wanted = wordRangeText(first, startIndex, endIndex);
+  const shown = await panelWith(page, "Selection", squash(wanted));
+  assert.ok(shown.includes(squash(wanted)), `the panel holds the words selected: ${shown}`);
+  assert.ok(shown.includes("Page 1"), `the panel names the page: ${shown}`);
+  assert.equal(await page.locator(".pm-mark-selection").count(), 0, "the selection is the browser's own, and the page marks nothing over it");
+
+  const copied = await copiedText(page, () => page.click(".panel button:text-is('Copy text')"));
+  assert.equal(copied, wanted, "the panel's button copies the words, with a line break where the page has one");
+  assert.equal(squash(await selectedText(page)), squash(wanted), "the words stay selected after the button is pressed");
+  assert.ok((await panelWith(page, "Selection", "Copied")).includes("Copied"), "the button says the words were copied");
+
+  await page.keyboard.press("Escape");
+  assert.equal(await selectedText(page), "", "Escape puts the selection down");
+  assert.ok((await panelWith(page, "Selection", "Select words on the page")).includes("Select words on the page"), "and the panel is empty again");
+
+  await page.evaluate(() => document.getSelection()?.selectAllChildren(document.querySelector(".panel h2") as Node));
+  await page.waitForTimeout(200);
+  assert.ok((await selectedText(page)).length > 0, "words beside the pages are selected");
+  assert.ok((await panel(page, "Selection")).includes("Select words on the page"), "words selected beside the pages are not shown as the page's");
 });
 
 await check("the text a reader selects sits on its words at any zoom, over the tiles", async (page) => {
