@@ -98,7 +98,7 @@ function labelMatch(found: ReturnType<typeof search.get>) {
 search.subscribe(() => {
   const found = search.get();
   marks.setLayer("marks", found.marks);
-  marks.focusMark(found.focusedMarkId, { reveal: true });
+  marks.focusMark(found.focusedMarkIds, { reveal: true });
   labelMatch(found);
   byId("count").textContent = found.quote.trim() === "" ? "" : found.matches.length === 0 ? (found.isPartial ? "Reading…" : "Not found") : `${found.focused + 1} of ${found.matches.length}`;
 });

@@ -31,7 +31,7 @@ const hover = useLineHover(document);
 <PagemarkViewer
   document={document}
   marks={search.marks}
-  focusedMarkId={search.focusedMarkId}
+  focusedMarkId={search.focusedMarkIds}
   layers={{ hover: hover.marks }}
   onPointer={hover.onPointer}
 />
@@ -48,12 +48,13 @@ of dependencies.
 |---|---|
 | Class | `Search` |
 | Hook | `useSearch(document, quote)` |
-| State | `quote`, `matches`, `marks`, `focused`, `focusedMarkId`, `isPartial` |
+| State | `quote`, `matches`, `marks`, `focused`, `focusedMarkIds`, `isPartial` |
 | Commands | `next()`, `previous()`, `focus(index)` |
 | Inputs | The quote, a string, for `set(quote)` and `stateFor(quote)` |
 
 `focused` is the match in focus, counted from 0, or -1 when there is none. `next` goes round from the last match to
-the first. Each mark carries its match.
+the first. Each mark carries its match. `focusedMarkIds` are the ids of the marks of the match in focus, to hand a
+viewer as `focusedMarkId`: one, or two for a match that runs over a page break.
 
 Setting a quote shows what is found in the words already here, and fetches the rest of the document's words.
 `isPartial` is true while some have not arrived, so no match is not yet "not found".

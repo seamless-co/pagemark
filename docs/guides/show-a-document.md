@@ -69,7 +69,7 @@ A mark is an id, a page and one or more boxes in page units. `tone` names its lo
 ```tsx
 const search = useSearch(document, quote);
 
-<PagemarkViewer document={document} marks={search.marks} focusedMarkId={search.focusedMarkId} />;
+<PagemarkViewer document={document} marks={search.marks} focusedMarkId={search.focusedMarkIds} />;
 ```
 
 - `marks` is the default layer. `layers` takes further named layers, each replaced on its own, so a hover mark can

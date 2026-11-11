@@ -37,7 +37,7 @@ function LocalApp() {
   const hovering = useLineHover(document);
   const hiding = useHiddenWords(document);
   const unread = words.filter((page) => page.unread);
-  const focusedMarkId = activeHidden === null ? found.focusedMarkId : markIds(hiding.marks, activeHidden);
+  const focusedMarkId = activeHidden === null ? found.focusedMarkIds : markIds(hiding.marks, activeHidden);
 
   return (
     <div className="app">

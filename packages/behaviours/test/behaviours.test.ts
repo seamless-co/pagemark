@@ -33,12 +33,16 @@ test("a search marks every place and keeps the focus inside what was found", () 
     ],
     "each mark carries the match it stands for",
   );
-  assert.equal(found.focusedMarkId, "match-0");
+  assert.deepEqual(found.focusedMarkIds, ["match-0"]);
 
   assert.equal(quoteSearch(PAGES, "total", 9).focused, 1, "a focus past the end is held at the last match");
   const nothing = quoteSearch(PAGES, "absent", 3);
   assert.equal(nothing.focused, -1);
-  assert.equal(nothing.focusedMarkId, null);
+  assert.deepEqual(nothing.focusedMarkIds, []);
+
+  const overBreak = quoteSearch(PAGES, "thirty days total paid", 0);
+  assert.deepEqual([overBreak.matches.length, overBreak.matches[0]?.continued?.page], [1, 1], "the quote runs from the first page onto the second");
+  assert.deepEqual(overBreak.focusedMarkIds, ["match-0", "match-0-next"], "a match over a page break is in focus on both pages");
 
   assert.equal(stepFocus(1, 1, 2), 0, "stepping past the last goes to the first");
   assert.equal(stepFocus(0, -1, 2), 1, "stepping before the first goes to the last");

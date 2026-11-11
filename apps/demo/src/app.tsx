@@ -172,7 +172,7 @@ export function App() {
 
   const quoteFocus = activeQuote ? markIds(shownQuoteMarks, activeQuote.occurrence) : [];
   const hiddenFocus = markIds(hiding.marks, activeHidden);
-  const focusedMarkId = lastActed === "hidden" && hiddenFocus.length > 0 ? hiddenFocus : lastActed === "quote" && quoteFocus.length > 0 ? quoteFocus : searching.focusedMarkId;
+  const focusedMarkId = lastActed === "hidden" && hiddenFocus.length > 0 ? hiddenFocus : lastActed === "quote" && quoteFocus.length > 0 ? quoteFocus : searching.focusedMarkIds;
 
   const showHidden = useCallback((order: number) => {
     setLastActed("hidden");

@@ -47,7 +47,7 @@ const PAGES = [page(0, "The hourly rate applies"), page(1, "Nothing here"), page
 test("a search has what its quote finds in the very render that gives it the quote", async () => {
   const document = await opened(PAGES);
   const search = firstRender(() => useSearch(document, "hourly rate"));
-  assert.deepEqual([search.quote, search.matches.map((match) => match.page), search.focused, search.focusedMarkId, search.isPartial], ["hourly rate", [0, 2], 0, "match-0", false]);
+  assert.deepEqual([search.quote, search.matches.map((match) => match.page), search.focused, search.focusedMarkIds, search.isPartial], ["hourly rate", [0, 2], 0, ["match-0"], false]);
   assert.equal(search.marks.length, 2);
   assert.deepEqual([typeof search.next, typeof search.previous, typeof search.focus], ["function", "function", "function"]);
   document.close();

@@ -60,7 +60,6 @@ use depends on.
   zooms with a CSS transform, rotates a page, or gives pages different zooms is not supported.
 - **Only Chromium has been tried.** Firefox and Safari have not.
 - **A letter that lies across two tiles can sit one pixel apart in each.** It has not been seen on screen.
-- **When a match that runs over a page break is in focus, only its part on the first page is drawn as focused.**
 
 ## The server
 

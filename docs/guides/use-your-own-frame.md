@@ -84,7 +84,7 @@ const search = new Search(document);
 search.subscribe(() => {
   const found = search.get();
   marks.setLayer("marks", found.marks);
-  marks.focusMark(found.focusedMarkId, { reveal: true });
+  marks.focusMark(found.focusedMarkIds, { reveal: true });
 });
 search.set("hourly rate");
 ```

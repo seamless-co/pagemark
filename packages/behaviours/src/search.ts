@@ -11,7 +11,8 @@ export type QuoteSearch = {
   marks: MatchMark[];
   /** NOTE: which match is in focus, counted from 0, or -1 when there is none. */
   focused: number;
-  focusedMarkId: string | null;
+  /** NOTE: the ids of every mark of the match in focus: two for a match that runs over a page break, none when there is no match. */
+  focusedMarkIds: string[];
 };
 
 /** NOTE: every place a quote occurs, as marks, with the one in focus held inside the range of what was found. */
@@ -19,12 +20,7 @@ export function quoteSearch(pages: ReadonlyArray<PageReading>, quote: string, fo
   const matches = findQuote(pages, quote);
   const marks = matchMarks(matches, SEARCH_MARKS);
   const focused = matches.length === 0 ? -1 : Math.min(Math.max(focusIndex, 0), matches.length - 1);
-  return { matches, marks, focused, focusedMarkId: focusId(marks, focused) };
-}
-
-/** NOTE: the id of the mark of the match in focus, read from the marks, so no second place has to know how a mark is named. */
-function focusId(marks: ReadonlyArray<MatchMark>, focused: number): string | null {
-  return markIds(marks, focused)[0] ?? null;
+  return { matches, marks, focused, focusedMarkIds: markIds(marks, focused) };
 }
 
 /** NOTE: the next or previous match, going round from the last to the first. */
@@ -39,7 +35,7 @@ export type SearchState = QuoteSearch & {
   isPartial: boolean;
 };
 
-const NO_SEARCH: SearchState = { quote: "", matches: [], marks: [], focused: -1, focusedMarkId: null, isPartial: false };
+const NO_SEARCH: SearchState = { quote: "", matches: [], marks: [], focused: -1, focusedMarkIds: [], isPartial: false };
 
 /**
  * NOTE: looks for a quote in a document and steps through the places it occurs. What is found in the words already
@@ -75,7 +71,7 @@ export class Search extends Behaviour<SearchState, string> {
   readonly focus = (index: number): void => {
     const state = this.get();
     const focused = state.matches.length === 0 ? -1 : Math.min(Math.max(index, 0), state.matches.length - 1);
-    if (focused !== state.focused) this.change({ ...state, focused, focusedMarkId: focusId(state.marks, focused) });
+    if (focused !== state.focused) this.change({ ...state, focused, focusedMarkIds: markIds(state.marks, focused) });
   };
 
   /** NOTE: with no quote, new words change nothing, so the state is kept and nobody is told as a document arrives. */

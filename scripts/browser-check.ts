@@ -268,6 +268,8 @@ await check("a quote that runs over a page break is one match, marked on both pa
   assert.ok((await page.locator('.pm-page[data-page="0"] [data-mark-id="match-0"]').count()) >= 1, "its first part is on the first page");
   assert.ok((await page.locator('.pm-page[data-page="1"] [data-mark-id="match-0-next"]').count()) >= 1, "and the rest on the second");
   assert.equal(await page.locator('[data-mark-id^="match-1"]').count(), 0, "and it is one match, not two");
+  const lit = (id: string) => page.locator(`[data-mark-id="${id}"]`).evaluateAll((nodes) => nodes.length > 0 && nodes.every((node) => node.classList.contains("pm-mark-focused")));
+  assert.deepEqual([await lit("match-0"), await lit("match-0-next")], [true, true], "in focus, the match is lit on both pages");
   const [foot, first] = await boxesOf(page, ['.pm-page[data-page="0"]', '.pm-page[data-page="0"] [data-mark-id="match-0"]']);
   assert.ok(foot && first && first.y + first.height < foot.y + foot.height * 0.5, "the first part is in the page's text, not at its foot");
 });

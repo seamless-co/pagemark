@@ -27,7 +27,7 @@ In React, `useSearch` adds a mark for each match and keeps one match in focus:
 ```tsx
 const search = useSearch(document, quote);
 
-<PagemarkViewer document={document} marks={search.marks} focusedMarkId={search.focusedMarkId} />
+<PagemarkViewer document={document} marks={search.marks} focusedMarkId={search.focusedMarkIds} />
 <button onClick={search.next}>Next</button>
 ```
 

@@ -34,7 +34,7 @@ test("a search looks in the words that have arrived, says it is not done, and en
   assert.deepEqual([search.get().matches.map((match) => match.page), search.get().isPartial], [[0, 3, 4], false], "searching fetched the pages it had to look in");
   assert.deepEqual(seen.at(-1), [3, false]);
   assert.equal(search.get().marks.length, 3);
-  assert.equal(search.get().focusedMarkId, "match-0");
+  assert.deepEqual(search.get().focusedMarkIds, ["match-0"]);
   document.close();
 });
 
@@ -50,7 +50,7 @@ test("stepping through a search goes round, and a new quote starts at its first 
   search.next();
   assert.equal(search.get().focused, 0, "after the last comes the first");
   search.previous();
-  assert.deepEqual([search.get().focused, search.get().focusedMarkId], [2, "match-2"]);
+  assert.deepEqual([search.get().focused, search.get().focusedMarkIds], [2, ["match-2"]]);
   search.focus(1);
   assert.equal(search.get().focused, 1);
 
@@ -62,6 +62,18 @@ test("stepping through a search goes round, and a new quote starts at its first 
   const { next } = search;
   next();
   assert.equal(search.get().focused, 0, "a command works when handed on by itself");
+  document.close();
+});
+
+test("stepping onto a match that runs over a page break puts both its parts in focus", async () => {
+  const document = await opened([page(0, ["alpha beta", "gamma alpha"]), page(1, ["beta delta"])]);
+  const search = new Search(document);
+  search.set("alpha beta");
+  assert.deepEqual([search.get().matches.map((match) => match.continued?.page ?? null), search.get().focusedMarkIds], [[null, 1], ["match-0"]]);
+  search.next();
+  assert.deepEqual(search.get().focusedMarkIds, ["match-1", "match-1-next"]);
+  search.previous();
+  assert.deepEqual(search.get().focusedMarkIds, ["match-0"]);
   document.close();
 });
 
