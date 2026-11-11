@@ -36,7 +36,8 @@ Put a test where the code runs:
 
 - Logic in the core or a behaviour: a unit test beside the package, with a page laid out in the test.
 - Reading and HTTP: a test in `packages/server/test` against the made-up files.
-- Anything a reader sees: a check in `scripts/browser-check.ts`, which drives the demo in a browser.
+- Anything a reader sees: a check in the file of `scripts/browser-checks/` for that part of the demo, which drives
+  the demo in a browser. A new file of checks is also imported in `scripts/browser-check.ts`.
 
 ## Use the made-up files
 

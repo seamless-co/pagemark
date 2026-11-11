@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { type Browser, chromium, type Locator, type Page } from "playwright";
+
+import { type Box, findQuote, type Reading } from "../../packages/core/src/index.ts";
+
+/**
+ * NOTE: what the browser checks share: where the demo and the server are, the made-up files, how a check is added
+ * and run, and what several of them ask of a page.
+ */
+export const DEMO = process.env.PAGEMARK_DEMO ?? "http://localhost:5183";
+export const API = process.env.PAGEMARK_API ?? "http://localhost:8787";
+export const FIXTURES = path.resolve(import.meta.dirname, "../../fixtures/out");
+
+type Summary = { id: string; name: string; status: string };
+
+export async function documents(): Promise<Summary[]> {
+  return (await (await fetch(`${API}/api/documents`)).json()) as Summary[];
+}
+
+/** NOTE: uploads every made-up file the server has not read yet, and waits until all of them are read. */
+async function ensureFixtures(): Promise<Map<string, string>> {
+  const known = new Set((await documents()).map((entry) => entry.name));
+  for (const name of await readdir(FIXTURES)) {
+    if (known.has(name)) continue;
+    await fetch(`${API}/api/documents?name=${encodeURIComponent(name)}`, { method: "POST", body: await readFile(path.join(FIXTURES, name)) });
+  }
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    const all = await documents();
+    if (all.every((entry) => entry.status !== "reading")) return new Map(all.map((entry) => [entry.name, entry.id]));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error("The made-up files were not read in time.");
+}
+
+export async function reading(id: string): Promise<Reading> {
+  return (await (await fetch(`${API}/api/documents/${id}/reading`)).json()) as Reading;
+}
+
+export const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+export async function boxOf(locator: Locator): Promise<Box> {
+  const bounds = await locator.boundingBox();
+  assert.ok(bounds, "the element is on screen");
+  return bounds;
+}
+
+/** NOTE: read in one step, so a scroll or a zoom that is still settling cannot move one element between two readings. */
+export async function boxesOf(page: Page, selectors: ReadonlyArray<string>): Promise<Box[]> {
+  const found = await page.evaluate(
+    (wanted) =>
+      wanted.map((selector) => {
+        const bounds = document.querySelector(selector)?.getBoundingClientRect();
+        return bounds ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : null;
+      }),
+    [...selectors],
+  );
+  return found.map((box, index) => {
+    assert.ok(box, `${selectors[index]} is on screen`);
+    return box;
+  });
+}
+
+export function placeOnScreen(bounds: Box, pageWidth: number, place: Box): Box {
+  const zoom = bounds.width / pageWidth;
+  return { x: bounds.x + place.x * zoom, y: bounds.y + place.y * zoom, width: place.width * zoom, height: place.height * zoom };
+}
+
+/** NOTE: where a place on a page should be on screen, from the page element's own box. */
+export async function onScreen(page: Page, pageIndex: number, pageWidth: number, place: Box): Promise<Box> {
+  return placeOnScreen(await boxOf(page.locator(`.pm-page[data-page="${pageIndex}"]`)), pageWidth, place);
+}
+
+/** NOTE: whether something drawn in a viewer is inside that viewer's own pane, of which a comparison has two. */
+export async function isInPane(_page: Page, locator: Locator): Promise<boolean> {
+  const pane = await boxOf(locator.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' pm-scroll ')]").first());
+  const box = await boxOf(locator);
+  return box.x < pane.x + pane.width && box.x + box.width > pane.x && box.y < pane.y + pane.height && box.y + box.height > pane.y;
+}
+
+export async function panel(page: Page, heading: string): Promise<string> {
+  return squash(await page.locator(".panel section", { has: page.locator("h2", { hasText: heading }) }).innerText());
+}
+
+/** NOTE: a panel's text once it holds `words`, or what it holds after a wait when it never does. A panel that follows the browser's selection changes a moment after the selection does. */
+export async function panelWith(page: Page, heading: string, words: string): Promise<string> {
+  const section = page.locator(".panel section", { has: page.locator("h2", { hasText: heading }) });
+  await section.filter({ hasText: words }).waitFor({ timeout: 3000 }).catch(() => undefined);
+  return panel(page, heading);
+}
+
+export async function waitForCount(page: Page, wanted: string): Promise<void> {
+  await page.waitForFunction((text) => document.querySelector(".count")?.textContent?.trim() === text, wanted, { timeout: 15_000 });
+}
+
+export async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+}
+
+
+type Check = { name: string; run: (page: Page) => Promise<void>; device: { hasTouch?: boolean } };
+
+const checks: Check[] = [];
+
+/** NOTE: the id the server gave each made-up file, by the file's name. It is filled before the first check runs. */
+export const ids = new Map<string, string>();
+
+/** NOTE: adds a check to the run. Checks run one at a time, in the order they were added. */
+export function check(name: string, run: (page: Page) => Promise<void>, device: { hasTouch?: boolean } = {}): void {
+  checks.push({ name, run, device });
+}
+
+/** NOTE: each check has a window of its own, and fails if its page reported an error, whatever else it asserted. */
+async function passes(browser: Browser, { name, run, device }: Check): Promise<boolean> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, ...device });
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().includes("favicon")) problems.push(message.text());
+  });
+  try {
+    await run(page);
+    assert.deepEqual(problems.filter((text) => !text.includes("404")), [], "the page reported no errors");
+    console.log(`✔ ${name}`);
+    return true;
+  } catch (error) {
+    console.log(`✖ ${name}\n    ${error instanceof Error ? error.message.split("\n").slice(0, 6).join("\n    ") : String(error)}`);
+    return false;
+  } finally {
+    await context.close();
+  }
+}
+
+/** NOTE: runs the checks whose names hold `only`, or every check when it is left out, and gives how many failed. */
+export async function runChecks(only?: string): Promise<number> {
+  for (const [name, id] of await ensureFixtures()) ids.set(name, id);
+  const browser = await chromium.launch({ channel: "chromium" });
+  let failed = 0;
+  for (const each of checks) {
+    if (only && !each.name.includes(only)) continue;
+    if (!(await passes(browser, each))) failed += 1;
+  }
+  await browser.close();
+  console.log(failed === 0 ? "\nall browser checks passed" : `\n${failed} browser check(s) failed`);
+  return failed;
+}
+
+export async function open(page: Page, name: string, draw = "server"): Promise<string> {
+  const id = ids.get(name);
+  assert.ok(id, `${name} is uploaded`);
+  await page.goto(`${DEMO}/?draw=${draw}#${id}`);
+  await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
+  return id;
+}
+
+const OWN_PAGE = (index: number) => `.pm-page[data-page="${index}"]`;
+/** NOTE: a page of the demo's frame that is not pagemark's, which sets no attribute pagemark knows. */
+export const FRAME_PAGE = (index: number) => `.frame-page:nth-child(${index + 1})`;
+
+export async function assertMarkOnWords(page: Page, id: string, quote: string, pageSelector = OWN_PAGE): Promise<void> {
+  const read = await reading(id);
+  const [match] = findQuote(read.pages, quote);
+  const rect = match?.rects[0];
+  const first = read.pages[match?.page ?? 0];
+  assert.ok(match && rect && first, `"${quote}" is in the reading`);
+  const [bounds, drawn] = await boxesOf(page, [pageSelector(match.page), '[data-mark-id="match-0"]']);
+  assert.ok(bounds && drawn);
+  const wanted = placeOnScreen(bounds, first.width, rect);
+  for (const [label, a, b] of [["left", drawn.x, wanted.x], ["top", drawn.y, wanted.y], ["right", drawn.x + drawn.width, wanted.x + wanted.width], ["bottom", drawn.y + drawn.height, wanted.y + wanted.height]] as const) {
+    assert.ok(Math.abs(a - b) <= 4, `the mark's ${label} edge is ${Math.round(a)}, the words' is ${Math.round(b)}`);
+  }
+}
+
+
+/** NOTE: what a copy puts on the clipboard, read from the copy itself so no clipboard permission is needed. */
+export async function copiedText(page: Page, by?: () => Promise<void>): Promise<string> {
+  await page.evaluate(() => {
+    const held = window as unknown as { pagemarkCopied?: string };
+    held.pagemarkCopied = undefined;
+    document.addEventListener("copy", (event) => (held.pagemarkCopied = event.clipboardData?.getData("text/plain") ?? ""), { once: true });
+  });
+  const read = () => page.evaluate(() => (window as unknown as { pagemarkCopied?: string }).pagemarkCopied);
+  if (by) {
+    await by();
+  } else {
+    await page.keyboard.press("ControlOrMeta+KeyC");
+    if ((await read()) === undefined) await page.evaluate(() => document.execCommand("copy"));
+  }
+  const copied = await read();
+  assert.ok(copied !== undefined, "a copy was made");
+  return copied;
+}
+
+export const selectedText = (page: Page) => page.evaluate(() => String(document.getSelection()));

@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+
+import { lineText } from "../../packages/core/src/index.ts";
+import { assertMarkOnWords, boxOf, boxesOf, check, isInPane, onScreen, open, panel, reading, squash, waitForCount } from "./harness.ts";
+
+check("a document opens, and nothing spills past the window", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  assert.equal(await page.locator(".pm-page").count(), 4);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+  const first = (await reading(id)).pages[0];
+  assert.ok(first);
+  const fitted = `${Math.round(((await boxOf(page.locator('.pm-page[data-page="0"]'))).width / first.width) * 100)}%`;
+  await page.waitForFunction((wanted) => document.querySelector(".readout.zoom")?.textContent?.trim() === wanted, fitted, { timeout: 10_000 });
+  assert.match(squash(await page.locator(".readout").first().innerText()), /Page 1 of 4/);
+  await page.waitForSelector(".thumbs img[src]", { state: "attached", timeout: 15_000 });
+});
+
+check("search marks every place, steps through them and brings each into view", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  assert.equal(await page.locator('[data-mark-id^="match-"]').count(), 3);
+  await assertMarkOnWords(page, id, "hourly rate");
+  await page.press('input[type="search"]', "Enter");
+  await waitForCount(page, "2 of 3");
+  await page.waitForTimeout(900);
+  assert.match(squash(await page.locator(".readout").first().innerText()), /Page 2 of 4/);
+  assert.ok(await isInPane(page, page.locator(".pm-mark-focused").first()), "the focused mark is in view");
+});
+
+check("zooming keeps the place, sharpens the picture and keeps the mark on its words", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  await page.waitForTimeout(900);
+  const before = Number(await page.locator('.pm-page[data-page="0"] .pm-image').getAttribute("data-scale"));
+  const zoomBefore = squash(await page.locator(".readout.zoom").innerText());
+  await page.click('button[aria-label="Zoom in"]');
+  await page.click('button[aria-label="Zoom in"]');
+  await page.waitForFunction((least) => Number(document.querySelector('.pm-page[data-page="0"] .pm-image')?.getAttribute("data-scale")) > least, before, { timeout: 15_000 });
+  assert.notEqual(squash(await page.locator(".readout.zoom").innerText()), zoomBefore);
+  assert.ok(await isInPane(page, page.locator(".pm-mark-focused").first()), "the focused mark stayed in view");
+  await assertMarkOnWords(page, id, "hourly rate");
+  await page.click("text=Fit width");
+  await page.waitForTimeout(300);
+  assert.equal(squash(await page.locator(".readout.zoom").innerText()), zoomBefore);
+});
+
+check("a window made wider sharpens the page it fits, though nothing scrolled and no page came or went", async (page) => {
+  await page.setViewportSize({ width: 820, height: 700 });
+  await open(page, "invoice-digital.pdf");
+  await page.waitForTimeout(1200);
+  const before = Number(await page.locator('.pm-page[data-page="0"] .pm-image').getAttribute("data-scale"));
+  const widthBefore = (await boxOf(page.locator('.pm-page[data-page="0"]'))).width;
+  await page.setViewportSize({ width: 1900, height: 1000 });
+  await page.waitForFunction(
+    (least) => Number(document.querySelector('.pm-page[data-page="0"] .pm-image')?.getAttribute("data-scale")) > least || document.querySelector(".pm-tile") !== null,
+    before,
+    { timeout: 15_000 },
+  );
+  assert.ok((await boxOf(page.locator('.pm-page[data-page="0"]'))).width > widthBefore * 1.5, "the page grew to fit the wider window");
+});
+
+check("hovering a line of a scanned page shows what OCR read there", async (page) => {
+  const id = await open(page, "agreement-scan.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const line = first?.lines[4];
+  assert.ok(first && line);
+  await page.waitForTimeout(600);
+  const at = await onScreen(page, 0, first.width, line.box);
+  await page.mouse.move(at.x + at.width / 3, at.y + at.height / 2);
+  await page.waitForTimeout(400);
+  const shown = await panel(page, "Under the pointer");
+  assert.ok(shown.includes(squash(lineText(first, 4))), `the panel shows the line: ${shown}`);
+  assert.match(shown, /OCR \(no text layer\)/);
+  assert.equal(await page.locator(".pm-mark-hover").count(), 1);
+});
+
+check("words a reader cannot see are listed, marked where they sit, and brought into view", async (page) => {
+  await open(page, "resume-hidden.pdf");
+  await page.waitForSelector(".runs li button");
+  assert.equal(await page.locator(".runs li button").count(), 6);
+  const listed = await panel(page, "Hidden words");
+  assert.match(listed, /19 words a reader cannot see/);
+  assert.match(listed, /kubernetes rust golang leadership/);
+  assert.match(listed, /too small to read/);
+  assert.equal(await page.locator(".pm-mark-hidden").count(), 6);
+  assert.equal(await page.locator(".pm-mark-focused").count(), 0, "nothing is in focus until one is asked for");
+  await page.click(".runs li:nth-child(4) button");
+  await page.waitForTimeout(700);
+  const focused = page.locator(".pm-mark-hidden.pm-mark-focused");
+  assert.equal(await focused.count(), 1);
+  assert.ok(await isInPane(page, focused.first()), "the hidden words asked for are in view");
+});
+
+check("a scan that carries an earlier OCR's words says so under the pointer", async (page) => {
+  const id = await open(page, "agreement-scan-layer.pdf");
+  const read = await reading(id);
+  const first = read.pages[0];
+  const line = first?.lines[4];
+  assert.ok(first && line);
+  assert.equal(first.source, "layer");
+  await page.waitForTimeout(600);
+  const at = await onScreen(page, 0, first.width, line.box);
+  await page.mouse.move(at.x + at.width / 3, at.y + at.height / 2);
+  await page.waitForTimeout(400);
+  assert.match(await panel(page, "Under the pointer"), /Text layer \(written by an earlier OCR\)/);
+  assert.equal(await page.locator(".runs li button").count(), 0, "and none of its words are hidden");
+});
+
+check("a quote that runs over a page break is one match, marked on both pages", async (page) => {
+  await open(page, "report-page-breaks.pdf");
+  await page.fill('input[type="search"]', "recurring contracts grew by eleven percent over the previous quarter");
+  await waitForCount(page, "1 of 1");
+  assert.ok((await page.locator('.pm-page[data-page="0"] [data-mark-id="match-0"]').count()) >= 1, "its first part is on the first page");
+  assert.ok((await page.locator('.pm-page[data-page="1"] [data-mark-id="match-0-next"]').count()) >= 1, "and the rest on the second");
+  assert.equal(await page.locator('[data-mark-id^="match-1"]').count(), 0, "and it is one match, not two");
+  const lit = (id: string) => page.locator(`[data-mark-id="${id}"]`).evaluateAll((nodes) => nodes.length > 0 && nodes.every((node) => node.classList.contains("pm-mark-focused")));
+  assert.deepEqual([await lit("match-0"), await lit("match-0-next")], [true, true], "in focus, the match is lit on both pages");
+  const [foot, first] = await boxesOf(page, ['.pm-page[data-page="0"]', '.pm-page[data-page="0"] [data-mark-id="match-0"]']);
+  assert.ok(foot && first && first.y + first.height < foot.y + foot.height * 0.5, "the first part is in the page's text, not at its foot");
+});
