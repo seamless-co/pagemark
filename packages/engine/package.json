@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./isolated": "./src/isolated.ts"
+    "./isolated": "./src/isolated.ts",
+    "./remote": "./src/remote.ts"
   },
   "dependencies": {
     "@hyzyla/pdfium": "3.0.0",

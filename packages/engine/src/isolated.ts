@@ -2,7 +2,8 @@ import { Worker } from "node:worker_threads";
 
 import { EngineStopped, type OpenPdf, type PdfEngine } from "pagemark-reader";
 
-import type { Ask, Reply } from "./isolated-messages.ts";
+import type { EngineThread } from "./engine-thread.ts";
+import { nodePort, remote, transfer } from "./remote.ts";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -12,8 +13,6 @@ export type IsolatedOptions = {
   /** NOTE: the script the engine's thread runs. Only tests replace it, to stand in for an engine that hangs or dies. */
   worker?: URL;
 };
-
-type Waiting = { id: number; resolve(value: unknown): void; reject(error: Error): void; timer: NodeJS.Timeout };
 
 /**
  * NOTE: the same engine, in a thread of its own for each open file. PDFium's calls block until they finish and cannot
@@ -28,50 +27,32 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
 
   return async (data) => {
     const worker = new Worker(script);
+    const engine = remote<EngineThread>(nodePort(worker));
     let stopped: EngineStopped | null = null;
-    let current: Waiting | null = null;
     let turn: Promise<unknown> = Promise.resolve();
-    let nextId = 0;
 
+    /** NOTE: stopping refuses whoever is waiting on the engine with the reason, and whoever asks after. */
     const stop = (reason: EngineStopped) => {
       if (stopped) return;
       stopped = reason;
-      if (current) {
-        clearTimeout(current.timer);
-        current.reject(reason);
-        current = null;
-      }
+      engine.stop(reason);
       void worker.terminate();
     };
 
-    /**
-     * WARNING: other things arrive on this channel besides answers; Node reports the files a thread imports here when
-     * the program runs under `node --watch`. Only the reply that carries the id of the call in hand is an answer.
-     */
-    worker.on("message", (reply: Partial<Reply> | null) => {
-      if (!current || typeof reply !== "object" || reply === null || reply.id !== current.id) return;
-      const { resolve, reject, timer } = current;
-      current = null;
-      clearTimeout(timer);
-      if ("error" in reply && typeof reply.error === "string") reject(new Error(reply.error));
-      else resolve("value" in reply ? reply.value : undefined);
-    });
     worker.on("error", (error: unknown) => stop(new EngineStopped(`The PDF engine stopped: ${error instanceof Error ? error.message : String(error)}`)));
     worker.on("exit", () => stop(new EngineStopped("The PDF engine stopped before it answered.")));
 
     /** INVARIANT: one call is with the engine at a time, so the time limit measures that call alone and never its wait behind others. */
-    const ask = <T>(message: Ask, what: string, transfer: ArrayBuffer[] = []): Promise<T> => {
-      const send = () =>
-        new Promise<T>((resolve, reject) => {
-          if (stopped) {
-            reject(stopped);
-            return;
-          }
-          const timer = setTimeout(() => stop(new EngineStopped(`The PDF engine took longer than ${timeoutMs / 1000} seconds on ${what} and was stopped.`)), timeoutMs);
-          nextId += 1;
-          current = { id: nextId, resolve: resolve as (value: unknown) => void, reject, timer };
-          worker.postMessage({ ...message, id: nextId }, transfer);
-        });
+    const inTurn = <T>(what: string, ask: () => Promise<T>): Promise<T> => {
+      const send = async () => {
+        if (stopped) throw stopped;
+        const timer = setTimeout(() => stop(new EngineStopped(`The PDF engine took longer than ${timeoutMs / 1000} seconds on ${what} and was stopped.`)), timeoutMs);
+        try {
+          return await ask();
+        } finally {
+          clearTimeout(timer);
+        }
+      };
       const answer = turn.then(send);
       turn = answer.catch(() => undefined);
       return answer;
@@ -89,7 +70,7 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     const copy = new Uint8Array(data);
     let pageCount: number;
     try {
-      ({ pageCount } = await ask<{ pageCount: number }>({ kind: "open", data: copy }, "opening the file", [copy.buffer]));
+      ({ pageCount } = await inTurn("opening the file", () => engine.call.open(transfer(copy, [copy.buffer]))));
     } catch (error) {
       await close();
       throw error;
@@ -98,9 +79,9 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     const page = (index: number) => `page ${index + 1}`;
     const pdf: OpenPdf = {
       pageCount,
-      pageSize: (index) => ask({ kind: "size", index }, page(index)),
-      readPage: (index) => ask({ kind: "read", index }, page(index)),
-      drawPage: (index, scale, part) => ask({ kind: "draw", index, scale, part }, page(index)),
+      pageSize: (index) => inTurn(page(index), () => engine.call.pageSize(index)),
+      readPage: (index) => inTurn(page(index), () => engine.call.readPage(index)),
+      drawPage: (index, scale, part) => inTurn(page(index), () => engine.call.drawPage(index, scale, part)),
       close,
     };
     return pdf;

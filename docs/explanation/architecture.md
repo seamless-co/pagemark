@@ -96,6 +96,20 @@ else in the same thread. The server therefore opens each file in a worker thread
 only that document fails. The browser engine runs in a web worker for the same reason, so the page stays responsive
 while a page is drawn.
 
+Both threads are reached the same way, through `pagemark-engine/remote`. The engine's thread serves one object, and
+the caller's thread holds a remote of it: an object with the same methods, each of which sends its call across and
+answers with what comes back. Neither side writes a message by hand, so a new method is added to the object and to
+its type and nowhere else. The rules of each side stay beside it and out of the remote: the server's one call at a
+time and its time limit, and the browser's dropping of a page nobody wants any more.
+
+| | Serves | Holds the remote |
+|---|---|---|
+| On the server | `isolated-worker.ts`: open a file, then a page's size, its characters, its picture | `isolated.ts` |
+| In the browser | `worker.ts`: open a file, then a page's picture ready to show, and its words read and judged | `local-pdf.ts` |
+
+Memory that is large is handed over, not copied: the file's bytes going in, and on the server a page's pixels coming
+out.
+
 ## One package for other projects
 
 The packages that run in a browser are also built into a single package, `pagemark`, with a path for each part.

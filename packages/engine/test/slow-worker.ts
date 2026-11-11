@@ -1,16 +1,14 @@
 import { parentPort } from "node:worker_threads";
 
-import type { Call } from "../src/isolated-messages.ts";
+import { nodePort, serve } from "../src/remote.ts";
 
 const PAGE_MS = 60;
 
-/** NOTE: stands in for an engine whose every page takes a while, but always finishes. */
-parentPort?.on("message", (call: Call) => {
-  if (call.kind === "open") {
-    parentPort?.postMessage({ id: call.id, value: { pageCount: 9 } });
-    return;
-  }
+const page = () => {
   const until = performance.now() + PAGE_MS;
   while (performance.now() < until);
-  parentPort?.postMessage({ id: call.id, value: { width: 1, height: 1, chars: [] } });
-});
+  return { width: 1, height: 1, chars: [] };
+};
+
+/** NOTE: stands in for an engine whose every page takes a while, but always finishes. */
+if (parentPort) serve(nodePort(parentPort), { open: () => ({ pageCount: 9 }), pageSize: page, readPage: page, drawPage: page });

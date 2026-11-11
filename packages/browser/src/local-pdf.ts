@@ -1,14 +1,9 @@
 import type { Box, PageReading, Reading } from "pagemark-core";
+import { remote, transfer, webPort } from "pagemark-engine/remote";
 
-import type { Answer, Request, Result } from "./messages.ts";
+import type { LocalPageRead, WorkerEngine } from "./worker-engine.ts";
 
-export type LocalPageRead = {
-  /** NOTE: the page's words from its own text layer, hidden words flagged. Not trusted, it has no words and `unread` says why. */
-  reading: PageReading;
-  /** NOTE: false when the page's own text is missing or garbled, so its words could only come from OCR, which a browser does not have. */
-  isTrusted: boolean;
-  reason?: string;
-};
+export type { LocalPageRead } from "./worker-engine.ts";
 
 /** NOTE: a PDF opened in this browser: its pages are drawn and its text layer read here, with no server involved. */
 export type LocalPdf = {
@@ -63,28 +58,9 @@ export type OpenLocalPdfOptions = {
  */
 const MAX_PICTURE_PIXELS = 10_000_000;
 
-type Sent = Request extends infer Each ? (Each extends Request ? Omit<Each, "id"> : never) : never;
-
 export async function openLocalPdf(data: ArrayBuffer, options: OpenLocalPdfOptions): Promise<LocalPdf> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  const waiting = new Map<number, { resolve: (result: Result) => void; reject: (error: Error) => void }>();
-  let nextId = 1;
-
-  worker.onmessage = (event: MessageEvent<Answer>) => {
-    const pending = waiting.get(event.data.id);
-    if (!pending) return;
-    waiting.delete(event.data.id);
-    if (event.data.result) pending.resolve(event.data.result);
-    else pending.reject(new Error(event.data.error ?? "The engine failed."));
-  };
-
-  const ask = (request: Sent, transfer: Transferable[] = []) =>
-    new Promise<Result>((resolve, reject) => {
-      const id = nextId;
-      nextId += 1;
-      waiting.set(id, { resolve, reject });
-      worker.postMessage({ id, ...request }, transfer);
-    });
+  const engine = remote<WorkerEngine>(webPort(worker));
 
   /** NOTE: one job at a time, so a job whose page was dropped while it waited is never sent to the engine at all. */
   let line: Promise<unknown> = Promise.resolve();
@@ -97,24 +73,21 @@ export async function openLocalPdf(data: ArrayBuffer, options: OpenLocalPdfOptio
     return turn;
   };
 
-  const opened = await ask({ kind: "open", data, wasmUrl: new URL(options.wasmUrl, window.location.href).href }, [data]);
-  if (opened.kind !== "open") throw new Error("The engine answered out of turn.");
+  const pages = await engine.call.open(transfer(data, [data]), new URL(options.wasmUrl, window.location.href).href);
   const made = new Set<string>();
 
   const draw = (signal: AbortSignal | undefined, page: number, scale: number, part?: Box) =>
     inTurn(signal, async () => {
-      const drawn = await ask({ kind: "draw", page, scale, part });
-      if (drawn.kind !== "draw") throw new Error("The engine answered out of turn.");
-      const url = URL.createObjectURL(drawn.picture);
+      const url = URL.createObjectURL(await engine.call.draw(page, scale, part));
       made.add(url);
       return url;
     });
 
   return {
-    pages: opened.pages,
+    pages,
 
     imageUrl: (page, scale, signal) => {
-      const size = opened.pages[page];
+      const size = pages[page];
       const most = size ? Math.sqrt(MAX_PICTURE_PIXELS / (size.width * size.height)) : scale;
       return draw(signal, page, Math.min(scale, most));
     },
@@ -128,12 +101,7 @@ export async function openLocalPdf(data: ArrayBuffer, options: OpenLocalPdfOptio
       if (made.delete(url)) URL.revokeObjectURL(url);
     },
 
-    read: (page) =>
-      inTurn(undefined, async () => {
-        const read = await ask({ kind: "read", page });
-        if (read.kind !== "read") throw new Error("The engine answered out of turn.");
-        return { reading: read.reading, isTrusted: read.isTrusted, reason: read.reason };
-      }),
+    read: (page) => inTurn(undefined, () => engine.call.read(page)),
 
     close: () => {
       for (const url of made) URL.revokeObjectURL(url);

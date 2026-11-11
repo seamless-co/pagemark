@@ -8,7 +8,8 @@ const PACKAGE = path.join(ROOT, "dist/package");
 
 /** NOTE: what runs in a browser, and so what goes in the package. Reading with OCR, the HTTP server and the engine's own thread need Node and stay out. */
 const PARTS = ["core", "document", "reader", "engine", "browser", "viewer", "behaviours", "react"] as const;
-const BETWEEN_PARTS = new RegExp(`(["'])pagemark-(${PARTS.join("|")})\\1`, "g");
+/** NOTE: one part naming another, whole or by one of its files, as `pagemark-engine/remote`. */
+const BETWEEN_PARTS = new RegExp(`(["'])pagemark-(${PARTS.join("|")})(?:/([a-z-]+))?\\1`, "g");
 const OWN_FILE = /(["'])(\.\.?\/[^"']+)\.tsx?\1/g;
 
 const README = `# pagemark
@@ -47,7 +48,7 @@ export async function pack(): Promise<string> {
     await mkdir(to, { recursive: true });
     for (const name of await readdir(from)) {
       const text = await readFile(path.join(from, name), "utf8");
-      await writeFile(path.join(to, name), text.replace(BETWEEN_PARTS, (_, quote: string, other: string) => `${quote}../${other}/index.js${quote}`).replace(OWN_FILE, "$1$2.js$1"));
+      await writeFile(path.join(to, name), text.replace(BETWEEN_PARTS, (_, quote: string, other: string, file?: string) => `${quote}../${other}/${file ?? "index"}.js${quote}`).replace(OWN_FILE, "$1$2.js$1"));
     }
   }
   await cp(path.join(ROOT, "packages/viewer/src/viewer.css"), path.join(PACKAGE, "viewer/viewer.css"));
