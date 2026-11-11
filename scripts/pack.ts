@@ -20,7 +20,7 @@ part does.
 \`\`\`ts
 import { findQuote } from "pagemark/core";
 import { browserSource } from "pagemark/browser";
-import { PagemarkViewer, useReading, useSource } from "pagemark/react";
+import { PagemarkViewer, useDocument } from "pagemark/react";
 import "pagemark/viewer.css";
 \`\`\`
 
