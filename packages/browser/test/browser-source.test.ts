@@ -12,17 +12,22 @@ function page(index: number, text: string): PageReading {
   return { index, width: 612, height: 792, source: "layer", text, words: [], lines: [] };
 }
 
-function fakePdf(): LocalPdf & { calls: string[] } {
+function fakePdf(pageCount = 2): LocalPdf & { calls: string[]; reads: number[] } {
   const calls: string[] = [];
+  const reads: number[] = [];
   return {
     calls,
-    pages: [{ width: 612, height: 792 }, { width: 612, height: 792 }],
+    reads,
+    pages: Array.from({ length: pageCount }, () => ({ width: 612, height: 792 })),
     imageUrl: async (index, scale) => `blob:page-${index}@${scale}`,
     tileUrl: async (index, scale, box) => `blob:tile-${index}@${scale}/${box.x},${box.y}`,
     releaseImage: (url) => {
       calls.push(`release ${url}`);
     },
-    read: async (index) => ({ reading: page(index, `page ${index}`), isTrusted: true }),
+    read: async (index) => {
+      reads.push(index);
+      return { reading: page(index, `page ${index}`), isTrusted: true };
+    },
     close: () => {
       calls.push("close");
     },
@@ -70,4 +75,29 @@ test("a source closed while its file opens closes the file once it has opened", 
   await asked;
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(pdf.calls, ["close"]);
+});
+
+test("a browser source gives its pages' sizes at once, and reads a page only for its words", async () => {
+  const pdf = fakePdf(3);
+  const source = sourceFrom(async () => pdf, { id: "letter", name: "letter.pdf" });
+  const outline = await source.outline();
+  assert.deepEqual([outline.id, outline.name, outline.kind, outline.status, outline.pageCount], ["letter", "letter.pdf", "pdf", "ready", 3]);
+  assert.deepEqual(
+    outline.pages.map(({ index, width, height, text }) => [index, width, height, text]),
+    [
+      [0, 612, 792, ""],
+      [1, 612, 792, ""],
+      [2, 612, 792, ""],
+    ],
+  );
+  assert.deepEqual(pdf.reads, [], "no page is read for its size");
+  assert.deepEqual((await source.pages(1, 5)).map((each) => each.text), ["page 1", "page 2"]);
+  assert.deepEqual(pdf.reads, [1, 2], "the pages asked for are read, and none past the last");
+  assert.deepEqual(await source.pages(3, 2), [], "past the last page there is nothing to read");
+});
+
+test("a browser source needs no id or name", async () => {
+  const outline = await sourceFrom(async () => fakePdf(1)).outline();
+  assert.ok(outline.id.length > 0 && outline.name.length > 0);
+  assert.equal((await sourceFrom(async () => fakePdf(1), { name: "kept.pdf" }).outline()).name, "kept.pdf");
 });

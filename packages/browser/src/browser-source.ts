@@ -1,6 +1,9 @@
+import type { Reading } from "pagemark-core";
 import type { DocumentSource } from "pagemark-document";
 
-import { type LocalPdf, localReading, openLocalPdf, type OpenLocalPdfOptions } from "./local-pdf.ts";
+import { type LocalPdf, openLocalPdf, type OpenLocalPdfOptions } from "./local-pdf.ts";
+
+const UNNAMED = { id: "local", name: "document.pdf" };
 
 /** NOTE: a PDF as a browser has it: a file a reader chose, one fetched, or its bytes. */
 export type BrowserFile = Blob | ArrayBuffer | Uint8Array;
@@ -14,8 +17,10 @@ export type BrowserSourceOptions = OpenLocalPdfOptions & {
 /**
  * NOTE: a source over a PDF that is opened when first asked for anything, and once. Whoever opens it is given, so
  * the source can be tried with no engine.
+ * NOTE: its outline has every page's size and no words, since the sizes are known as soon as the file is open and
+ * a page is read only when its words are asked for.
  */
-export function sourceFrom(open: () => Promise<LocalPdf>, document: { id?: string; name?: string }): DocumentSource {
+export function sourceFrom(open: () => Promise<LocalPdf>, document: { id?: string; name?: string } = {}): DocumentSource {
   let opening: Promise<LocalPdf> | null = null;
   let pdf: LocalPdf | null = null;
   let isClosed = false;
@@ -28,11 +33,25 @@ export function sourceFrom(open: () => Promise<LocalPdf>, document: { id?: strin
     });
     return opening;
   };
-  const words = () => opened().then((made) => localReading(made, document));
 
   return {
-    outline: () => words().then((reading) => reading.outline()),
-    pages: (from, count) => words().then((reading) => reading.pages(from, count)),
+    outline: () =>
+      opened().then(
+        (made): Reading => ({
+          ...UNNAMED,
+          ...document,
+          kind: "pdf",
+          status: "ready",
+          pageCount: made.pages.length,
+          pagesRead: made.pages.length,
+          pages: made.pages.map((size, index) => ({ index, ...size, source: "layer", text: "", words: [], lines: [] })),
+        }),
+      ),
+    pages: (from, count) =>
+      opened().then((made) => {
+        const wanted = Array.from({ length: Math.max(0, Math.min(count, made.pages.length - from)) }, (_, order) => from + order);
+        return Promise.all(wanted.map((index) => made.read(index).then((answer) => answer.reading)));
+      }),
     pageImage: (page, scale, signal) => opened().then((made) => made.imageUrl(page, scale, signal)),
     tile: (page, scale, box, signal) => opened().then((made) => made.tileUrl(page, scale, box, signal)),
     release: (url) => pdf?.releaseImage(url),
