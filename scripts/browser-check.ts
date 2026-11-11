@@ -385,6 +385,19 @@ await check("with no server, a scan says it could not be read instead of showing
   await waitForCount(page, "Not found");
 });
 
+await check("with no server, a file that cannot be opened says why and leaves no engine running", async (page) => {
+  await page.goto(`${DEMO}/local.html`);
+  await page.setInputFiles('input[type="file"]', { name: "not-a-pdf.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 and then nothing a PDF has") });
+  await page.waitForSelector(".error", { timeout: 30_000 });
+  assert.match(squash(await page.locator(".error").innerText()), /could not open/i);
+  await page.waitForTimeout(300);
+  assert.equal(page.workers().length, 0, "the thread the engine was started in is gone");
+
+  await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "agreement-digital.pdf"));
+  await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
+  assert.equal(page.workers().length, 1, "a file that opens keeps its engine");
+});
+
 await check("with no server, a quote over a page break and a scan's earlier OCR are handled as on the server", async (page) => {
   await page.goto(`${DEMO}/local.html`);
   await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "letter-page-breaks.pdf"));

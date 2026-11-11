@@ -73,7 +73,11 @@ export async function openLocalPdf(data: ArrayBuffer, options: OpenLocalPdfOptio
     return turn;
   };
 
-  const pages = await engine.call.open(transfer(data, [data]), new URL(options.wasmUrl, window.location.href).href);
+  /** NOTE: a file that cannot be opened leaves no thread behind it. */
+  const pages = await engine.call.open(transfer(data, [data]), new URL(options.wasmUrl, window.location.href).href).catch((error: unknown) => {
+    worker.terminate();
+    throw error;
+  });
   const made = new Set<string>();
 
   const draw = (signal: AbortSignal | undefined, page: number, scale: number, part?: Box) =>
