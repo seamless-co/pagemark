@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { PageReading } from "pagemark-core";
 import { openDocument, type PagemarkDocument, readingSource } from "pagemark-document";
 
-import { BoxSelection, HiddenWords, LineHover, Search, WordSelection } from "../src/index.ts";
+import { BoxSelection, HiddenWords, LineHover, ParagraphComparison, Search, WordComparison, WordSelection } from "../src/index.ts";
 import { middleOf, page } from "./pages.ts";
 
 const later = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -231,4 +231,144 @@ test("words a reader cannot see are gathered from every page as its words arrive
   assert.deepEqual([hidden.get().runs.map((run) => run.page), hidden.get().count], [[0, 2], 3]);
   assert.deepEqual(hidden.get().marks.map((mark) => [mark.id, mark.tone]), [["hidden-0", "hidden"], ["hidden-1", "hidden"]]);
   document.close();
+});
+
+const EARLIER = [page(0, ["Alpha beta gamma", "Delta epsilon"]), page(1, ["Second page stays"]), page(2, ["Third page old words"])];
+const LATER = [page(0, ["Alpha beta gamma", "Delta zeta"]), page(1, ["Second page stays"]), page(2, ["Third page new words here"])];
+
+test("a comparison waits for every word of both documents, and fetches them once someone listens", async () => {
+  const [before, after] = [await opened(EARLIER, 1), await opened(LATER, 1)];
+  const comparison = new WordComparison(before, after);
+  assert.deepEqual([comparison.get().changes.length, comparison.get().isPartial], [0, true], "no difference is told while words are still to come");
+  assert.deepEqual([before.get().pagesLoaded, after.get().pagesLoaded], [1, 1], "asking for its state fetched nothing");
+
+  const seen: Array<[number, boolean]> = [];
+  comparison.subscribe(() => seen.push([comparison.get().changes.length, comparison.get().isPartial]));
+  await later();
+  assert.deepEqual([before.get().pagesLoaded, after.get().pagesLoaded], [3, 3], "listening fetched the rest of both");
+  assert.deepEqual(seen.at(-1), [2, false]);
+  assert.ok(seen.every(([changes, isPartial]) => isPartial === (changes === 0)), "it never told of changes it could not yet be sure of");
+
+  const state = comparison.get();
+  assert.deepEqual(
+    state.changes.map((change) => [change.kind, change.beforeText, change.afterText]),
+    [
+      ["changed", "epsilon", "zeta"],
+      ["changed", "old words", "new words here"],
+    ],
+  );
+  assert.deepEqual(
+    [state.marksBefore.map((mark) => [mark.id, mark.page, mark.tone]), state.marksAfter.map((mark) => [mark.id, mark.page, mark.tone])],
+    [
+      [
+        ["change-0-0", 0, "removed"],
+        ["change-1-0", 2, "removed"],
+      ],
+      [
+        ["change-0-0", 0, "added"],
+        ["change-1-0", 2, "added"],
+      ],
+    ],
+  );
+  assert.equal(state.marksAfter[1]?.of.change, state.changes[1], "each mark carries its change");
+  assert.deepEqual([state.focused, state.focusedBefore, state.focusedAfter], [0, ["change-0-0"], ["change-0-0"]], "the first change is the one in hand");
+  before.close();
+  after.close();
+});
+
+test("stepping through the changes goes round, and the change in hand is named on both sides", async () => {
+  const [before, after] = [await opened(EARLIER), await opened(LATER)];
+  const comparison = new WordComparison(before, after);
+  let told = 0;
+  comparison.subscribe(() => told++);
+  assert.equal(comparison.get().changes.length, 2, "with every word already here there is nothing to wait for");
+
+  comparison.next();
+  assert.deepEqual([comparison.get().focused, comparison.get().focusedBefore, comparison.get().focusedAfter], [1, ["change-1-0"], ["change-1-0"]]);
+  comparison.next();
+  assert.equal(comparison.get().focused, 0, "after the last comes the first");
+  comparison.previous();
+  assert.equal(comparison.get().focused, 1);
+  comparison.focus(9);
+  assert.equal(comparison.get().focused, 1, "a change past the end is held at the last");
+  const before4 = told;
+  const same = comparison.get();
+  comparison.focus(1);
+  assert.deepEqual([comparison.get() === same, told], [true, before4], "the same change again changes nothing and tells nobody");
+  const { changes, marksAfter } = comparison.get();
+  comparison.focus(0);
+  assert.deepEqual([comparison.get().changes === changes, comparison.get().marksAfter === marksAfter], [true, true], "taking another change in hand compares nothing again");
+  before.close();
+  after.close();
+});
+
+test("changes are told by paragraph by the comparison made for it", async () => {
+  const [before, after] = [await opened(EARLIER), await opened(LATER)];
+  const comparison = new ParagraphComparison(before, after);
+  const state = comparison.get();
+  assert.deepEqual(
+    state.changes.map((change) => [change.kind, change.before.text, change.after.text]),
+    [
+      ["changed", "Alpha beta gamma Delta epsilon", "Alpha beta gamma Delta zeta"],
+      ["changed", "Third page old words", "Third page new words here"],
+    ],
+  );
+  assert.deepEqual(
+    state.marksAfter.map((mark) => [mark.id, mark.of.kind, mark.of.order, mark.of.side]),
+    [
+      ["paragraph-0-0", "paragraph", 0, "after"],
+      ["paragraph-1-2", "paragraph", 1, "after"],
+    ],
+  );
+  comparison.next();
+  assert.deepEqual([comparison.get().focusedBefore, comparison.get().focusedAfter], [["paragraph-1-2"], ["paragraph-1-2"]]);
+  before.close();
+  after.close();
+});
+
+test("a comparison waits for whichever version is still arriving, the earlier or the later", async () => {
+  for (const [earlierBatch, laterBatch] of [
+    [10, 1],
+    [1, 10],
+  ] as const) {
+    const [before, after] = [await opened(EARLIER, earlierBatch), await opened(LATER, laterBatch)];
+    assert.deepEqual([before.isComplete, after.isComplete], [earlierBatch === 10, laterBatch === 10]);
+    const state = new WordComparison(before, after).get();
+    assert.deepEqual([state.changes, state.isPartial], [[], true], "a page still to come is not told as a page taken out");
+    before.close();
+    after.close();
+  }
+});
+
+test("a change that only one version has is named on that side alone", async () => {
+  const [before, after] = [await opened([page(0, ["Kept line"])]), await opened([page(0, ["Kept line", "Added line"])])];
+  const state = new WordComparison(before, after).get();
+  assert.deepEqual([state.changes.map((change) => change.kind), state.marksBefore, state.focusedBefore, state.focusedAfter], [["added"], [], [], ["change-0-0"]]);
+  before.close();
+  after.close();
+});
+
+test("with a version missing, a comparison has nothing, waits for nothing, and takes every command", async () => {
+  const only = await opened(LATER, 1);
+  for (const comparison of [new WordComparison(null, only), new ParagraphComparison(only, null), new WordComparison(null, null)]) {
+    comparison.subscribe(() => undefined);
+    comparison.next();
+    comparison.previous();
+    comparison.focus(3);
+    assert.deepEqual([comparison.get().changes, comparison.get().marksBefore, comparison.get().focused, comparison.get().focusedAfter, comparison.get().isPartial], [[], [], -1, [], false]);
+  }
+  await later();
+  assert.equal(only.get().pagesLoaded, 1, "a comparison that cannot be made fetches nothing");
+  only.close();
+});
+
+test("two versions that read the same have no change, and say so once every word is here", async () => {
+  const [before, after] = [await opened(LATER, 1), await opened(LATER, 1)];
+  const comparison = new WordComparison(before, after);
+  comparison.subscribe(() => undefined);
+  assert.equal(comparison.get().isPartial, true);
+  await later();
+  assert.deepEqual([comparison.get().changes, comparison.get().focused, comparison.get().isPartial], [[], -1, false]);
+  before.close();
+  after.close();
 });

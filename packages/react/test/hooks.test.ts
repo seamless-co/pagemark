@@ -6,7 +6,7 @@ import { openDocument, type PagemarkDocument, readingSource } from "pagemark-doc
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
-import { useBoxSelection, useHiddenWords, useLineHover, useSearch, useWordSelection } from "../src/hooks.ts";
+import { useBoxSelection, useComparison, useHiddenWords, useLineHover, useParagraphComparison, useSearch, useWordSelection } from "../src/hooks.ts";
 
 /** NOTE: a page of one line, its words laid side by side. */
 function page(index: number, line: string, hidden: ReadonlyArray<number> = []): PageReading {
@@ -76,4 +76,17 @@ test("with no document every hook has nothing, and its commands can still be cal
   firstRender(() => useWordSelection(null)).clear();
   firstRender(() => useBoxSelection(null)).clear();
   assert.equal(firstRender(() => useHiddenWords(null)).count, 0);
+});
+
+test("a comparison's hooks give the changes, the marks of each side, the change in hand and its commands", async () => {
+  const before = await opened([page(0, "The hourly rate applies"), page(1, "Nothing here")]);
+  const after = await opened([page(0, "The daily rate applies"), page(1, "Nothing here")]);
+  const words = firstRender(() => useComparison(before, after));
+  assert.deepEqual([words.changes.map((change) => [change.beforeText, change.afterText]), words.isPartial, words.focused, words.focusedAfter], [[["hourly", "daily"]], false, 0, ["change-0-0"]]);
+  assert.deepEqual([typeof words.next, typeof words.previous, typeof words.focus], ["function", "function", "function"]);
+  const paragraphs = firstRender(() => useParagraphComparison(before, after));
+  assert.deepEqual([paragraphs.changes.length, paragraphs.marksBefore[0]?.of.kind, paragraphs.focusedBefore], [1, "paragraph", ["paragraph-0-0"]]);
+  assert.deepEqual(firstRender(() => useParagraphComparison(null, after)).changes, []);
+  before.close();
+  after.close();
 });

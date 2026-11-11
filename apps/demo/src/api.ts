@@ -1,4 +1,4 @@
-import type { DocumentSummary, Reading } from "pagemark-core";
+import type { DocumentSummary } from "pagemark-core";
 
 async function json<T>(response: Response): Promise<T> {
   const body = (await response.json()) as T & { error?: string };
@@ -17,8 +17,4 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
 
 export async function uploadDocument(file: File): Promise<DocumentSummary> {
   return json(await fetch(`/api/documents?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file }));
-}
-
-export async function getReading(id: string): Promise<Reading> {
-  return json(await fetch(`${documentUrl(id)}/reading`));
 }

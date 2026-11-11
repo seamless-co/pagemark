@@ -6,24 +6,28 @@ by words instead.
 
 ## Before you start
 
-You have two documents with every page's words loaded. A comparison needs the whole of both. Open each with `all`,
-and wait for `isComplete`:
+You have the two versions open as documents:
 
 ```tsx
-const beforeDocument = useDocument(beforeId, () => serverSource(`/api/documents/${beforeId}`), { all: true });
-const afterDocument = useDocument(afterId, () => serverSource(`/api/documents/${afterId}`), { all: true });
-const before = useDocumentState(beforeDocument);
-const after = useDocumentState(afterDocument);
-const ready = before.isComplete && after.isComplete;
+const beforeDocument = useDocument(beforeId, () => serverSource(`/api/documents/${beforeId}`));
+const afterDocument = useDocument(afterId, () => serverSource(`/api/documents/${afterId}`));
 ```
 
 ## List the changes
 
-`useParagraphComparison` returns the changes, the marks for each side, and a function that says which marks belong
-to one change.
+`useParagraphComparison` makes a comparison from the two documents. It returns the changes, the marks for each side,
+the change in hand, and the commands that step through the changes.
 
 ```tsx
-const { changes, marksBefore, marksAfter, focusOf } = useParagraphComparison(ready ? before : null, ready ? after : null);
+const comparison = useParagraphComparison(beforeDocument, afterDocument);
+const { changes, focused, isPartial, next, previous, focus } = comparison;
+```
+
+A comparison needs every word of both versions, and fetches them itself. Until they are here it has no changes and
+`isPartial` is true, so show that it is reading and do not say that nothing changed:
+
+```tsx
+{isPartial ? "Reading…" : changes.length === 0 ? "No differences" : `Change ${focused + 1} of ${changes.length}`}
 ```
 
 Each change has a `kind` and two sides, `before` and `after`. Each side has:
@@ -36,7 +40,7 @@ Each change has a `kind` and two sides, `before` and `after`. Each side has:
 <ul>
   {changes.map((change, index) => (
     <li key={index}>
-      <button onClick={() => setActive(index)}>
+      <button aria-current={index === focused} onClick={() => focus(index)}>
         {change.kind}: {change.before.text} → {change.after.text}
       </button>
     </li>
@@ -63,16 +67,20 @@ const isHeadingOnly = (change: ParagraphChange) =>
   change.kind !== "changed" && [...change.before.paragraphs, ...change.after.paragraphs].every((paragraph) => paragraph.heading);
 ```
 
-Keep each change's index among all the changes, since `focusOf` and the marks are named by it.
+Keep each change's place among all the changes, since `focus` and the marks go by it.
 
 ## Mark both versions and light a change
 
-Hand each viewer its side's marks, and the ids of the change in hand as its focus.
+Hand each viewer its side's marks, and the marks of the change in hand as its focus.
 
 ```tsx
-<PagemarkViewer document={beforeDocument} marks={marksBefore} focusedMarkId={focusOf(active, "before")} />
-<PagemarkViewer document={afterDocument} marks={marksAfter} focusedMarkId={focusOf(active, "after")} />
+<PagemarkViewer document={beforeDocument} marks={comparison.marksBefore} focusedMarkId={comparison.focusedBefore} />
+<PagemarkViewer document={afterDocument} marks={comparison.marksAfter} focusedMarkId={comparison.focusedAfter} />
+<button onClick={previous}>Previous</button>
+<button onClick={next}>Next</button>
 ```
+
+`next` and `previous` go round from the last change to the first.
 
 Every run of words that differs is lit, on every page the change touches, and each viewer scrolls to the first.
 A side where no word differs still has a mark over the paragraph, in the tone `place`, or `moved` for a paragraph
@@ -84,7 +92,7 @@ the one of a paragraph change:
 ```tsx
 onPress={(_point, marks) => {
   const pressed = markOfKind(marks, "paragraph");
-  if (pressed) setActive(pressed.of.order);
+  if (pressed) focus(pressed.of.order);
 }}
 ```
 
@@ -109,8 +117,12 @@ link the zoom alone.
 
 ## Use changes by words instead
 
-`useComparison` and `compareReadings` tell each run of words that differs as its own change. Use them when you want
-fine marks and no list, or when the document has no paragraphs worth the name, such as a table.
+`useComparison` tells each run of words that differs as its own change. It takes the same two documents and returns
+the same members as `useParagraphComparison`. Use it when you want fine marks and no list, or when the document has
+no paragraphs worth the name, such as a table.
+
+With no documents and no React, `compareReadings` and `compareParagraphs` take the pages of two whole readings, as a
+backend has them:
 
 ```ts
 import { compareReadings } from "pagemark/core";

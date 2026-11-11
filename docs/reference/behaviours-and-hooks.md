@@ -6,8 +6,8 @@ an object in `pagemark/behaviours` that holds its own state, with no framework. 
 
 ## What every behaviour has
 
-A behaviour is made for one document, as in `new Search(document)`. `document` can be `null` while no document is
-open, and the behaviour then has nothing.
+A behaviour is made for one document, as in `new Search(document)`, and a comparison for two. `document` can be
+`null` while no document is open, and the behaviour then has nothing.
 
 | Member | Meaning |
 |---|---|
@@ -145,27 +145,48 @@ out what a mark is.
 pointer, of selected words and of a dragged box carry nothing. A mark of your own can carry anything in `of`, and
 `markOfKind` passes it over.
 
-## Comparison by words
+## Comparison
 
-| | |
+A comparison is one object made from two documents, the earlier version and the later.
+
+| | By words | By paragraph |
+|---|---|---|
+| Class | `WordComparison` | `ParagraphComparison` |
+| Hook | `useComparison(before, after)` | `useParagraphComparison(before, after)` |
+| A change is | A `Change`: one run of words that differs | A `ParagraphChange`: one paragraph that differs |
+| A mark stands for | `{ kind: "change", order, span, side, change }` | `{ kind: "paragraph", order, side, change }` |
+| There is one mark | For each run of words | For each page a change touches on a side |
+
+Both have the same state and commands.
+
+| State | Meaning |
 |---|---|
-| Functions | `comparisonMarks(changes, side)`, `changeNote(change, side)`, `changeSummary(change)` |
-| Hook | `useComparison(before, after)` |
-| Gives | `changes`, `marksBefore`, `marksAfter` |
+| `changes` | What changed, in reading order |
+| `marksBefore`, `marksAfter` | Each side's marks |
+| `focused` | The change in hand, counted from 0, or -1 when there is none |
+| `focusedBefore`, `focusedAfter` | The ids of the marks the change in hand has on each side, to hand a viewer as `focusedMarkId` |
+| `isPartial` | True while either version's words have not all arrived |
 
-`before` and `after` are anything that holds pages, such as a document's state. `side` is `"before"` or `"after"`.
-There is one mark for each run of words, and `of.span` says which of the change's runs it is.
-
-## Comparison by paragraph
-
-| | |
+| Command | Does |
 |---|---|
-| Functions | `paragraphMarks(changes, side)`, `paragraphNote(change, side)` |
-| Hook | `useParagraphComparison(before, after)` |
-| Gives | `changes`, `marksBefore`, `marksAfter`, and `focusOf(change, side)` |
+| `next()`, `previous()` | Takes the next or the previous change in hand, going round |
+| `focus(index)` | Takes one change in hand |
 
-There is one mark for each page a change touches on a side. `focusOf` returns the ids of one change's marks on one
-side, to hand a viewer as `focusedMarkId`. Without React, `markIds(marks, change)` gives the same.
+`before` and `after` are documents, or `null`. A comparison tells of no change until every word of both versions is
+here, since a page still to come would be told as a page taken out. It fetches what is missing once something
+subscribes to it, and `isPartial` is true while it waits. With a version missing it has nothing and waits for
+nothing.
+
+These functions hold no state and take changes you already have, as `compareReadings` and `compareParagraphs` in
+`pagemark/core` give them.
+
+| Function | Gives |
+|---|---|
+| `comparisonMarks(changes, side)`, `paragraphMarks(changes, side)` | The marks of one side. `side` is `"before"` or `"after"`. |
+| `changeNote(change, side)`, `paragraphNote(change, side)` | A short note for a tooltip, such as `Was: …` or `Moved here` |
+| `changeSummary(change)` | One line for a list of changes by words |
+
+To tell changes another way, extend `Comparison` and give it `compare(before, after)` and `marks(changes, side)`.
 
 ## Linked viewers
 

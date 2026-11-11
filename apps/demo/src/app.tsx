@@ -6,7 +6,7 @@ import { PagemarkAttachment, PagemarkViewer, useBoxSelection, useDocument, useDo
 import type { PagePoint, Viewer, ViewerDrag, ViewerMark } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { documentUrl, getReading, listDocuments, uploadDocument } from "./api.ts";
+import { documentUrl, listDocuments, uploadDocument } from "./api.ts";
 import { CompareView } from "./compare.tsx";
 
 const NO_MARKS: QuoteMark[] = [];
@@ -64,7 +64,6 @@ export function App() {
   const [viewerInstance, setViewerInstance] = useState<Viewer | null>(null);
   const [marksUnder, setMarksUnder] = useState<ReadonlyArray<ViewerMark>>([]);
   const [compareId, setCompareId] = useState<string | null>(null);
-  const [earlier, setEarlier] = useState<Reading | null>(null);
   const [isSettled, setIsSettled] = useState(false);
   const [drawMode, setDrawMode] = useState<DrawMode>(initialDrawMode);
   const viewer = useRef<Viewer | null>(null);
@@ -88,6 +87,7 @@ export function App() {
    * browser's. What kind the file is comes from the list, so the document is opened once, already drawn the right way.
    */
   const listed = documents.find((entry) => entry.id === activeId);
+  const compared = documents.find((entry) => entry.id === compareId);
   const drawnBy: DrawMode = listed?.kind === "pdf" ? drawMode : "server";
   const document = useDocument(activeId && (listed || isListed) ? `${activeId} ${drawnBy}` : null, (): DocumentSource => {
     const url = documentUrl(activeId ?? "");
@@ -98,7 +98,7 @@ export function App() {
     browser.outline().catch((problem: Error) => setError(`This browser could not draw the pages itself: ${problem.message}`));
     return splitSource({ words: server, pictures: browser });
   });
-  const { summary, pages: read, sizes, isComplete: isAllRead, error: readingError } = useDocumentState(document);
+  const { summary, pages: read, sizes, error: readingError } = useDocumentState(document);
   const reading = useMemo<Reading | null>(() => (summary ? { ...summary, pages: [...read] } : null), [summary, read]);
   const ready = reading?.status === "ready" ? reading : null;
   const words = ready ? ready.pages : NO_WORDS;
@@ -121,21 +121,6 @@ export function App() {
   useEffect(() => {
     if (status && status !== "reading") refreshDocuments();
   }, [status, refreshDocuments]);
-
-  useEffect(() => {
-    setEarlier(null);
-    if (!compareId) return undefined;
-    let isCurrent = true;
-    getReading(compareId).then(
-      (found) => {
-        if (isCurrent && found.status === "ready") setEarlier(found);
-      },
-      (problem: Error) => setError(problem.message),
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [compareId]);
 
   const upload = useCallback(
     async (file: File | undefined) => {
@@ -353,8 +338,8 @@ export function App() {
         ) : null}
       </aside>
 
-      {ready && earlier && isAllRead ? (
-        <CompareView before={earlier} after={ready} onClose={() => setCompareId(null)} />
+      {ready && compared ? (
+        <CompareView before={compared} after={ready} onClose={() => setCompareId(null)} />
       ) : (
         <>
       <main className="stage">

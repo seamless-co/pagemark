@@ -1,6 +1,6 @@
 export { Behaviour } from "./behaviour.ts";
-export { changeNote, changeSummary, comparisonMarks, paragraphMarks, paragraphNote } from "./comparison.ts";
-export type { Side } from "./comparison.ts";
+export { changeNote, changeSummary, Comparison, comparisonMarks, ParagraphComparison, paragraphMarks, paragraphNote, WordComparison } from "./comparison.ts";
+export type { ComparisonState, Side } from "./comparison.ts";
 export { documentViewerOptions } from "./document-viewer.ts";
 export { hiddenReason, HiddenWords } from "./hidden.ts";
 export type { HiddenWordsState } from "./hidden.ts";

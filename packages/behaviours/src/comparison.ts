@@ -1,6 +1,9 @@
-import type { Box, Change, ParagraphChange } from "pagemark-core";
+import { type Box, type Change, compareParagraphs, compareReadings, type PageReading, type ParagraphChange } from "pagemark-core";
+import type { PagemarkDocument } from "pagemark-document";
 
-import type { ChangeMark, ParagraphMark } from "./marks.ts";
+import { Behaviour } from "./behaviour.ts";
+import { type ChangeMark, type Marked, markIds, type ParagraphMark } from "./marks.ts";
+import { stepFocus } from "./search.ts";
 
 export type Side = "before" | "after";
 
@@ -59,4 +62,88 @@ export function paragraphNote(change: ParagraphChange, side: Side): string {
   if (change.kind === "moved") return side === "before" ? "Moved from here" : "Moved here";
   if (side === "before") return change.after.text ? `Now: ${change.after.text}` : "Removed";
   return change.before.text ? `Was: ${change.before.text}` : "Added";
+}
+
+export type ComparisonState<Changed, Mark> = {
+  changes: Changed[];
+  marksBefore: Mark[];
+  marksAfter: Mark[];
+  /** NOTE: which change is in hand, counted from 0, or -1 when there is none. */
+  focused: number;
+  /** NOTE: the ids of the marks the change in hand has on each side: what to hand that side's viewer as its focus. */
+  focusedBefore: string[];
+  focusedAfter: string[];
+  /** NOTE: true while either version's words have not all arrived, so "no differences" is not yet the answer. */
+  isPartial: boolean;
+};
+
+const NOTHING: ComparisonState<never, never> = { changes: [], marksBefore: [], marksAfter: [], focused: -1, focusedBefore: [], focusedAfter: [], isPartial: false };
+const WAITING: ComparisonState<never, never> = { ...NOTHING, isPartial: true };
+
+/**
+ * NOTE: what changed between two versions of a document, as one object made from the two: the changes, each side's
+ * marks, and the change in hand, with the commands that step through them.
+ * NOTE: it tells of no change until every word of both versions is here, since a page still to come would be told as
+ * a page taken out. It fetches what is missing once someone listens, and `isPartial` says while it waits.
+ * NOTE: how changes are told is left to the comparison made for it: `WordComparison` by runs of words,
+ * `ParagraphComparison` by paragraph.
+ */
+export abstract class Comparison<Changed, Mark extends Marked<{ order: number }>> extends Behaviour<ComparisonState<Changed, Mark>> {
+  constructor(before: PagemarkDocument | null, after: PagemarkDocument | null) {
+    super([before, after], NOTHING);
+  }
+
+  readonly next = (): void => this.focus(stepFocus(this.get().focused, 1, this.get().changes.length));
+  readonly previous = (): void => this.focus(stepFocus(this.get().focused, -1, this.get().changes.length));
+
+  /** NOTE: takes one change in hand, held inside the range of what changed. Nothing is compared again. */
+  readonly focus = (index: number): void => {
+    const state = this.get();
+    const focused = state.changes.length === 0 ? -1 : Math.min(Math.max(index, 0), state.changes.length - 1);
+    if (focused !== state.focused) this.change(this.#inHand(state, focused));
+  };
+
+  protected abstract compare(before: ReadonlyArray<PageReading>, after: ReadonlyArray<PageReading>): Changed[];
+  protected abstract marks(changes: ReadonlyArray<Changed>, side: Side): Mark[];
+
+  protected override watched(): void {
+    const [before, after] = this.documents;
+    if (!before || !after) return;
+    for (const version of [before, after]) version.whole().catch(() => undefined);
+  }
+
+  protected follow(state: ComparisonState<Changed, Mark>): ComparisonState<Changed, Mark> {
+    const [before, after] = this.documents;
+    if (!before || !after) return NOTHING;
+    if (!this.isComplete) return WAITING;
+    const changes = this.compare(before.pages, after.pages);
+    const compared = { ...NOTHING, changes, marksBefore: this.marks(changes, "before"), marksAfter: this.marks(changes, "after") };
+    return this.#inHand(compared, changes.length === 0 ? -1 : Math.min(Math.max(state.focused, 0), changes.length - 1));
+  }
+
+  #inHand(state: ComparisonState<Changed, Mark>, focused: number): ComparisonState<Changed, Mark> {
+    return { ...state, focused, focusedBefore: markIds(state.marksBefore, focused), focusedAfter: markIds(state.marksAfter, focused) };
+  }
+}
+
+/** NOTE: tells each run of words that differs as its own change. */
+export class WordComparison extends Comparison<Change, ChangeMark> {
+  protected compare(before: ReadonlyArray<PageReading>, after: ReadonlyArray<PageReading>): Change[] {
+    return compareReadings(before, after);
+  }
+
+  protected marks(changes: ReadonlyArray<Change>, side: Side): ChangeMark[] {
+    return comparisonMarks(changes, side);
+  }
+}
+
+/** NOTE: tells changes by paragraph, which reads best as a list. */
+export class ParagraphComparison extends Comparison<ParagraphChange, ParagraphMark> {
+  protected compare(before: ReadonlyArray<PageReading>, after: ReadonlyArray<PageReading>): ParagraphChange[] {
+    return compareParagraphs(before, after);
+  }
+
+  protected marks(changes: ReadonlyArray<ParagraphChange>, side: Side): ParagraphMark[] {
+    return paragraphMarks(changes, side);
+  }
 }

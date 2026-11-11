@@ -1,5 +1,4 @@
-import { type Behaviour, BoxSelection, comparisonMarks, HiddenWords, LineHover, linkViewers, markIds, paragraphMarks, Search, type Side, WordSelection } from "pagemark-behaviours";
-import { compareParagraphs, compareReadings, type PageReading } from "pagemark-core";
+import { type Behaviour, BoxSelection, type Comparison, HiddenWords, LineHover, linkViewers, type Marked, ParagraphComparison, Search, WordComparison, WordSelection } from "pagemark-behaviours";
 import { type DocumentSource, type DocumentState, NOT_OPEN, openDocument, type OpenDocumentOptions, type PagemarkDocument, type Readable } from "pagemark-document";
 import type { Viewer } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -12,9 +11,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
  */
 
 const NO_SUBSCRIPTION = () => () => undefined;
-
-/** NOTE: anything that holds a document's pages: a reading, or a document's state. */
-type HasPages = { readonly pages: ReadonlyArray<PageReading> };
 
 /**
  * NOTE: follows anything that holds a state and says when it changes: a document, a behaviour, one of your own. With
@@ -106,23 +102,28 @@ export function useHiddenWords(document: PagemarkDocument | null) {
   return useBaseBehaviour(HiddenWords, document)[0];
 }
 
-export function useComparison(before: HasPages | null, after: HasPages | null) {
-  const changes = useMemo(() => (before && after ? compareReadings(before.pages, after.pages) : []), [before, after]);
-  const marksBefore = useMemo(() => comparisonMarks(changes, "before"), [changes]);
-  const marksAfter = useMemo(() => comparisonMarks(changes, "after"), [changes]);
-  return { changes, marksBefore, marksAfter };
+type Versions = [before: PagemarkDocument | null, after: PagemarkDocument | null];
+
+/** NOTE: binds a comparison of two documents as the base hook binds a behaviour of one. A new document on either side starts a new comparison. */
+function useBaseComparison<Changed, Mark extends Marked<{ order: number }>>(Type: new (...versions: Versions) => Comparison<Changed, Mark>, ...[before, after]: Versions) {
+  const comparison = useMemo(() => new Type(before, after), [Type, before, after]);
+  const state = useReadable(comparison);
+  return useMemo(() => ({ ...state, next: comparison.next, previous: comparison.previous, focus: comparison.focus }), [state, comparison]);
 }
 
 /**
- * NOTE: what changed between two versions of a document, by paragraph, and each side's marks. `focusOf(change, side)`
- * gives the ids to hand that side's viewer as `focusedMarkId`, so the change is lit whole and brought into view.
+ * NOTE: what changed between two versions, told as runs of words: the changes, each side's marks, the change in
+ * hand and the ids of its marks on each side, and the commands that step through the changes.
+ * NOTE: it fetches every word of both versions itself, and `isPartial` says while it waits, so a caller neither
+ * opens a version whole nor watches for it to be complete.
  */
-export function useParagraphComparison(before: HasPages | null, after: HasPages | null) {
-  const changes = useMemo(() => (before && after ? compareParagraphs(before.pages, after.pages) : []), [before, after]);
-  const marksBefore = useMemo(() => paragraphMarks(changes, "before"), [changes]);
-  const marksAfter = useMemo(() => paragraphMarks(changes, "after"), [changes]);
-  const focusOf = useCallback((change: number, side: Side) => markIds(side === "before" ? marksBefore : marksAfter, change), [marksBefore, marksAfter]);
-  return { changes, marksBefore, marksAfter, focusOf };
+export function useComparison(...versions: Versions) {
+  return useBaseComparison(WordComparison, ...versions);
+}
+
+/** NOTE: what changed between two versions, told by paragraph, as `useComparison` tells it by words. */
+export function useParagraphComparison(...versions: Versions) {
+  return useBaseComparison(ParagraphComparison, ...versions);
 }
 
 /**

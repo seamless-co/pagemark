@@ -44,8 +44,9 @@ the behaviours built on them.
 
 ## Get every word before anything else
 
-Words arrive ten pages at a time, and the pages past the first ten once the screen is idle. A comparison needs the
-whole document first. Ask for every page at once and wait for `isComplete`:
+Words arrive ten pages at a time, and the pages past the first ten once the screen is idle. Code of your own that
+needs the whole document first asks for every page at once and waits for `isComplete`. A search and a comparison
+fetch what they need themselves.
 
 ```tsx
 const document = useDocument(file.name, () => browserSource(file, { wasmUrl }), { all: true });

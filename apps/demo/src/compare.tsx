@@ -1,5 +1,5 @@
 import { markOfKind, paragraphNote, type Side } from "pagemark-behaviours";
-import type { Box, Reading } from "pagemark-core";
+import type { Box } from "pagemark-core";
 import { serverSource } from "pagemark-document";
 import { PagemarkAttachment, PagemarkViewer, useDocument, useLinkedViewers, useParagraphComparison } from "pagemark-react";
 import type { Viewer } from "pagemark-viewer";
@@ -9,21 +9,22 @@ import { documentUrl } from "./api.ts";
 
 type Under = { side: Side; change: number; page: number; box: Box };
 
-export function CompareView({ before, after, onClose }: { before: Reading; after: Reading; onClose: () => void }) {
-  const { changes, marksBefore, marksAfter, focusOf } = useParagraphComparison(before, after);
-  const [active, setActive] = useState(0);
+/** NOTE: a version to compare is named by its id alone. Its words come through its document, which the comparison reads. */
+type Version = { id: string; name: string };
+
+export function CompareView({ before, after, onClose }: { before: Version; after: Version; onClose: () => void }) {
+  const beforeDocument = useDocument(before.id, () => serverSource(documentUrl(before.id)));
+  const afterDocument = useDocument(after.id, () => serverSource(documentUrl(after.id)));
+  const comparison = useParagraphComparison(beforeDocument, afterDocument);
+  const { changes, focused, isPartial, next, previous, focus } = comparison;
   const [under, setUnder] = useState<Under | null>(null);
   const [viewers, setViewers] = useState<{ before: Viewer | null; after: Viewer | null }>({ before: null, after: null });
   useLinkedViewers([viewers.before, viewers.after]);
 
-  const beforeDocument = useDocument(before.id, () => serverSource(documentUrl(before.id)));
-  const afterDocument = useDocument(after.id, () => serverSource(documentUrl(after.id)));
-
-  const step = (by: number) => setActive((index) => (changes.length === 0 ? 0 : (index + by + changes.length) % changes.length));
   const hovered = under ? changes[under.change] : undefined;
 
   const pane = (side: Side) => {
-    const marks = side === "before" ? marksBefore : marksAfter;
+    const marks = side === "before" ? comparison.marksBefore : comparison.marksAfter;
     const document = side === "before" ? beforeDocument : afterDocument;
     return (
       <div className="pane">
@@ -35,7 +36,7 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
           document={document}
           text={null}
           marks={marks}
-          focusedMarkId={focusOf(active, side)}
+          focusedMarkId={side === "before" ? comparison.focusedBefore : comparison.focusedAfter}
           onPointerMarks={(pointed) => {
             const mark = markOfKind(pointed, "paragraph");
             const box = mark?.rects[0];
@@ -43,7 +44,7 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
           }}
           onPress={(_point, pressed) => {
             const mark = markOfKind(pressed, "paragraph");
-            if (mark) setActive(mark.of.order);
+            if (mark) focus(mark.of.order);
           }}
           onViewer={(created) => setViewers((known) => ({ ...known, [side]: created }))}
         />
@@ -55,11 +56,11 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
     <>
       <main className="stage compare">
         <div className="bar">
-          <span className="count">{changes.length === 0 ? "No differences" : `Change ${active + 1} of ${changes.length}`}</span>
-          <button type="button" onClick={() => step(-1)} disabled={changes.length === 0} aria-label="Previous change">
+          <span className="count">{isPartial ? "Reading…" : changes.length === 0 ? "No differences" : `Change ${focused + 1} of ${changes.length}`}</span>
+          <button type="button" onClick={previous} disabled={changes.length === 0} aria-label="Previous change">
             ↑
           </button>
-          <button type="button" onClick={() => step(1)} disabled={changes.length === 0} aria-label="Next change">
+          <button type="button" onClick={next} disabled={changes.length === 0} aria-label="Next change">
             ↓
           </button>
           <span className="spacer" />
@@ -89,11 +90,11 @@ export function CompareView({ before, after, onClose }: { before: Reading; after
       <aside className="panel">
         <section>
           <h2>Changes</h2>
-          {changes.length === 0 ? <p className="note">The two documents read the same.</p> : null}
+          {changes.length === 0 ? <p className="note">{isPartial ? "Reading both versions…" : "The two documents read the same."}</p> : null}
           <ul className="changes">
             {changes.map((change, index) => (
               <li key={`${index}-${change.kind}`}>
-                <button type="button" aria-current={index === active} className={`is-${change.kind}`} onClick={() => setActive(index)}>
+                <button type="button" aria-current={index === focused} className={`is-${change.kind}`} onClick={() => focus(index)}>
                   <span className="meta">{change.kind}</span>
                   {change.before.text && change.kind !== "moved" ? <span className="text was">{change.before.text}</span> : null}
                   {change.after.text ? <span className="text now">{change.after.text}</span> : null}
