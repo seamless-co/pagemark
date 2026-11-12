@@ -2,7 +2,7 @@ import type { Box } from "pagemark-core";
 
 import { clamp } from "./dom.ts";
 import type { Stage } from "./stage.ts";
-import type { ScreenBox } from "./types.ts";
+import type { ScreenBox, ViewerFit } from "./types.ts";
 import type { View, ViewChange, ViewShift } from "./view.ts";
 
 const MIN_ZOOM = 0.15;
@@ -23,6 +23,8 @@ export type Viewport = View & {
   zoomOut(): void;
   zoomTo(zoom: number, anchor?: { x: number; y: number }): void;
   fitWidth(): void;
+  fitPage(): void;
+  readonly fit: ViewerFit | null;
   /** NOTE: moves the pages under the pane by a distance in page units, at once. */
   moveBy(x: number, y: number): void;
   /** NOTE: the page at the middle of the pane, or -1 before it was first worked out. */
@@ -34,10 +36,12 @@ export type Viewport = View & {
 export function createViewport(stage: Stage, options: { onPageInView?: (page: number) => void }): Viewport {
   const { scroll, pages } = stage;
   const widestPage = Math.max(1, ...pages.map((page) => page.size.width));
+  const tallestPage = Math.max(1, ...pages.map((page) => page.size.height));
   const listeners = new Set<(reason: ViewChange, shift: ViewShift) => void>();
   const STILL: ViewShift = { x: 0, y: 0, byReader: true };
   let zoom = 1;
-  let isFitToWidth = true;
+  /** INVARIANT: every change of this is followed at once by a zoom, which is how a listener hears of it. */
+  let fit: ViewerFit | null = "width";
   let scrollFrame = 0;
   let pageInView = -1;
   let lastScrollAt = 0;
@@ -59,9 +63,12 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     }, OWN_MOVE_REST_MS);
   };
 
-  const fitZoom = () => {
-    const available = scroll.clientWidth - COLUMN_PADDING * 2;
-    return available > 0 ? available / widestPage : 1;
+  /** NOTE: the largest page decides, so every page fits at the one zoom they share. */
+  const fittedZoom = (held: ViewerFit) => {
+    const width = scroll.clientWidth - COLUMN_PADDING * 2;
+    const height = scroll.clientHeight - COLUMN_PADDING * 2;
+    const byWidth = width > 0 ? width / widestPage : 1;
+    return held === "page" && height > 0 ? Math.min(byWidth, height / tallestPage) : byWidth;
   };
 
   const layout = () => {
@@ -130,12 +137,21 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     notify("zoom");
   };
 
+  /** NOTE: fitting a page is for seeing one whole, so the page in view is put in the middle of the pane as well as made to fit it. */
+  const fitToPage = () => {
+    const held = pages[pageInView] ?? pages[pageAt(scroll.scrollTop + scroll.clientHeight / 2)];
+    applyZoom(fittedZoom("page"));
+    if (!held) return;
+    ownMove();
+    scroll.scrollTop = held.node.offsetTop - (scroll.clientHeight - held.size.height * zoom) / 2;
+  };
+
   const onWheel = (event: WheelEvent) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     const bounds = scroll.getBoundingClientRect();
     const delta = clamp(event.deltaY, -40, 40);
-    isFitToWidth = false;
+    fit = null;
     applyZoom(zoom * Math.exp(-delta * 0.01), { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
   };
 
@@ -170,7 +186,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     }
     pinch.x = span.x;
     pinch.y = span.y;
-    isFitToWidth = false;
+    fit = null;
     applyZoom(pinch.zoom * (span.distance / pinch.distance), { x: span.x, y: span.y });
   };
 
@@ -192,7 +208,8 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   };
 
   const resizeObserver = new ResizeObserver(() => {
-    if (isFitToWidth) applyZoom(fitZoom(), { x: 0, y: 0 });
+    if (fit === "page") fitToPage();
+    else if (fit) applyZoom(fittedZoom(fit), { x: 0, y: 0 });
     else notify("resize");
   });
   resizeObserver.observe(scroll);
@@ -203,7 +220,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   scroll.addEventListener("touchend", onTouchEnd, { passive: true });
   scroll.addEventListener("touchcancel", onTouchEnd, { passive: true });
 
-  zoom = fitZoom();
+  zoom = fittedZoom(fit);
   layout();
 
   return {
@@ -218,6 +235,9 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     },
     get pageInView() {
       return pageInView;
+    },
+    get fit() {
+      return fit;
     },
     pointOn,
     pointAt,
@@ -258,23 +278,28 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     },
 
     zoomIn() {
-      isFitToWidth = false;
+      fit = null;
       applyZoom(zoom * ZOOM_STEP);
     },
 
     zoomOut() {
-      isFitToWidth = false;
+      fit = null;
       applyZoom(zoom / ZOOM_STEP);
     },
 
     zoomTo(next, anchor) {
-      isFitToWidth = false;
+      fit = null;
       applyZoom(next, anchor);
     },
 
     fitWidth() {
-      isFitToWidth = true;
-      applyZoom(fitZoom());
+      fit = "width";
+      applyZoom(fittedZoom("width"));
+    },
+
+    fitPage() {
+      fit = "page";
+      fitToPage();
     },
 
     onChange(listener) {

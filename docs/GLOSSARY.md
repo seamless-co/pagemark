@@ -106,6 +106,10 @@ _Avoid_: Location, position, coordinates, anchor
 Something the calling application supplies and the viewer keeps at a place, such as a note, a pin or a button.
 _Avoid_: Tooltip, popover, overlay, widget
 
+**Fit**:
+What a zoom is held to while the pane changes size: the width of the widest page, or a whole page.
+_Avoid_: Scale mode, zoom mode, auto zoom
+
 **Frame**:
 What lays out, zooms and scrolls the pages on a screen. pagemark has one, and an application may keep its own.
 _Avoid_: Shell, container, chrome

@@ -55,7 +55,9 @@ use depends on.
 - **The zoom stops at 8 screen pixels for each page unit**, about 600% as other readers count it.
 - **Touch covers scrolling, zooming and tapping.** A box cannot be dragged with a finger, and selecting text with a
   finger has not been tried. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
-- **There is no rotation, no fit-to-page, and no two-page spread.**
+- **There is no rotation and no two-page spread.**
+- **Every page has the same zoom.** In a document with pages of several sizes, fit to page fits the largest, and a
+  smaller page is shown smaller than the pane.
 - **A frame of your own must not transform its pages.** The parts measure each page element's box, so a frame that
   zooms with a CSS transform, rotates a page, or gives pages different zooms is not supported.
 - **Only Chromium has been tried.** Firefox and Safari have not.

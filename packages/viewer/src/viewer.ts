@@ -49,6 +49,10 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     get pageInView() {
       return view.pageInView;
     },
+    pageCount: options.pages.length,
+    get fit() {
+      return view.fit;
+    },
     on: events.on,
     setLayer: marks.setLayer,
     setMarks: (drawn) => marks.setLayer(DEFAULT_LAYER, drawn),
@@ -64,6 +68,7 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     zoomOut: view.zoomOut,
     zoomTo: view.zoomTo,
     fitWidth: view.fitWidth,
+    fitPage: view.fitPage,
     moveBy: view.moveBy,
 
     destroy() {

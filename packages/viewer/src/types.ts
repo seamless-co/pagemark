@@ -71,6 +71,9 @@ export type ViewMove = {
   byReader: boolean;
 };
 
+/** NOTE: what a zoom is held to: the width of the widest page, or a whole page. */
+export type ViewerFit = "width" | "page";
+
 export type ViewerOptions = {
   pages: ReadonlyArray<ViewerPage>;
   /**
@@ -117,6 +120,12 @@ export type Viewer = {
   readonly zoom: number;
   /** NOTE: the page at the middle of the pane, counted from 0. */
   readonly pageInView: number;
+  readonly pageCount: number;
+  /**
+   * NOTE: what the zoom is held to while the pane changes size, or null after a zoom the reader chose. A viewer
+   * starts held to the width. It changes only as the viewer zooms, so a listener to `zoom` hears of every change.
+   */
+  readonly fit: ViewerFit | null;
   /** NOTE: calls `listener` each time the viewer tells of `event`, until the function it returns is called. */
   on<Name extends keyof ViewerEvents>(event: Name, listener: (...values: ViewerEvents[Name]) => void): () => void;
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
@@ -146,7 +155,13 @@ export type Viewer = {
   zoomIn(): void;
   zoomOut(): void;
   zoomTo(zoom: number, anchor?: { x: number; y: number }): void;
+  /** NOTE: zooms until the widest page is as wide as the pane, and keeps it so while the pane changes size. */
   fitWidth(): void;
+  /**
+   * NOTE: zooms until any page fits the pane whole, puts the page in view in the middle of it, and keeps the zoom
+   * so while the pane changes size. Pages of several sizes share the one zoom, at which the largest fits.
+   */
+  fitPage(): void;
   /** NOTE: moves the pages under the pane by a distance in page units, at once and without gliding. */
   moveBy(x: number, y: number): void;
   destroy(): void;
