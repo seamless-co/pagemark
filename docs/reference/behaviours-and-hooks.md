@@ -195,21 +195,22 @@ To tell changes another way, extend `Comparison` and give it `compare(before, af
 |---|---|
 | Function | `viewerState(viewer)` returns the state, with `get()` and `subscribe(listener)` |
 | Hook | `useViewerControls(viewer)` |
-| State | `zoom`, `fit`, `page`, `pageCount` |
-| Commands | `zoomIn()`, `zoomOut()`, `zoomTo(zoom)`, `fitWidth()`, `fitPage()`, `goToPage(page)`, from the hook |
+| State | `zoom`, `fit`, `rotation`, `page`, `pageCount` |
+| Commands | `zoomIn()`, `zoomOut()`, `zoomTo(zoom)`, `fitWidth()`, `fitPage()`, `rotateLeft()`, `rotateRight()`, `goToPage(page)`, from the hook |
 
 Use these for a bar of your own over the viewer: the bar shows the state and binds its buttons to the commands, and
 holds nothing itself. `zoom` is screen pixels for each page unit. `fit` is `"width"`, `"page"`, or `null` after a
-zoom the reader chose. `page` is the page at the middle of the pane, counted from 0.
+zoom the reader chose. `rotation` is how far the pages are shown turned, clockwise: `0`, `90`, `180` or `270`. `page`
+is the page at the middle of the pane, counted from 0.
 
 The hook returns the state and the commands as one object. Its viewer may be `null` while none is built: the state
-is then `{ zoom: 1, fit: null, page: 0, pageCount: 0 }` and the commands do nothing. Each command keeps its
+is then `{ zoom: 1, fit: null, rotation: 0, page: 0, pageCount: 0 }` and the commands do nothing. Each command keeps its
 identity while the state changes, and ignores what a button's press would hand it, so `onClick={zoomIn}` is safe.
 
 The commands are the viewer's own [calls](viewer.md#calls). Without React, call them on the viewer and follow
 `viewerState(viewer)`.
 
-A component that uses the hook is drawn again each time the zoom, the fit or the page in view changes.
+A component that uses the hook is drawn again each time the zoom, the fit, the rotation or the page in view changes.
 [Performance](performance.md#what-react-draws) has what that costs. A component that only acts can call the viewer
 and is never drawn again for it.
 

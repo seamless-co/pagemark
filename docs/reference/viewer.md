@@ -60,6 +60,7 @@ the viewer made itself, such as bringing a mark into view.
 | `pageInView` | Reads the page at the middle of the pane, from 0 |
 | `pageCount` | Reads how many pages there are |
 | `fit` | Reads what the zoom is held to: `"width"`, `"page"`, or `null` after a zoom the reader chose |
+| `rotation` | Reads how far every page is shown turned, clockwise: `0`, `90`, `180` or `270` |
 | `on(event, listener)` | Listens to one of the [events](#events). Returns the function that stops it. |
 | `setMarks(marks)` | Replaces the marks of the default layer |
 | `setLayer(layer, marks)` | Replaces the marks of one named layer |
@@ -75,7 +76,9 @@ the viewer made itself, such as bringing a mark into view.
 | `zoomTo(zoom, anchor)` | Zoom to a value, about a point in the pane or its middle |
 | `fitWidth()` | Fit the widest page to the pane, and keep it fitted when the pane resizes |
 | `fitPage()` | Fit a whole page in the pane, put the page in view in the middle of it, and keep it so when the pane resizes |
-| `moveBy(x, y)` | Move the pages under the pane by a distance in page units, at once |
+| `rotateRight()`, `rotateLeft()` | Show every page turned a quarter further, clockwise or back |
+| `rotateTo(rotation)` | Show every page turned to `0`, `90`, `180` or `270` |
+| `moveBy(x, y)` | Move the pages under the pane by a distance in page units along the screen, at once |
 | `destroy()` | Removes the viewer and frees what it holds |
 
 The zoom runs from 0.15 to 8 screen pixels for each page unit. A reader zooms with Ctrl or Cmd and the wheel, or
@@ -84,6 +87,11 @@ with two fingers on a touch screen.
 A viewer starts fitted to the width. A zoom of the reader's ends the fit, and so do `zoomIn()`, `zoomOut()` and
 `zoomTo()`. `fit` changes only as the viewer zooms, so a listener to `zoom` hears of every change of it. Every page
 has the same zoom, so in a document with pages of several sizes `fitPage()` fits the largest.
+
+A turn is for a scan fed in sideways. It changes how the pages are shown and nothing else: a place on a page is the
+same place, so marks, text, links and attachments turn with their page, and every event still tells of page points.
+What is at the middle of the pane stays there, and a zoom held to the pane is fitted again, since a turned page is
+another shape. Like `fit`, `rotation` changes only as the viewer zooms. A viewer starts upright.
 
 In React, [`useViewerControls`](behaviours-and-hooks.md#viewer-controls) gives a bar of your own these readings and
 calls as one object.
@@ -211,6 +219,7 @@ A view is what a part stands on: the pages' elements, where each is on screen, a
 | `pointAt(clientX, clientY)` | The point of a page under a screen position, or `null` over no page |
 | `pointOn(page, clientX, clientY)` | The point of that page under a screen position, which may lie outside the page |
 | `inContent(page, box)` | Where a place sits inside the scrolled content, in pixels |
+| `inPage(page, content)` | The box of a page, in page units, that a box of the scrolled content covers: `inContent` the other way |
 | `paneBox()` | The part of the scrolled content the pane shows, in the same pixels |
 | `revealRect(page, rect)` | Scrolls a place into the middle of the pane |
 | `goToPage(page)` | Goes to a page |
@@ -219,6 +228,9 @@ A view is what a part stands on: the pages' elements, where each is on screen, a
 | `lastScrollAt` | When the pane last scrolled, on the `performance.now()` clock |
 
 `createViewer` makes its own view. `viewOver` makes one over elements you lay out.
+
+A view may show a page's element turned, as the viewer's own does. A part draws in the element in page units as if
+it were upright, and what it draws turns with the element. A part that needs a place on the screen asks the view.
 
 ### `viewOver(pane, pages, options)`
 

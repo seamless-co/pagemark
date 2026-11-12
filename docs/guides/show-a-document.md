@@ -135,7 +135,7 @@ import { PagemarkViewer, useViewerControls } from "pagemark/react";
 import type { Viewer } from "pagemark/viewer";
 
 function Bar({ viewer }: { viewer: Viewer | null }) {
-  const { zoom, fit, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage } = useViewerControls(viewer);
+  const { zoom, fit, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage, rotateRight } = useViewerControls(viewer);
   return (
     <div className="bar">
       Page {page + 1} of {pageCount}
@@ -144,6 +144,7 @@ function Bar({ viewer }: { viewer: Viewer | null }) {
       <button onClick={zoomIn}>+</button>
       <button onClick={fitWidth} aria-pressed={fit === "width"}>Fit width</button>
       <button onClick={fitPage} aria-pressed={fit === "page"}>Fit page</button>
+      <button onClick={rotateRight}>Turn right</button>
     </div>
   );
 }

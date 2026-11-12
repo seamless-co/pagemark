@@ -59,8 +59,7 @@ export function createTiles(view: View, options: TileOptions): Tiles {
     const right = Math.min(pane.x + pane.width, place.x + place.width);
     const bottom = Math.min(pane.y + pane.height, place.y + place.height);
     if (right <= left || bottom <= top) return null;
-    const { zoom } = view;
-    return { x: (left - place.x) / zoom, y: (top - place.y) / zoom, width: (right - left) / zoom, height: (bottom - top) / zoom };
+    return view.inPage(index, { x: left, y: top, width: right - left, height: bottom - top });
   };
 
   const layerOf = (index: number): HTMLDivElement | null => {

@@ -165,7 +165,12 @@ const OWN_PAGE = (index: number) => `.pm-page[data-page="${index}"]`;
 /** NOTE: a page of the demo's frame that is not pagemark's, which sets no attribute pagemark knows. */
 export const FRAME_PAGE = (index: number) => `.frame-page:nth-child(${index + 1})`;
 
-export async function assertMarkOnWords(page: Page, id: string, quote: string, pageSelector = OWN_PAGE): Promise<void> {
+/** NOTE: where a place on a page is on the screen, from the page element's box and the page's own size. */
+export type PlaceOf = (bounds: Box, size: { width: number; height: number }, place: Box) => Box;
+
+const UPRIGHT: PlaceOf = (bounds, size, place) => placeOnScreen(bounds, size.width, place);
+
+export async function assertMarkOnWords(page: Page, id: string, quote: string, pageSelector = OWN_PAGE, placeOf = UPRIGHT): Promise<void> {
   const read = await reading(id);
   const [match] = findQuote(read.pages, quote);
   const rect = match?.rects[0];
@@ -173,7 +178,7 @@ export async function assertMarkOnWords(page: Page, id: string, quote: string, p
   assert.ok(match && rect && first, `"${quote}" is in the reading`);
   const [bounds, drawn] = await boxesOf(page, [pageSelector(match.page), '[data-mark-id="match-0"]']);
   assert.ok(bounds && drawn);
-  const wanted = placeOnScreen(bounds, first.width, rect);
+  const wanted = placeOf(bounds, first, rect);
   for (const [label, a, b] of [["left", drawn.x, wanted.x], ["top", drawn.y, wanted.y], ["right", drawn.x + drawn.width, wanted.x + wanted.width], ["bottom", drawn.y + drawn.height, wanted.y + wanted.height]] as const) {
     assert.ok(Math.abs(a - b) <= 4, `the mark's ${label} edge is ${Math.round(a)}, the words' is ${Math.round(b)}`);
   }

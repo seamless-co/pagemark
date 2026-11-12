@@ -127,11 +127,11 @@ export function useParagraphComparison(...versions: Versions) {
 }
 
 /** NOTE: the part of a viewer its controls need, which a viewer has, and which a test or a caller's own viewer can have too. */
-type ControlledViewer = WatchableViewer & Pick<Viewer, "zoomIn" | "zoomOut" | "zoomTo" | "fitWidth" | "fitPage" | "goToPage">;
+type ControlledViewer = WatchableViewer & Pick<Viewer, "zoomIn" | "zoomOut" | "zoomTo" | "fitWidth" | "fitPage" | "rotateLeft" | "rotateRight" | "goToPage">;
 
 /**
- * NOTE: what a bar over a viewer needs, in one object: the viewer's zoom, what its zoom is held to, the page in
- * view and how many pages there are, and the commands that change them. A bar of your own shows the first and binds
+ * NOTE: what a bar over a viewer needs, in one object: the viewer's zoom, what its zoom is held to, how far its
+ * pages are turned, the page in view and how many pages there are, and the commands that change them. A bar of your own shows the first and binds
  * its buttons to the second, and holds nothing itself.
  * NOTE: with no viewer yet, the state is at rest and the commands do nothing.
  * NOTE: the commands keep their identity while the state changes, and take nothing a button's press would hand
@@ -147,6 +147,8 @@ export function useViewerControls(viewer: ControlledViewer | null) {
       zoomTo: (zoom: number) => viewer?.zoomTo(zoom),
       fitWidth: () => viewer?.fitWidth(),
       fitPage: () => viewer?.fitPage(),
+      rotateLeft: () => viewer?.rotateLeft(),
+      rotateRight: () => viewer?.rotateRight(),
       goToPage: (page: number) => viewer?.goToPage(page),
     }),
     [viewer],

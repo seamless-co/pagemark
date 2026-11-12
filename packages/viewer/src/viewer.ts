@@ -6,7 +6,7 @@ import { createPictures } from "./pictures.ts";
 import { createPointer } from "./pointer.ts";
 import { createStage } from "./stage.ts";
 import { createText } from "./text.ts";
-import type { Viewer, ViewerEvents, ViewerOptions } from "./types.ts";
+import type { Viewer, ViewerEvents, ViewerOptions, ViewerRotation } from "./types.ts";
 import { createViewport } from "./viewport.ts";
 
 const DEFAULT_LAYER = "marks";
@@ -53,6 +53,9 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     get fit() {
       return view.fit;
     },
+    get rotation() {
+      return view.rotation;
+    },
     on: events.on,
     setLayer: marks.setLayer,
     setMarks: (drawn) => marks.setLayer(DEFAULT_LAYER, drawn),
@@ -69,6 +72,9 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     zoomTo: view.zoomTo,
     fitWidth: view.fitWidth,
     fitPage: view.fitPage,
+    rotateRight: () => view.rotateTo(((view.rotation + 90) % 360) as ViewerRotation),
+    rotateLeft: () => view.rotateTo(((view.rotation + 270) % 360) as ViewerRotation),
+    rotateTo: view.rotateTo,
     moveBy: view.moveBy,
 
     destroy() {

@@ -9,7 +9,7 @@ use depends on.
   reason.
 - **OCR reads one language at a time.** It is English unless the server is set to another language whose data is
   installed. Only English has been tried.
-- **A scan fed in sideways is read as it lies.** Nothing turns it upright.
+- **A scan fed in sideways is read as it lies.** The viewer can show it turned, but nothing turns it for the reading.
 - **Words inside a picture on a digital page are missed.** A page whose text layer is trusted is not also read by
   OCR.
 - **The trust check's thresholds are first settings.** They have not been tuned on real files, so a page may be sent
@@ -55,11 +55,13 @@ use depends on.
 - **The zoom stops at 8 screen pixels for each page unit**, about 600% as other readers count it.
 - **Touch covers scrolling, zooming and tapping.** A box cannot be dragged with a finger, and selecting text with a
   finger has not been tried. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
-- **There is no rotation and no two-page spread.**
+- **There is no two-page spread.**
+- **Every page is turned together, and the turn is not kept.** One page cannot be turned alone, and a document opens
+  upright each time.
 - **Every page has the same zoom.** In a document with pages of several sizes, fit to page fits the largest, and a
   smaller page is shown smaller than the pane.
 - **A frame of your own must not transform its pages.** The parts measure each page element's box, so a frame that
-  zooms with a CSS transform, rotates a page, or gives pages different zooms is not supported.
+  zooms with a CSS transform, turns a page, or gives pages different zooms is not supported.
 - **Only Chromium has been tried.** Firefox and Safari have not.
 - **A letter that lies across two tiles can sit one pixel apart in each.** It has not been seen on screen.
 

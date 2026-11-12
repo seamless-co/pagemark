@@ -74,6 +74,9 @@ export type ViewMove = {
 /** NOTE: what a zoom is held to: the width of the widest page, or a whole page. */
 export type ViewerFit = "width" | "page";
 
+/** NOTE: how far the pages are shown turned, clockwise, in degrees. */
+export type ViewerRotation = 0 | 90 | 180 | 270;
+
 export type ViewerOptions = {
   pages: ReadonlyArray<ViewerPage>;
   /**
@@ -126,6 +129,8 @@ export type Viewer = {
    * starts held to the width. It changes only as the viewer zooms, so a listener to `zoom` hears of every change.
    */
   readonly fit: ViewerFit | null;
+  /** NOTE: how far every page is shown turned. Like `fit`, it changes only as the viewer zooms. */
+  readonly rotation: ViewerRotation;
   /** NOTE: calls `listener` each time the viewer tells of `event`, until the function it returns is called. */
   on<Name extends keyof ViewerEvents>(event: Name, listener: (...values: ViewerEvents[Name]) => void): () => void;
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
@@ -162,7 +167,15 @@ export type Viewer = {
    * so while the pane changes size. Pages of several sizes share the one zoom, at which the largest fits.
    */
   fitPage(): void;
-  /** NOTE: moves the pages under the pane by a distance in page units, at once and without gliding. */
+  /**
+   * NOTE: shows every page turned a quarter further, clockwise or back, for a scan fed in sideways. A place on a
+   * page stays the same place, so marks, text and links turn with their page. What is at the middle of the pane
+   * stays there, and a zoom held to the pane is fitted again.
+   */
+  rotateRight(): void;
+  rotateLeft(): void;
+  rotateTo(rotation: ViewerRotation): void;
+  /** NOTE: moves the pages under the pane by a distance in page units along the screen, at once and without gliding. */
   moveBy(x: number, y: number): void;
   destroy(): void;
 };

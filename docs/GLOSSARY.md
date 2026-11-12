@@ -110,6 +110,10 @@ _Avoid_: Tooltip, popover, overlay, widget
 What a zoom is held to while the pane changes size: the width of the widest page, or a whole page.
 _Avoid_: Scale mode, zoom mode, auto zoom
 
+**Rotation**:
+How far every page is shown turned, a quarter at a time. It changes how a page is shown and not where anything on it is.
+_Avoid_: Orientation, angle
+
 **Frame**:
 What lays out, zooms and scrolls the pages on a screen. pagemark has one, and an application may keep its own.
 _Avoid_: Shell, container, chrome

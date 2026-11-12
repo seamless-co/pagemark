@@ -100,7 +100,7 @@ export function DragModes({ value, disabled, onChange }: DragModesProps) {
  * controls, so it holds no state, and a bar of any other shape could be put in its place.
  */
 export function ViewControls({ viewer }: { viewer: Viewer | null }) {
-  const { zoom, fit, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage } = useViewerControls(viewer);
+  const { zoom, fit, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage, rotateLeft, rotateRight } = useViewerControls(viewer);
   const disabled = viewer === null;
   return (
     <>
@@ -120,6 +120,12 @@ export function ViewControls({ viewer }: { viewer: Viewer | null }) {
           Fit page
         </button>
       </div>
+      <button type="button" onClick={rotateLeft} disabled={disabled} aria-label="Turn the pages left">
+        ↺
+      </button>
+      <button type="button" onClick={rotateRight} disabled={disabled} aria-label="Turn the pages right">
+        ↻
+      </button>
     </>
   );
 }

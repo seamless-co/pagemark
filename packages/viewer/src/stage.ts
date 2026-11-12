@@ -9,9 +9,16 @@ import type { ViewPage } from "./view.ts";
 export type Stage = {
   scroll: HTMLDivElement;
   floats: HTMLDivElement;
-  pages: ReadonlyArray<ViewPage>;
+  pages: ReadonlyArray<StagePage>;
   destroy(): void;
 };
+
+/**
+ * NOTE: a page of the stage is two elements. `box` is what the column lays out, as large as the page is on the
+ * screen. `node` is the sheet inside it, as large as the page itself, which the parts draw in and the stylesheet
+ * turns. Unturned, the two are the same size.
+ */
+export type StagePage = ViewPage & { readonly box: HTMLElement };
 
 export function createStage(container: HTMLElement, pages: ReadonlyArray<ViewerPage>): Stage {
   container.classList.add("pm-viewer");
@@ -20,11 +27,13 @@ export function createStage(container: HTMLElement, pages: ReadonlyArray<ViewerP
   const column = element("pm-column");
   const floats = element("pm-floats");
   scroll.append(column, floats);
-  const staged = pages.map((size, index): ViewPage => {
-    const node = element("pm-page");
-    node.dataset.page = String(index);
-    column.append(node);
-    return { index, size, node };
+  const staged = pages.map((size, index): StagePage => {
+    const box = element("pm-page");
+    box.dataset.page = String(index);
+    const node = element("pm-sheet");
+    box.append(node);
+    column.append(box);
+    return { index, size, node, box };
   });
   container.replaceChildren(scroll);
   return {

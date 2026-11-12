@@ -1,8 +1,9 @@
 import type { Box } from "pagemark-core";
 
 import { clamp } from "./dom.ts";
-import type { Stage } from "./stage.ts";
-import type { ScreenBox, ViewerFit } from "./types.ts";
+import type { Stage, StagePage } from "./stage.ts";
+import { turnedBox, turnedSize, unturnedBox, unturnedPoint } from "./turn.ts";
+import type { ScreenBox, ViewerFit, ViewerRotation } from "./types.ts";
 import type { View, ViewChange, ViewShift } from "./view.ts";
 
 const MIN_ZOOM = 0.15;
@@ -25,6 +26,8 @@ export type Viewport = View & {
   fitWidth(): void;
   fitPage(): void;
   readonly fit: ViewerFit | null;
+  rotateTo(rotation: ViewerRotation): void;
+  readonly rotation: ViewerRotation;
   /** NOTE: moves the pages under the pane by a distance in page units, at once. */
   moveBy(x: number, y: number): void;
   /** NOTE: the page at the middle of the pane, or -1 before it was first worked out. */
@@ -35,13 +38,13 @@ export type Viewport = View & {
 
 export function createViewport(stage: Stage, options: { onPageInView?: (page: number) => void }): Viewport {
   const { scroll, pages } = stage;
-  const widestPage = Math.max(1, ...pages.map((page) => page.size.width));
-  const tallestPage = Math.max(1, ...pages.map((page) => page.size.height));
   const listeners = new Set<(reason: ViewChange, shift: ViewShift) => void>();
   const STILL: ViewShift = { x: 0, y: 0, byReader: true };
   let zoom = 1;
   /** INVARIANT: every change of this is followed at once by a zoom, which is how a listener hears of it. */
   let fit: ViewerFit | null = "width";
+  /** INVARIANT: like `fit`, every change of this is followed at once by a zoom being told. */
+  let rotation: ViewerRotation = 0;
   let scrollFrame = 0;
   let pageInView = -1;
   let lastScrollAt = 0;
@@ -63,17 +66,24 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     }, OWN_MOVE_REST_MS);
   };
 
+  /** NOTE: a page as it stands on the screen: as wide as it is high once turned a quarter. */
+  const shown = (page: StagePage) => turnedSize(page.size, rotation);
+
   /** NOTE: the largest page decides, so every page fits at the one zoom they share. */
   const fittedZoom = (held: ViewerFit) => {
     const width = scroll.clientWidth - COLUMN_PADDING * 2;
     const height = scroll.clientHeight - COLUMN_PADDING * 2;
-    const byWidth = width > 0 ? width / widestPage : 1;
-    return held === "page" && height > 0 ? Math.min(byWidth, height / tallestPage) : byWidth;
+    const byWidth = width > 0 ? width / Math.max(1, ...pages.map((page) => shown(page).width)) : 1;
+    return held === "page" && height > 0 ? Math.min(byWidth, height / Math.max(1, ...pages.map((page) => shown(page).height))) : byWidth;
   };
 
   const layout = () => {
     scroll.style.setProperty("--pm-zoom", String(zoom));
+    scroll.dataset.rotation = String(rotation);
     for (const page of pages) {
+      const size = shown(page);
+      page.box.style.width = `${size.width * zoom}px`;
+      page.box.style.height = `${size.height * zoom}px`;
       page.node.style.width = `${page.size.width * zoom}px`;
       page.node.style.height = `${page.size.height * zoom}px`;
     }
@@ -82,7 +92,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   const pageAt = (contentY: number) => {
     let nearest = 0;
     for (const page of pages) {
-      if (page.node.offsetTop <= contentY) nearest = page.index;
+      if (page.box.offsetTop <= contentY) nearest = page.index;
       else break;
     }
     return nearest;
@@ -92,11 +102,9 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     const page = pages[index];
     if (!page) return null;
     const bounds = scroll.getBoundingClientRect();
-    return {
-      page: index,
-      x: (clientX - bounds.left + scroll.scrollLeft - page.node.offsetLeft) / zoom,
-      y: (clientY - bounds.top + scroll.scrollTop - page.node.offsetTop) / zoom,
-    };
+    const across = (clientX - bounds.left + scroll.scrollLeft - page.box.offsetLeft) / zoom;
+    const down = (clientY - bounds.top + scroll.scrollTop - page.box.offsetTop) / zoom;
+    return { page: index, ...unturnedPoint(page.size, rotation, { x: across, y: down }) };
   };
 
   const pointAt: Viewport["pointAt"] = (clientX, clientY) => {
@@ -110,7 +118,15 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   const inContent: Viewport["inContent"] = (index, box) => {
     const page = pages[index];
     if (!page) return null;
-    return { x: page.node.offsetLeft + box.x * zoom, y: page.node.offsetTop + box.y * zoom, width: box.width * zoom, height: box.height * zoom };
+    const turned = turnedBox(page.size, rotation, box);
+    return { x: page.box.offsetLeft + turned.x * zoom, y: page.box.offsetTop + turned.y * zoom, width: turned.width * zoom, height: turned.height * zoom };
+  };
+
+  const inPage: Viewport["inPage"] = (index, content) => {
+    const page = pages[index];
+    if (!page) return null;
+    const turned = { x: (content.x - page.box.offsetLeft) / zoom, y: (content.y - page.box.offsetTop) / zoom, width: content.width / zoom, height: content.height / zoom };
+    return unturnedBox(page.size, rotation, turned);
   };
 
   const reportPageInView = () => {
@@ -124,13 +140,13 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   const applyZoom = (next: number, anchor?: { x: number; y: number }) => {
     const at = anchor ?? { x: scroll.clientWidth / 2, y: scroll.clientHeight / 2 };
     const held = pages[pageAt(scroll.scrollTop + at.y)];
-    const unitX = held ? (scroll.scrollLeft + at.x - held.node.offsetLeft) / zoom : 0;
-    const unitY = held ? (scroll.scrollTop + at.y - held.node.offsetTop) / zoom : 0;
+    const unitX = held ? (scroll.scrollLeft + at.x - held.box.offsetLeft) / zoom : 0;
+    const unitY = held ? (scroll.scrollTop + at.y - held.box.offsetTop) / zoom : 0;
     zoom = clamp(next, MIN_ZOOM, MAX_ZOOM);
     layout();
     if (held) {
-      scroll.scrollLeft = held.node.offsetLeft + unitX * zoom - at.x;
-      scroll.scrollTop = held.node.offsetTop + unitY * zoom - at.y;
+      scroll.scrollLeft = held.box.offsetLeft + unitX * zoom - at.x;
+      scroll.scrollTop = held.box.offsetTop + unitY * zoom - at.y;
     }
     /** NOTE: holding the place through a zoom scrolls the pane, which is not the pages moving. */
     told = { left: scroll.scrollLeft, top: scroll.scrollTop };
@@ -143,7 +159,31 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     applyZoom(fittedZoom("page"));
     if (!held) return;
     ownMove();
-    scroll.scrollTop = held.node.offsetTop - (scroll.clientHeight - held.size.height * zoom) / 2;
+    scroll.scrollTop = held.box.offsetTop - (scroll.clientHeight - shown(held).height * zoom) / 2;
+  };
+
+  /**
+   * NOTE: the point of a page at the middle of the pane is there again once the pages are turned, as a zoom keeps
+   * the point under its anchor. A zoom held to the pane is fitted again, since a turned page is another shape.
+   */
+  const turnTo = (next: ViewerRotation) => {
+    const middle = { x: scroll.clientWidth / 2, y: scroll.clientHeight / 2 };
+    const bounds = scroll.getBoundingClientRect();
+    const kept = pointOn(pageAt(scroll.scrollTop + middle.y), bounds.left + middle.x, bounds.top + middle.y);
+    rotation = next;
+    if (fit === "page") {
+      fitToPage();
+      return;
+    }
+    if (fit) zoom = clamp(fittedZoom(fit), MIN_ZOOM, MAX_ZOOM);
+    layout();
+    const place = kept ? inContent(kept.page, { x: kept.x, y: kept.y, width: 0, height: 0 }) : null;
+    if (place) {
+      scroll.scrollLeft = place.x - middle.x;
+      scroll.scrollTop = place.y - middle.y;
+    }
+    told = { left: scroll.scrollLeft, top: scroll.scrollTop };
+    notify("zoom");
   };
 
   const onWheel = (event: WheelEvent) => {
@@ -239,9 +279,13 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     get fit() {
       return fit;
     },
+    get rotation() {
+      return rotation;
+    },
     pointOn,
     pointAt,
     inContent,
+    inPage,
     reportPageInView,
 
     toScreen(index, box) {
@@ -268,7 +312,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       const page = pages[index];
       if (!page) return;
       ownMove();
-      scroll.scrollTo({ top: page.node.offsetTop - COLUMN_PADDING / 2, behavior: "smooth" });
+      scroll.scrollTo({ top: page.box.offsetTop - COLUMN_PADDING / 2, behavior: "smooth" });
     },
 
     moveBy(x, y) {
@@ -300,6 +344,10 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     fitPage() {
       fit = "page";
       fitToPage();
+    },
+
+    rotateTo(next) {
+      if (next !== rotation) turnTo(next);
     },
 
     onChange(listener) {

@@ -100,7 +100,7 @@ check("the text a reader selects sits on its words at any zoom, over the tiles",
   await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: "center", inline: "center" }), wordNode(0, 2, 3));
   await page.waitForTimeout(500);
   await assertOnWord("zoomed all the way in");
-  const order = await page.evaluate(() => [...(document.querySelector('.pm-page[data-page="0"]')?.children ?? [])].map((node) => node.className.split(" ")[0]));
+  const order = await page.evaluate(() => [...(document.querySelector('.pm-page[data-page="0"] > .pm-sheet')?.children ?? [])].map((node) => node.className.split(" ")[0]));
   assert.ok(order.indexOf("pm-text") > order.indexOf("pm-tiles"), `the text lies over the tiles: ${order.join(", ")}`);
   const a = await boxOf(page.locator(wordNode(0, 2, 2)));
   const b = await boxOf(page.locator(wordNode(0, 2, 4)));

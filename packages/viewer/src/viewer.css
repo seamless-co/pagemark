@@ -36,6 +36,25 @@
     0 0 0 1px rgb(0 0 0 / 0.06);
 }
 
+.pm-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.pm-scroll[data-rotation="90"] .pm-sheet {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.pm-scroll[data-rotation="180"] .pm-sheet {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.pm-scroll[data-rotation="270"] .pm-sheet {
+  transform: rotate(270deg) translateX(-100%);
+}
+
 .pm-image {
   display: block;
   width: 100%;

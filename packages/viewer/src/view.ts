@@ -7,7 +7,10 @@ export type ViewChange = "zoom" | "scroll" | "resize";
 /** NOTE: how far the pages moved under the pane, in page units, and whether a reader moved them. */
 export type ViewShift = { x: number; y: number; byReader: boolean };
 
-/** NOTE: one page's place in a view: the element sized to it, which every part lays its own layer over. */
+/**
+ * NOTE: one page's place in a view: the element sized to it, which every part lays its own layer over. A view may
+ * show the element turned; what is laid in it turns with it, and the view's own conversions say where it is.
+ */
 export type ViewPage = { readonly index: number; readonly size: ViewerPage; readonly node: HTMLElement };
 
 /**
@@ -33,6 +36,8 @@ export type View = {
   pointAt(clientX: number, clientY: number): PagePoint | null;
   /** NOTE: where a place sits inside the scrolled content, in pixels from its top-left corner. */
   inContent(page: number, box: Box): Box | null;
+  /** NOTE: the box of `page`, in page units, that a box of the scrolled content covers: `inContent` the other way. It may reach past the page. */
+  inPage(page: number, content: Box): Box | null;
   /** NOTE: the part of the scrolled content the pane shows, in the same pixels as `inContent`. */
   paneBox(): Box;
   revealRect(page: number, rect: Box): void;

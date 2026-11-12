@@ -103,6 +103,11 @@ export function viewOver(pane: HTMLElement, pages: ReadonlyArray<FramePage>, opt
     };
   };
 
+  const inPage: View["inPage"] = (index, content) => {
+    const origin = inContent(index, { x: 0, y: 0, width: 0, height: 0 });
+    return origin ? { x: (content.x - origin.x) / zoom, y: (content.y - origin.y) / zoom, width: content.width / zoom, height: content.height / zoom } : null;
+  };
+
   const onScroll = () => {
     lastScrollAt = performance.now();
     if (isOwnMove) ownMove();
@@ -149,6 +154,7 @@ export function viewOver(pane: HTMLElement, pages: ReadonlyArray<FramePage>, opt
     pointOn,
     pointAt,
     inContent,
+    inPage,
     get zoom() {
       return zoom;
     },
