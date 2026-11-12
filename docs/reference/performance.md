@@ -47,6 +47,24 @@ seconds, which is why the `auto` mode starts with the server.
 Where two tiles meet, the line of pixels on the join differs from its neighbours by 0.01 of a grey level on a
 photograph. No join can be seen.
 
+## What React draws
+
+Measured on `agreement-long.pdf`, which has 120 pages, in the demo built with React's profiling build, in a window
+of 1440 by 900 pixels. The reader turns the wheel 40 times, zooming in and back out. A frame lasts 16.7 ms.
+
+| Where the viewer's zoom and page are held | Components drawn for each turn | React's time for each turn |
+|---|---|---|
+| In the top component, from `onZoom` and `onPageInView` | 12 | 0.27 ms |
+| In the bar and in the list of pages, each with `useViewerControls` | 2 | 0.22 ms |
+| The same, on a processor six times slower | 2 | 1.25 ms |
+| In the bar with `useViewerControls`, while the list of pages listens to `pageInView` alone | 1 | 0.02 ms |
+
+The bar costs 0.02 ms or less for each turn. Nearly all of the rest is the list of 120 page thumbnails, drawn again
+for a zoom it does not show. That is 1% of a frame here and 7% on the slower processor, so the demo leaves it.
+
+A component that is costly to draw and shows the page alone, such as a list of thousands of thumbnails, should
+listen to the page itself with `onPageInView` or `viewer.on("pageInView", listener)`.
+
 ## How right the readings are
 
 | What | Result | Measured on |
@@ -77,6 +95,15 @@ pnpm --filter pagemark-demo exec vite preview   # listens on port 5184
 
 node scripts/measure.ts open agreement-long.pdf   # time and bytes to open, on four connection speeds
 node scripts/measure.ts use agreement-long.pdf    # memory and main-thread work while searching, scrolling and zooming
+```
+
+To measure what React draws, make the build that times React's drawing and serve that:
+
+```sh
+pnpm --filter pagemark-demo exec vite build --mode profile
+pnpm --filter pagemark-demo exec vite preview
+
+node scripts/measure-renders.ts agreement-long.pdf   # PAGEMARK_CPU=6 stands in for a processor six times slower
 ```
 
 `PAGEMARK_DRAW=browser` or `auto` measures the other drawing modes. The scripts run the full browser, because the
