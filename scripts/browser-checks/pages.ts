@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import type { Page } from "playwright";
+
 import { lineText } from "../../packages/core/src/index.ts";
 import { assertMarkOnWords, boxOf, boxesOf, check, isInPane, onScreen, open, panel, reading, squash, waitForCount } from "./harness.ts";
 
@@ -120,4 +122,48 @@ check("a quote that runs over a page break is one match, marked on both pages", 
   assert.deepEqual([await lit("match-0"), await lit("match-0-next")], [true, true], "in focus, the match is lit on both pages");
   const [foot, first] = await boxesOf(page, ['.pm-page[data-page="0"]', '.pm-page[data-page="0"] [data-mark-id="match-0"]']);
   assert.ok(foot && first && first.y + first.height < foot.y + foot.height * 0.5, "the first part is in the page's text, not at its foot");
+});
+
+/** NOTE: a page's box and the pane's, read in one step, and whether the page lies whole inside the pane. */
+async function pageInPane(page: Page, index: number) {
+  const [pane, sheet] = await boxesOf(page, [".pm-scroll", `.pm-page[data-page="${index}"]`]);
+  assert.ok(pane && sheet);
+  const isWhole = sheet.x >= pane.x - 1 && sheet.y >= pane.y - 1 && sheet.x + sheet.width <= pane.x + pane.width + 1 && sheet.y + sheet.height <= pane.y + pane.height + 1;
+  return { pane, sheet, isWhole };
+}
+
+/** NOTE: the room the viewer leaves above and below a page that fits the pane. */
+const ROOM = 48;
+
+check("fit to page shows the page in view whole, holds through a change of window, and gives way to a zoom of the reader's", async (page) => {
+  await open(page, "agreement-digital.pdf");
+  const pressed = async () => [await page.locator('.bar button:text-is("Fit width")').getAttribute("aria-pressed"), await page.locator('.bar button:text-is("Fit page")').getAttribute("aria-pressed")];
+  assert.deepEqual(await pressed(), ["true", "false"], "a viewer starts held to the width");
+  assert.equal((await pageInPane(page, 0)).isWhole, false, "held to the width, a page is higher than the pane");
+
+  await page.click(".thumbs li:nth-child(3) button");
+  await page.waitForFunction(() => /Page 3 of 4/.test(document.querySelector(".readout")?.textContent ?? ""), undefined, { timeout: 10_000 });
+  await page.waitForTimeout(700);
+  await page.click('.bar button:text-is("Fit page")');
+  await page.waitForTimeout(400);
+  const fitted = await pageInPane(page, 2);
+  assert.ok(fitted.isWhole, "the page that was in view is whole inside the pane");
+  assert.ok(Math.abs(fitted.sheet.height - (fitted.pane.height - ROOM)) <= 2, `the page is as high as the pane lets it be: ${fitted.sheet.height} in ${fitted.pane.height}`);
+  assert.deepEqual(await pressed(), ["false", "true"]);
+  assert.match(squash(await page.locator(".readout").first().innerText()), /Page 3 of 4/, "the bar still names that page");
+  assert.equal(await page.locator('.thumbs li:nth-child(3) button[aria-current="true"]').count(), 1, "and so does the list of pages");
+
+  await page.setViewportSize({ width: 1100, height: 640 });
+  await page.waitForTimeout(500);
+  const smaller = await pageInPane(page, 2);
+  assert.ok(smaller.isWhole, "in a smaller window the same page is still whole");
+  assert.ok(Math.abs(smaller.sheet.height - (smaller.pane.height - ROOM)) <= 2, `and as high as the smaller pane lets it be: ${smaller.sheet.height} in ${smaller.pane.height}`);
+
+  await page.click('button[aria-label="Zoom in"]');
+  await page.waitForTimeout(300);
+  assert.deepEqual(await pressed(), ["false", "false"], "a zoom of the reader's ends the hold");
+  const chosen = (await pageInPane(page, 2)).sheet.height;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(500);
+  assert.ok(Math.abs((await pageInPane(page, 2)).sheet.height - chosen) <= 1, "and the zoom they chose stays through a change of window");
 });

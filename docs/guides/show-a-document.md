@@ -125,8 +125,38 @@ The viewer reports what the reader does in page units, so your code never conver
 | `onView` | How the pages moved: `{ zoom, x, y, byReader }` | Place drawings of your own with `toScreen` |
 | `onIdle` | Nothing | Start your own downloads once the pages on screen are sharp |
 
-To zoom or scroll from your own controls, keep the viewer from `onViewer` and call `zoomIn()`, `zoomOut()`,
-`fitWidth()` or `goToPage(page)`.
+## Add a bar of your own
+
+The viewer has no bar. It has the commands a bar needs, and `useViewerControls` hands them to your component
+together with what the bar shows. Keep the viewer from `onViewer` and give it to the bar.
+
+```tsx
+import { PagemarkViewer, useViewerControls } from "pagemark/react";
+import type { Viewer } from "pagemark/viewer";
+
+function Bar({ viewer }: { viewer: Viewer | null }) {
+  const { zoom, fit, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage } = useViewerControls(viewer);
+  return (
+    <div className="bar">
+      Page {page + 1} of {pageCount}
+      <button onClick={zoomOut}>−</button>
+      {Math.round(zoom * 100)}%
+      <button onClick={zoomIn}>+</button>
+      <button onClick={fitWidth} aria-pressed={fit === "width"}>Fit width</button>
+      <button onClick={fitPage} aria-pressed={fit === "page"}>Fit page</button>
+    </div>
+  );
+}
+
+const [viewer, setViewer] = useState<Viewer | null>(null);
+
+<PagemarkViewer document={document} onViewer={setViewer} />
+<Bar viewer={viewer} />
+```
+
+The bar can sit anywhere on the screen, and more than one component can use the hook on the same viewer. A list of
+pages uses `page` and `goToPage(page)` from it.
+[Viewer controls](../reference/behaviours-and-hooks.md#viewer-controls) lists everything it returns.
 
 ## Choose who draws the pages
 

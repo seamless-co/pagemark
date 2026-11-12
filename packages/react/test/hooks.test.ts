@@ -6,7 +6,7 @@ import { openDocument, type PagemarkDocument, readingSource } from "pagemark-doc
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
-import { useBoxSelection, useComparison, useHiddenWords, useLineHover, useParagraphComparison, useSearch, useWordSelection } from "../src/hooks.ts";
+import { useBoxSelection, useComparison, useHiddenWords, useLineHover, useParagraphComparison, useSearch, useViewerControls, useWordSelection } from "../src/hooks.ts";
 
 /** NOTE: a page of one line, its words laid side by side. */
 function page(index: number, line: string, hidden: ReadonlyArray<number> = []): PageReading {
@@ -89,4 +89,38 @@ test("a comparison's hooks give the changes, the marks of each side, the change 
   assert.deepEqual(firstRender(() => useParagraphComparison(null, after)).changes, []);
   before.close();
   after.close();
+});
+
+test("a viewer's controls give its state and its commands as one object, and each command reaches the viewer", () => {
+  const calls: string[] = [];
+  const viewer = {
+    zoom: 2,
+    fit: "page" as const,
+    pageInView: 2,
+    pageCount: 5,
+    on: () => () => undefined,
+    zoomIn: () => void calls.push("in"),
+    zoomOut: () => void calls.push("out"),
+    zoomTo: (zoom: number) => void calls.push(`to ${zoom}`),
+    fitWidth: () => void calls.push("width"),
+    fitPage: () => void calls.push("page"),
+    goToPage: (page: number) => void calls.push(`go ${page}`),
+  };
+  const controls = firstRender(() => useViewerControls(viewer));
+  assert.deepEqual([controls.zoom, controls.fit, controls.page, controls.pageCount], [2, "page", 2, 5]);
+  controls.zoomIn();
+  controls.zoomOut();
+  controls.zoomTo(3);
+  controls.fitWidth();
+  controls.fitPage();
+  controls.goToPage(4);
+  assert.deepEqual(calls, ["in", "out", "to 3", "width", "page", "go 4"]);
+});
+
+test("with no viewer the controls are at rest, and their commands can still be called", () => {
+  const controls = firstRender(() => useViewerControls(null));
+  assert.deepEqual([controls.zoom, controls.fit, controls.page, controls.pageCount], [1, null, 0, 0]);
+  controls.zoomIn();
+  controls.fitPage();
+  controls.goToPage(2);
 });

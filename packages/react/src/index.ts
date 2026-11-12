@@ -9,6 +9,7 @@ export {
   useParagraphComparison,
   useReadable,
   useSearch,
+  useViewerControls,
   useWordSelection,
 } from "./hooks.ts";
 export { PagemarkAttachment, PagemarkViewer } from "./viewer.tsx";

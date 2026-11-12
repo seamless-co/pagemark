@@ -1,4 +1,4 @@
-import { type Behaviour, BoxSelection, type Comparison, HiddenWords, LineHover, linkViewers, type Marked, ParagraphComparison, Search, WordComparison, WordSelection } from "pagemark-behaviours";
+import { type Behaviour, BoxSelection, type Comparison, HiddenWords, LineHover, linkViewers, type Marked, NO_VIEWER, ParagraphComparison, Search, viewerState, type WatchableViewer, WordComparison, WordSelection } from "pagemark-behaviours";
 import { type DocumentSource, type DocumentState, NOT_OPEN, openDocument, type OpenDocumentOptions, type PagemarkDocument, type Readable } from "pagemark-document";
 import type { Viewer } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -124,6 +124,34 @@ export function useComparison(...versions: Versions) {
 /** NOTE: what changed between two versions, told by paragraph, as `useComparison` tells it by words. */
 export function useParagraphComparison(...versions: Versions) {
   return useBaseComparison(ParagraphComparison, ...versions);
+}
+
+/** NOTE: the part of a viewer its controls need, which a viewer has, and which a test or a caller's own viewer can have too. */
+type ControlledViewer = WatchableViewer & Pick<Viewer, "zoomIn" | "zoomOut" | "zoomTo" | "fitWidth" | "fitPage" | "goToPage">;
+
+/**
+ * NOTE: what a bar over a viewer needs, in one object: the viewer's zoom, what its zoom is held to, the page in
+ * view and how many pages there are, and the commands that change them. A bar of your own shows the first and binds
+ * its buttons to the second, and holds nothing itself.
+ * NOTE: with no viewer yet, the state is at rest and the commands do nothing.
+ * NOTE: the commands keep their identity while the state changes, and take nothing a button's press would hand
+ * them, so one can be given to a button as it is.
+ */
+export function useViewerControls(viewer: ControlledViewer | null) {
+  const readable = useMemo(() => (viewer ? viewerState(viewer) : null), [viewer]);
+  const state = useReadable(readable, NO_VIEWER);
+  const commands = useMemo(
+    () => ({
+      zoomIn: () => viewer?.zoomIn(),
+      zoomOut: () => viewer?.zoomOut(),
+      zoomTo: (zoom: number) => viewer?.zoomTo(zoom),
+      fitWidth: () => viewer?.fitWidth(),
+      fitPage: () => viewer?.fitPage(),
+      goToPage: (page: number) => viewer?.goToPage(page),
+    }),
+    [viewer],
+  );
+  return useMemo(() => ({ ...state, ...commands }), [state, commands]);
 }
 
 /**

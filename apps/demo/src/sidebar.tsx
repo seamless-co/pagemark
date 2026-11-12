@@ -1,4 +1,6 @@
 import type { DocumentSummary, Reading } from "pagemark-core";
+import { useViewerControls } from "pagemark-react";
+import type { Viewer } from "pagemark-viewer";
 import { useState } from "react";
 
 import { documentUrl } from "./api.ts";
@@ -11,14 +13,15 @@ type SidebarProps = {
   ready: Reading | null;
   /** NOTE: the thumbnails are fetched only once the pages on screen are sharp, so they do not hold those up. */
   isSettled: boolean;
-  pageInView: number;
+  /** NOTE: the thumbnails say which page is in view and go to the one pressed, both through the viewer's controls. */
+  viewer: Viewer | null;
   onUpload(file: File | undefined): void;
   onOpen(id: string): void;
-  onGoToPage(page: number): void;
 };
 
-export function Sidebar({ documents, activeId, error, ready, isSettled, pageInView, onUpload, onOpen, onGoToPage }: SidebarProps) {
+export function Sidebar({ documents, activeId, error, ready, isSettled, viewer, onUpload, onOpen }: SidebarProps) {
   const [isDragOver, setIsDragOver] = useState(false);
+  const { page: pageInView, goToPage } = useViewerControls(viewer);
 
   return (
     <aside className="side">
@@ -73,7 +76,7 @@ export function Sidebar({ documents, activeId, error, ready, isSettled, pageInVi
           <ul className="thumbs">
             {ready.pages.map((page) => (
               <li key={page.index}>
-                <button type="button" aria-current={page.index === pageInView} onClick={() => onGoToPage(page.index)}>
+                <button type="button" aria-current={page.index === pageInView} onClick={() => goToPage(page.index)}>
                   <img
                     src={isSettled ? `${documentUrl(ready.id)}/pages/${page.index}/image?scale=0.5` : undefined}
                     alt=""

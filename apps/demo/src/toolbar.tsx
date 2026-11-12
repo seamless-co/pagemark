@@ -1,6 +1,7 @@
 import type { DocumentSummary } from "pagemark-core";
+import { useViewerControls } from "pagemark-react";
 import type { Viewer } from "pagemark-viewer";
-import type { Ref, RefObject } from "react";
+import type { Ref } from "react";
 
 import { DRAW_MODES, type DrawMode } from "./drawn-document.ts";
 
@@ -93,28 +94,32 @@ export function DragModes({ value, disabled, onChange }: DragModesProps) {
   );
 }
 
-type ViewControlsProps = {
-  viewer: RefObject<Viewer | null>;
-  /** NOTE: left empty while no document is ready, when there is no page or zoom to tell of. */
-  page: string;
-  zoom: string;
-  disabled: boolean;
-};
-
-export function ViewControls({ viewer, page, zoom, disabled }: ViewControlsProps) {
+/**
+ * NOTE: the part of the bar that is the viewer's: where the reader is, how far in, and what the zoom is held to.
+ * It is given the viewer and nothing else. What it shows and what its buttons do both come from the viewer's
+ * controls, so it holds no state, and a bar of any other shape could be put in its place.
+ */
+export function ViewControls({ viewer }: { viewer: Viewer | null }) {
+  const { zoom, fit, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage } = useViewerControls(viewer);
+  const disabled = viewer === null;
   return (
     <>
-      <span className="readout">{page}</span>
-      <button type="button" onClick={() => viewer.current?.zoomOut()} disabled={disabled} aria-label="Zoom out">
+      <span className="readout">{viewer ? `Page ${page + 1} of ${pageCount}` : ""}</span>
+      <button type="button" onClick={zoomOut} disabled={disabled} aria-label="Zoom out">
         −
       </button>
-      <span className="readout zoom">{zoom}</span>
-      <button type="button" onClick={() => viewer.current?.zoomIn()} disabled={disabled} aria-label="Zoom in">
+      <span className="readout zoom">{viewer ? `${Math.round(zoom * 100)}%` : ""}</span>
+      <button type="button" onClick={zoomIn} disabled={disabled} aria-label="Zoom in">
         +
       </button>
-      <button type="button" onClick={() => viewer.current?.fitWidth()} disabled={disabled}>
-        Fit width
-      </button>
+      <div className="modes" role="group" aria-label="What the zoom is held to">
+        <button type="button" aria-pressed={fit === "width"} onClick={fitWidth} disabled={disabled}>
+          Fit width
+        </button>
+        <button type="button" aria-pressed={fit === "page"} onClick={fitPage} disabled={disabled}>
+          Fit page
+        </button>
+      </div>
     </>
   );
 }

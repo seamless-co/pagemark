@@ -35,20 +35,17 @@ export function App() {
   const [activeId, setActiveId] = useState<string | null>(idFromAddress);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [zoom, setZoom] = useState(1);
-  const [pageInView, setPageInView] = useState(0);
   const [mode, setMode] = useState<DragMode>("text");
   const [quotesText, setQuotesText] = useState("");
   const [activeQuote, setActiveQuote] = useState<{ quote: number; occurrence: number } | null>(null);
   const [lastActed, setLastActed] = useState<"search" | "quote" | "hidden">("search");
   const [activeHidden, setActiveHidden] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
-  const [viewerInstance, setViewerInstance] = useState<Viewer | null>(null);
+  const [viewer, setViewer] = useState<Viewer | null>(null);
   const [marksUnder, setMarksUnder] = useState<ReadonlyArray<ViewerMark>>([]);
   const [compareId, setCompareId] = useState<string | null>(null);
   const [isSettled, setIsSettled] = useState(false);
   const [drawMode, setDrawMode] = useState<DrawMode>(initialDrawMode);
-  const viewer = useRef<Viewer | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
   const [isListed, setIsListed] = useState(false);
@@ -67,7 +64,7 @@ export function App() {
   const listed = documents.find((entry) => entry.id === activeId);
   const compared = documents.find((entry) => entry.id === compareId);
   const { document, engine, isDrawnHere } = useDrawnDocument(activeId, listed, isListed, drawMode, setError);
-  const { summary, pages: read, sizes, error: readingError } = useDocumentState(document);
+  const { summary, pages: read, error: readingError } = useDocumentState(document);
   const reading = useMemo<Reading | null>(() => (summary ? { ...summary, pages: [...read] } : null), [summary, read]);
   const ready = reading?.status === "ready" ? reading : null;
   const words = ready ? ready.pages : NO_WORDS;
@@ -217,10 +214,9 @@ export function App() {
         error={error}
         ready={ready}
         isSettled={isSettled}
-        pageInView={pageInView}
+        viewer={viewer}
         onUpload={(file) => void upload(file)}
         onOpen={setActiveId}
-        onGoToPage={(page) => viewer.current?.goToPage(page)}
       />
 
       {ready && compared ? (
@@ -253,7 +249,7 @@ export function App() {
                 }}
               />
               <DragModes value={mode} disabled={!ready} onChange={setMode} />
-              <ViewControls viewer={viewer} page={ready ? `Page ${pageInView + 1} of ${sizes.length}` : ""} zoom={ready ? `${Math.round(zoom * 100)}%` : ""} disabled={!ready} />
+              <ViewControls viewer={viewer} />
             </div>
 
             {ready && document ? (
@@ -264,17 +260,12 @@ export function App() {
                 layers={layers}
                 focusedMarkId={focusedMarkId}
                 text={mode === "text" ? undefined : null}
-                onZoom={setZoom}
-                onPageInView={setPageInView}
                 onPointer={hovering.onPointer}
                 onDrag={mode === "region" ? dragRegion : undefined}
                 onPress={onPress}
                 onPointerMarks={setMarksUnder}
                 onIdle={onIdle}
-                onViewer={(created) => {
-                  viewer.current = created;
-                  setViewerInstance(created);
-                }}
+                onViewer={setViewer}
               />
             ) : (
               <div className="empty">
@@ -286,14 +277,14 @@ export function App() {
               </div>
             )}
             {tipMark && tipRect ? (
-              <PagemarkAttachment viewer={viewerInstance} page={tipMark.page} box={tipRect} placement="above">
+              <PagemarkAttachment viewer={viewer} page={tipMark.page} box={tipRect} placement="above">
                 <div className="tip">{tipText}</div>
               </PagemarkAttachment>
             ) : null}
             {shownQuoteMarks.map((mark) => {
               const rect = mark.rects[0];
               return rect ? (
-                <PagemarkAttachment key={mark.id} viewer={viewerInstance} page={mark.page} box={rect} placement="left" gap={4}>
+                <PagemarkAttachment key={mark.id} viewer={viewer} page={mark.page} box={rect} placement="left" gap={4}>
                   <button type="button" className="pin" onClick={() => showQuote(mark.of.quote, mark.of.order)}>
                     {mark.of.order + 1}
                   </button>

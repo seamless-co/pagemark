@@ -58,6 +58,8 @@ the viewer made itself, such as bringing a mark into view.
 |---|---|
 | `zoom` | Reads the zoom: screen pixels for each page unit |
 | `pageInView` | Reads the page at the middle of the pane, from 0 |
+| `pageCount` | Reads how many pages there are |
+| `fit` | Reads what the zoom is held to: `"width"`, `"page"`, or `null` after a zoom the reader chose |
 | `on(event, listener)` | Listens to one of the [events](#events). Returns the function that stops it. |
 | `setMarks(marks)` | Replaces the marks of the default layer |
 | `setLayer(layer, marks)` | Replaces the marks of one named layer |
@@ -72,11 +74,19 @@ the viewer made itself, such as bringing a mark into view.
 | `zoomIn()`, `zoomOut()` | Zoom by a step of 1.25 about the middle of the pane |
 | `zoomTo(zoom, anchor)` | Zoom to a value, about a point in the pane or its middle |
 | `fitWidth()` | Fit the widest page to the pane, and keep it fitted when the pane resizes |
+| `fitPage()` | Fit a whole page in the pane, put the page in view in the middle of it, and keep it so when the pane resizes |
 | `moveBy(x, y)` | Move the pages under the pane by a distance in page units, at once |
 | `destroy()` | Removes the viewer and frees what it holds |
 
 The zoom runs from 0.15 to 8 screen pixels for each page unit. A reader zooms with Ctrl or Cmd and the wheel, or
 with two fingers on a touch screen.
+
+A viewer starts fitted to the width. A zoom of the reader's ends the fit, and so do `zoomIn()`, `zoomOut()` and
+`zoomTo()`. `fit` changes only as the viewer zooms, so a listener to `zoom` hears of every change of it. Every page
+has the same zoom, so in a document with pages of several sizes `fitPage()` fits the largest.
+
+In React, [`useViewerControls`](behaviours-and-hooks.md#viewer-controls) gives a bar of your own these readings and
+calls as one object.
 
 ## Marks and styles
 

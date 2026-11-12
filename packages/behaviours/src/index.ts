@@ -20,3 +20,5 @@ export type { QuoteSearch, SearchState } from "./search.ts";
 export { WordSelection } from "./selection.ts";
 export type { WordRange, WordSelectionState } from "./selection.ts";
 export { textLines } from "./text.ts";
+export { NO_VIEWER, viewerState } from "./viewer-state.ts";
+export type { ViewerState, WatchableViewer } from "./viewer-state.ts";
