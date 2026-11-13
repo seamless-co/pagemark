@@ -275,7 +275,7 @@ body,
   border-radius: 0 6px 6px 0;
 }
 
-.bar .modes button[aria-pressed="true"] {
+.bar button[aria-pressed="true"] {
   position: relative;
   border-color: var(--accent);
   background: #e2e7f6;

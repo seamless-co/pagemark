@@ -55,7 +55,7 @@ use depends on.
 - **The zoom stops at 8 screen pixels for each page unit**, about 600% as other readers count it.
 - **Touch covers scrolling, zooming and tapping.** A box cannot be dragged with a finger, and selecting text with a
   finger has not been tried. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
-- **There is no two-page spread.**
+- **Two pages to a row start with the first page.** A cover cannot stand alone, as it does in a printed book.
 - **Every page is turned together, and the turn is not kept.** One page cannot be turned alone, and a document opens
   upright each time.
 - **Every page has the same zoom.** In a document with pages of several sizes, fit to page fits the largest, and a

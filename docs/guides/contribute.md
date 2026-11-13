@@ -57,6 +57,7 @@ Never add a real document.
 | `profile-before.pdf`, `profile-after.pdf` | Two versions of a resume laid out the ways that make paragraphs hard to tell apart |
 | `report-page-breaks.pdf`, `letter-page-breaks.pdf` | Sentences that run over page breaks, with and without a heading and a page number between |
 | `newsletter-two-columns.pdf` | Two columns of text |
+| `brochure-two-shapes.pdf` | Wide and tall pages in turn, for pages that stand two to a row |
 
 To add one, write it in `packages/server/scripts/fixtures.ts` with made-up names and wording.
 

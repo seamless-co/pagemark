@@ -114,6 +114,10 @@ _Avoid_: Scale mode, zoom mode, auto zoom
 How far every page is shown turned, a quarter at a time. It changes how a page is shown and not where anything on it is.
 _Avoid_: Orientation, angle
 
+**Spread**:
+How many pages stand side by side in a row: one, or two as in an open book.
+_Avoid_: Page layout, view mode, columns
+
 **Frame**:
 What lays out, zooms and scrolls the pages on a screen. pagemark has one, and an application may keep its own.
 _Avoid_: Shell, container, chrome

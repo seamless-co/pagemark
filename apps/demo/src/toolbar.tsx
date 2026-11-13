@@ -100,11 +100,12 @@ export function DragModes({ value, disabled, onChange }: DragModesProps) {
  * controls, so it holds no state, and a bar of any other shape could be put in its place.
  */
 export function ViewControls({ viewer }: { viewer: Viewer | null }) {
-  const { zoom, fit, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage, rotateLeft, rotateRight } = useViewerControls(viewer);
+  const { zoom, fit, spread, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage, rotateLeft, rotateRight, setSpread } = useViewerControls(viewer);
+  const pair = spread === "double" && page + 2 <= pageCount ? `Pages ${page + 1} and ${page + 2} of ${pageCount}` : `Page ${page + 1} of ${pageCount}`;
   const disabled = viewer === null;
   return (
     <>
-      <span className="readout">{viewer ? `Page ${page + 1} of ${pageCount}` : ""}</span>
+      <span className="readout">{viewer ? pair : ""}</span>
       <button type="button" onClick={zoomOut} disabled={disabled} aria-label="Zoom out">
         −
       </button>
@@ -120,6 +121,9 @@ export function ViewControls({ viewer }: { viewer: Viewer | null }) {
           Fit page
         </button>
       </div>
+      <button type="button" aria-pressed={spread === "double"} onClick={() => setSpread(spread === "double" ? "single" : "double")} disabled={disabled}>
+        Two pages
+      </button>
       <button type="button" onClick={rotateLeft} disabled={disabled} aria-label="Turn the pages left">
         ↺
       </button>

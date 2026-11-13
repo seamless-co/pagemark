@@ -1,6 +1,6 @@
 import { type Behaviour, BoxSelection, type Comparison, HiddenWords, LineHover, linkViewers, type Marked, NO_VIEWER, ParagraphComparison, Search, viewerState, type WatchableViewer, WordComparison, WordSelection } from "pagemark-behaviours";
 import { type DocumentSource, type DocumentState, NOT_OPEN, openDocument, type OpenDocumentOptions, type PagemarkDocument, type Readable } from "pagemark-document";
-import type { Viewer } from "pagemark-viewer";
+import type { Viewer, ViewerSpread } from "pagemark-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 /**
@@ -127,11 +127,11 @@ export function useParagraphComparison(...versions: Versions) {
 }
 
 /** NOTE: the part of a viewer its controls need, which a viewer has, and which a test or a caller's own viewer can have too. */
-type ControlledViewer = WatchableViewer & Pick<Viewer, "zoomIn" | "zoomOut" | "zoomTo" | "fitWidth" | "fitPage" | "rotateLeft" | "rotateRight" | "goToPage">;
+type ControlledViewer = WatchableViewer & Pick<Viewer, "zoomIn" | "zoomOut" | "zoomTo" | "fitWidth" | "fitPage" | "rotateLeft" | "rotateRight" | "setSpread" | "goToPage">;
 
 /**
  * NOTE: what a bar over a viewer needs, in one object: the viewer's zoom, what its zoom is held to, how far its
- * pages are turned, the page in view and how many pages there are, and the commands that change them. A bar of your own shows the first and binds
+ * pages are turned, how many stand side by side, the page in view and how many pages there are, and the commands that change them. A bar of your own shows the first and binds
  * its buttons to the second, and holds nothing itself.
  * NOTE: with no viewer yet, the state is at rest and the commands do nothing.
  * NOTE: the commands keep their identity while the state changes, and take nothing a button's press would hand
@@ -149,6 +149,7 @@ export function useViewerControls(viewer: ControlledViewer | null) {
       fitPage: () => viewer?.fitPage(),
       rotateLeft: () => viewer?.rotateLeft(),
       rotateRight: () => viewer?.rotateRight(),
+      setSpread: (spread: ViewerSpread) => viewer?.setSpread(spread),
       goToPage: (page: number) => viewer?.goToPage(page),
     }),
     [viewer],

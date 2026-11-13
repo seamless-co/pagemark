@@ -1,5 +1,5 @@
 import type { Readable } from "pagemark-document";
-import type { Viewer, ViewerFit, ViewerRotation } from "pagemark-viewer";
+import type { Viewer, ViewerFit, ViewerRotation, ViewerSpread } from "pagemark-viewer";
 
 /** NOTE: what a bar over a viewer shows. */
 export type ViewerState = {
@@ -9,25 +9,27 @@ export type ViewerState = {
   fit: ViewerFit | null;
   /** NOTE: how far every page is shown turned, clockwise, in degrees. */
   rotation: ViewerRotation;
-  /** NOTE: the page at the middle of the pane, counted from 0. */
+  /** NOTE: whether pages stand one to a row or two. */
+  spread: ViewerSpread;
+  /** NOTE: the page at the middle of the pane, counted from 0. Of two to a row, it is the left one. */
   page: number;
   pageCount: number;
 };
 
 /** NOTE: the state to show while no viewer is built. */
-export const NO_VIEWER: ViewerState = { zoom: 1, fit: null, rotation: 0, page: 0, pageCount: 0 };
+export const NO_VIEWER: ViewerState = { zoom: 1, fit: null, rotation: 0, spread: "single", page: 0, pageCount: 0 };
 
 /** NOTE: the part of a viewer its state is read from, so a test, or a caller's own viewer, can stand in for one. */
-export type WatchableViewer = Pick<Viewer, "zoom" | "fit" | "rotation" | "pageInView" | "pageCount"> & {
+export type WatchableViewer = Pick<Viewer, "zoom" | "fit" | "rotation" | "spread" | "pageInView" | "pageCount"> & {
   on(event: "zoom" | "pageInView", listener: () => void): () => void;
 };
 
-/** NOTE: a viewer's fit and its rotation change only as it zooms, so these two tell of everything in the state. */
+/** NOTE: a viewer's fit, rotation and spread change only as it zooms, so these two tell of everything in the state. */
 const WATCHED = ["zoom", "pageInView"] as const;
-const KEYS = ["zoom", "fit", "rotation", "page", "pageCount"] as const satisfies ReadonlyArray<keyof ViewerState>;
+const KEYS = ["zoom", "fit", "rotation", "spread", "page", "pageCount"] as const satisfies ReadonlyArray<keyof ViewerState>;
 
 /**
- * NOTE: a viewer's zoom, fit, rotation and page as one state that says when it changes. A viewer tells of them in two events; a
+ * NOTE: a viewer's zoom, fit, rotation, spread and page as one state that says when it changes. A viewer tells of them in two events; a
  * bar shows them together, and a framework follows one state more easily than several events.
  * NOTE: it holds nothing of its own. Asked, it reads the viewer, and gives the state it gave before while that is
  * still true. It listens to the viewer only while something listens to it.
@@ -39,7 +41,7 @@ export function viewerState(viewer: WatchableViewer): Readable<ViewerState> {
 
   const get = (): ViewerState => {
     const page = Math.max(0, viewer.pageInView);
-    const next: ViewerState = { zoom: viewer.zoom, fit: viewer.fit, rotation: viewer.rotation, page, pageCount: viewer.pageCount };
+    const next: ViewerState = { zoom: viewer.zoom, fit: viewer.fit, rotation: viewer.rotation, spread: viewer.spread, page, pageCount: viewer.pageCount };
     if (known && KEYS.every((key) => known?.[key] === next[key])) return known;
     known = next;
     return known;

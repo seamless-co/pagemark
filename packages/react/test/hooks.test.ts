@@ -97,6 +97,7 @@ test("a viewer's controls give its state and its commands as one object, and eac
     zoom: 2,
     fit: "page" as const,
     rotation: 90 as const,
+    spread: "double" as const,
     pageInView: 2,
     pageCount: 5,
     on: () => () => undefined,
@@ -107,10 +108,11 @@ test("a viewer's controls give its state and its commands as one object, and eac
     fitPage: () => void calls.push("page"),
     rotateLeft: () => void calls.push("left"),
     rotateRight: () => void calls.push("right"),
+    setSpread: (spread: string) => void calls.push(`spread ${spread}`),
     goToPage: (page: number) => void calls.push(`go ${page}`),
   };
   const controls = firstRender(() => useViewerControls(viewer));
-  assert.deepEqual([controls.zoom, controls.fit, controls.rotation, controls.page, controls.pageCount], [2, "page", 90, 2, 5]);
+  assert.deepEqual([controls.zoom, controls.fit, controls.rotation, controls.spread, controls.page, controls.pageCount], [2, "page", 90, "double", 2, 5]);
   controls.zoomIn();
   controls.zoomOut();
   controls.zoomTo(3);
@@ -118,14 +120,16 @@ test("a viewer's controls give its state and its commands as one object, and eac
   controls.fitPage();
   controls.rotateLeft();
   controls.rotateRight();
+  controls.setSpread("single");
   controls.goToPage(4);
-  assert.deepEqual(calls, ["in", "out", "to 3", "width", "page", "left", "right", "go 4"]);
+  assert.deepEqual(calls, ["in", "out", "to 3", "width", "page", "left", "right", "spread single", "go 4"]);
 });
 
 test("with no viewer the controls are at rest, and their commands can still be called", () => {
   const controls = firstRender(() => useViewerControls(null));
-  assert.deepEqual([controls.zoom, controls.fit, controls.rotation, controls.page, controls.pageCount], [1, null, 0, 0, 0]);
+  assert.deepEqual([controls.zoom, controls.fit, controls.rotation, controls.spread, controls.page, controls.pageCount], [1, null, 0, "single", 0, 0]);
   controls.rotateRight();
+  controls.setSpread("double");
   controls.zoomIn();
   controls.fitPage();
   controls.goToPage(2);

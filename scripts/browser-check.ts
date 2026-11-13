@@ -7,6 +7,7 @@
  */
 import "./browser-checks/pages.ts";
 import "./browser-checks/rotation.ts";
+import "./browser-checks/spread.ts";
 import "./browser-checks/touch.ts";
 import "./browser-checks/no-server.ts";
 import "./browser-checks/marks.ts";

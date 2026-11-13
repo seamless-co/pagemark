@@ -77,6 +77,9 @@ export type ViewerFit = "width" | "page";
 /** NOTE: how far the pages are shown turned, clockwise, in degrees. */
 export type ViewerRotation = 0 | 90 | 180 | 270;
 
+/** NOTE: how many pages stand side by side: one, or two as in an open book, the first page on the left. */
+export type ViewerSpread = "single" | "double";
+
 export type ViewerOptions = {
   pages: ReadonlyArray<ViewerPage>;
   /**
@@ -131,6 +134,8 @@ export type Viewer = {
   readonly fit: ViewerFit | null;
   /** NOTE: how far every page is shown turned. Like `fit`, it changes only as the viewer zooms. */
   readonly rotation: ViewerRotation;
+  /** NOTE: whether pages stand one to a row or two. Like `fit`, it changes only as the viewer zooms. */
+  readonly spread: ViewerSpread;
   /** NOTE: calls `listener` each time the viewer tells of `event`, until the function it returns is called. */
   on<Name extends keyof ViewerEvents>(event: Name, listener: (...values: ViewerEvents[Name]) => void): () => void;
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
@@ -175,6 +180,12 @@ export type Viewer = {
   rotateRight(): void;
   rotateLeft(): void;
   rotateTo(rotation: ViewerRotation): void;
+  /**
+   * NOTE: stands the pages one to a row or two. Two are a pair as in an open book: the first and second page, the
+   * third and fourth, and a last page alone on the left. What is at the middle of the pane stays there, and a zoom
+   * held to the pane is fitted again, to the pair. With two to a row, the page in view is the left one of the pair.
+   */
+  setSpread(spread: ViewerSpread): void;
   /** NOTE: moves the pages under the pane by a distance in page units along the screen, at once and without gliding. */
   moveBy(x: number, y: number): void;
   destroy(): void;

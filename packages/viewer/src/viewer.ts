@@ -56,6 +56,9 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     get rotation() {
       return view.rotation;
     },
+    get spread() {
+      return view.spread;
+    },
     on: events.on,
     setLayer: marks.setLayer,
     setMarks: (drawn) => marks.setLayer(DEFAULT_LAYER, drawn),
@@ -75,6 +78,7 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     rotateRight: () => view.rotateTo(((view.rotation + 90) % 360) as ViewerRotation),
     rotateLeft: () => view.rotateTo(((view.rotation + 270) % 360) as ViewerRotation),
     rotateTo: view.rotateTo,
+    setSpread: view.setSpread,
     moveBy: view.moveBy,
 
     destroy() {

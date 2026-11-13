@@ -526,6 +526,27 @@ async function letterOverPageBreaks(): Promise<Uint8Array> {
   return pdf.save();
 }
 
+/**
+ * NOTE: pages of two shapes: wide, tall, tall, wide, wide, tall. Two to a row, each column holds both shapes, so a
+ * tall page has room to stand away from its neighbour if a viewer let it, on the left and on the right. The last
+ * row starts with a wide page, which stands lower than the tall one beside it.
+ */
+async function brochureOfTwoShapes(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create(SAME_EVERY_TIME);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const WIDE: [number, number] = [792, 612];
+  const bodies: Array<[shape: [number, number], body: string]> = [
+    [WIDE, "The harbour map opens the brochure, drawn across a wide page so the whole coast fits on it."],
+    [LETTER, "Ferries leave the east quay every hour from early morning until the last light of the evening."],
+    [LETTER, "Walkers should carry water on the cliff path, which has no shade between the two lighthouses."],
+    [WIDE, "The tide table is set across a wide page, with a column for every day of the week."],
+    [WIDE, "The market square fills a wide page, each stall drawn where it stands on a Saturday."],
+    [LETTER, "Opening hours for the museum and the lighthouse close the brochure on its last page."],
+  ];
+  for (const [shape, body] of bodies) paragraph(pdf.addPage(shape), regular, body, { x: 72, y: shape[1] - 60, width: shape[0] - 144, size: 11 });
+  return pdf.save();
+}
+
 /** NOTE: what an older OCR made of a few words; each is a likely misreading that still looks like a word. */
 const EARLIER_MISREADINGS: Record<string, string> = { notice: "notlce", current: "cunent" };
 /** NOTE: the share of its size a letter without a tail rises above the line, near enough for any print. */
@@ -589,4 +610,5 @@ await writeFile(path.join(OUT, "profile-after.pdf"), await profile(PROFILE_AFTER
 await writeFile(path.join(OUT, "agreement-scan-layer.pdf"), await scanWithLayer(agreementBytes));
 await writeFile(path.join(OUT, "report-page-breaks.pdf"), await reportOverPageBreaks());
 await writeFile(path.join(OUT, "letter-page-breaks.pdf"), await letterOverPageBreaks());
+await writeFile(path.join(OUT, "brochure-two-shapes.pdf"), await brochureOfTwoShapes());
 console.log(`wrote fixtures to ${OUT}`);

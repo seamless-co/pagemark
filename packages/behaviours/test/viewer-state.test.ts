@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ViewerFit, ViewerRotation } from "pagemark-viewer";
+import type { ViewerFit, ViewerRotation, ViewerSpread } from "pagemark-viewer";
 
 import { viewerState, type WatchableViewer } from "../src/index.ts";
 
@@ -10,7 +10,7 @@ type Told = "zoom" | "pageInView";
 /** NOTE: stands in for a viewer: it holds what a viewer holds, and tells of a change as a viewer does. */
 function fakeViewer() {
   const listeners = new Map<Told, Set<() => void>>();
-  const held = { zoom: 1.5, fit: "width" as ViewerFit | null, rotation: 0 as ViewerRotation, pageInView: 0, pageCount: 4 };
+  const held = { zoom: 1.5, fit: "width" as ViewerFit | null, rotation: 0 as ViewerRotation, spread: "single" as ViewerSpread, pageInView: 0, pageCount: 4 };
   const viewer: WatchableViewer = {
     get zoom() {
       return held.zoom;
@@ -20,6 +20,9 @@ function fakeViewer() {
     },
     get rotation() {
       return held.rotation;
+    },
+    get spread() {
+      return held.spread;
     },
     get pageInView() {
       return held.pageInView;
@@ -45,7 +48,7 @@ function fakeViewer() {
 test("a viewer's zoom, fit and page are one state, the same one until any of them changes", () => {
   const fake = fakeViewer();
   const state = viewerState(fake.viewer);
-  assert.deepEqual(state.get(), { zoom: 1.5, fit: "width", rotation: 0, page: 0, pageCount: 4 });
+  assert.deepEqual(state.get(), { zoom: 1.5, fit: "width", rotation: 0, spread: "single", page: 0, pageCount: 4 });
   assert.equal(state.get(), state.get(), "asked twice with nothing changed, it is the very same state");
 
   let told = 0;
@@ -57,17 +60,20 @@ test("a viewer's zoom, fit and page are one state, the same one until any of the
 
   fake.change("zoom", { fit: null });
   fake.change("pageInView", { pageInView: 3 });
-  assert.deepEqual([told, state.get()], [3, { zoom: 2, fit: null, rotation: 0, page: 3, pageCount: 4 }], "a zoom that only let go of the fit is a change too");
+  assert.deepEqual([told, state.get()], [3, { zoom: 2, fit: null, rotation: 0, spread: "single", page: 3, pageCount: 4 }], "a zoom that only let go of the fit is a change too");
 
   fake.change("zoom", { rotation: 90 });
   assert.deepEqual([told, state.get().rotation], [4, 90], "and so is one that only turned the pages");
 
+  fake.change("zoom", { spread: "double" });
+  assert.deepEqual([told, state.get().spread], [5, "double"], "or stood them two to a row");
+
   fake.change("zoom", { zoom: 2 });
-  assert.equal(told, 4, "told of a zoom that changed nothing, it tells nobody");
+  assert.equal(told, 5, "told of a zoom that changed nothing, it tells nobody");
 
   stop();
   fake.change("zoom", { zoom: 3 });
-  assert.equal(told, 4, "one that stopped listening hears no more");
+  assert.equal(told, 5, "one that stopped listening hears no more");
   assert.equal(state.get().zoom, 3, "what it holds is still the viewer's own, read when asked");
 });
 

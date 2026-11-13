@@ -36,6 +36,21 @@
     0 0 0 1px rgb(0 0 0 / 0.06);
 }
 
+.pm-scroll[data-spread="double"] .pm-column {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  justify-content: center;
+  align-items: center;
+}
+
+.pm-scroll[data-spread="double"] .pm-page:nth-child(odd) {
+  justify-self: end;
+}
+
+.pm-scroll[data-spread="double"] .pm-page:nth-child(even) {
+  justify-self: start;
+}
+
 .pm-sheet {
   position: absolute;
   top: 0;

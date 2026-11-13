@@ -61,6 +61,7 @@ the viewer made itself, such as bringing a mark into view.
 | `pageCount` | Reads how many pages there are |
 | `fit` | Reads what the zoom is held to: `"width"`, `"page"`, or `null` after a zoom the reader chose |
 | `rotation` | Reads how far every page is shown turned, clockwise: `0`, `90`, `180` or `270` |
+| `spread` | Reads how many pages stand in a row: `"single"`, or `"double"` for two |
 | `on(event, listener)` | Listens to one of the [events](#events). Returns the function that stops it. |
 | `setMarks(marks)` | Replaces the marks of the default layer |
 | `setLayer(layer, marks)` | Replaces the marks of one named layer |
@@ -78,6 +79,7 @@ the viewer made itself, such as bringing a mark into view.
 | `fitPage()` | Fit a whole page in the pane, put the page in view in the middle of it, and keep it so when the pane resizes |
 | `rotateRight()`, `rotateLeft()` | Show every page turned a quarter further, clockwise or back |
 | `rotateTo(rotation)` | Show every page turned to `0`, `90`, `180` or `270` |
+| `setSpread(spread)` | Stand the pages one to a row, `"single"`, or two, `"double"` |
 | `moveBy(x, y)` | Move the pages under the pane by a distance in page units along the screen, at once |
 | `destroy()` | Removes the viewer and frees what it holds |
 
@@ -92,6 +94,11 @@ A turn is for a scan fed in sideways. It changes how the pages are shown and not
 same place, so marks, text, links and attachments turn with their page, and every event still tells of page points.
 What is at the middle of the pane stays there, and a zoom held to the pane is fitted again, since a turned page is
 another shape. Like `fit`, `rotation` changes only as the viewer zooms. A viewer starts upright.
+
+Two pages to a row stand as in an open book: the first page with the second, the third with the fourth, and a last
+page alone on the left. The two of a pair meet in the middle of their row. A zoom held to the pane is fitted to the
+widest pair, `fitPage()` shows a whole pair, and `pageInView` is the left page of the pair at the middle of the
+pane. Like `fit`, `spread` changes only as the viewer zooms. A viewer starts with one page to a row.
 
 In React, [`useViewerControls`](behaviours-and-hooks.md#viewer-controls) gives a bar of your own these readings and
 calls as one object.
