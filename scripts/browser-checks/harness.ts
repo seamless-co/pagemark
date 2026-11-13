@@ -5,6 +5,8 @@ import path from "node:path";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 
 import { type Box, findQuote, type Reading } from "../../packages/core/src/index.ts";
+import { turnedBox, turnedSize } from "../../packages/viewer/src/turn.ts";
+import type { ViewerRotation } from "../../packages/viewer/src/types.ts";
 
 /**
  * NOTE: what the browser checks share: where the demo and the server are, the made-up files, how a check is added
@@ -169,6 +171,15 @@ export const FRAME_PAGE = (index: number) => `.frame-page:nth-child(${index + 1}
 export type PlaceOf = (bounds: Box, size: { width: number; height: number }, place: Box) => Box;
 
 const UPRIGHT: PlaceOf = (bounds, size, place) => placeOnScreen(bounds, size.width, place);
+
+/** NOTE: where a place on a page is on the screen while the pages are shown turned. */
+export const placeTurned =
+  (rotation: ViewerRotation): PlaceOf =>
+  (bounds, size, place) => {
+    const turned = turnedBox(size, rotation, place);
+    const zoom = bounds.width / turnedSize(size, rotation).width;
+    return { x: bounds.x + turned.x * zoom, y: bounds.y + turned.y * zoom, width: turned.width * zoom, height: turned.height * zoom };
+  };
 
 export async function assertMarkOnWords(page: Page, id: string, quote: string, pageSelector = OWN_PAGE, placeOf = UPRIGHT): Promise<void> {
   const read = await reading(id);

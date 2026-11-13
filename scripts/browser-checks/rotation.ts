@@ -3,18 +3,9 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
 import { type Box, lineText, wordRangeText } from "../../packages/core/src/index.ts";
-import { turnedBox, turnedSize } from "../../packages/viewer/src/turn.ts";
+import { turnedSize } from "../../packages/viewer/src/turn.ts";
 import type { ViewerRotation } from "../../packages/viewer/src/types.ts";
-import { assertMarkOnWords, boxOf, check, drag, open, panel, type PlaceOf, reading, selectedText, squash, waitForCount } from "./harness.ts";
-
-/** NOTE: where a place on a page is on the screen while the pages are shown turned. */
-const placeTurned =
-  (rotation: ViewerRotation): PlaceOf =>
-  (bounds, size, place) => {
-    const turned = turnedBox(size, rotation, place);
-    const zoom = bounds.width / turnedSize(size, rotation).width;
-    return { x: bounds.x + turned.x * zoom, y: bounds.y + turned.y * zoom, width: turned.width * zoom, height: turned.height * zoom };
-  };
+import { assertMarkOnWords, boxOf, check, drag, open, panel, placeTurned, reading, selectedText, squash, waitForCount } from "./harness.ts";
 
 const FIRST = '.pm-page[data-page="0"]';
 
