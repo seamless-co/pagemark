@@ -21,7 +21,7 @@ check("a PDF's own links are laid over its pages, lead where the file says, and 
   await page.waitForSelector(".pm-link");
   const links = await linksOn(page, 0);
   assert.deepEqual(links.map((link) => link.href), ["https://example.com/terms", "mailto:handbook@example.com", "#page-2"], "the file's fourth link would run a script, and is not there");
-  assert.deepEqual([links[0]?.target, links[0]?.rel, links[0]?.tabIndex], ["_blank", "noopener noreferrer", 0], "an address opens in a new tab that cannot reach this one, and a keyboard reaches the link");
+  assert.deepEqual([links[0]?.target, links[0]?.rel, links[0]?.tabIndex], ["_blank", "noopener noreferrer nofollow", 0], "an address opens in a new tab that cannot reach this one, and a keyboard reaches the link");
 
   const [bounds, drawn] = await boxesOf(page, ['.pm-page[data-page="0"]', '.pm-page[data-page="0"] .pm-link']);
   assert.ok(bounds && drawn);
