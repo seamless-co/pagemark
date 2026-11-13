@@ -83,8 +83,8 @@ use depends on.
 
 - **The package holds the browser side only.** The server, the reader with OCR, and the Tesseract engine are used
   from inside this repository.
-- **The package is not in a registry.** A project copies the file in and pins it.
-- **There is no licence.** The repository is private.
+- **The package is not in a registry.** A project pins the file, copied in or by a release's address.
+- **There is no licence.** Anyone can read the repository, and nothing yet says what they may do with it.
 - **No check runs on its own.** The tests and the browser checks are run by hand before a commit.
 
 ## What has not been proven

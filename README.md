@@ -4,8 +4,8 @@ pagemark links what was read from a document to the place on the page where it s
 PDF or a picture of a page, and it answers two questions: where on the page is this text, and what text is at this
 place. It also shows the pages in a web application, with marks on them.
 
-It is a proof of concept that works end to end. The repository is private, and the browser side is built into one
-package that another project can pin.
+It is a proof of concept that works end to end. The browser side is built into one package that another project
+can pin.
 
 ## What you can do with it
 

@@ -36,8 +36,16 @@ file in a fresh project elsewhere, type-checks and builds that project, and runs
 
 3. Install. Your lockfile records the file's hash, so a clean checkout installs the same bytes.
 
-Commit the file with your project. This repository is private, so a build on another machine cannot fetch it from
-here.
+Commit the file with your project, so a build on another machine installs the same bytes and fetches nothing.
+
+Each release also carries its file. To pin a release by its address instead of copying the file, use the address
+in place of `file:vendor/…`:
+
+```json
+"pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.3.0/pagemark-0.3.0.tgz"
+```
+
+That works for as long as the repository can be read without signing in.
 
 ## Import what you need
 
