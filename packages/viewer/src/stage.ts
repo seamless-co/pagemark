@@ -20,10 +20,14 @@ export type Stage = {
  */
 export type StagePage = ViewPage & { readonly box: HTMLElement };
 
-export function createStage(container: HTMLElement, pages: ReadonlyArray<ViewerPage>): Stage {
+export function createStage(container: HTMLElement, pages: ReadonlyArray<ViewerPage>, label?: string): Stage {
   container.classList.add("pm-viewer");
   const scroll = element("pm-scroll");
   scroll.tabIndex = 0;
+  if (label !== undefined) {
+    scroll.setAttribute("role", "group");
+    scroll.setAttribute("aria-label", label);
+  }
   const column = element("pm-column");
   const floats = element("pm-floats");
   scroll.append(column, floats);

@@ -45,7 +45,7 @@ export type PagemarkViewerProps = Omit<ViewerOptions, "pages" | "imageUrl"> &
  * one builds the viewer again. A document's own keep theirs.
  */
 export function PagemarkViewer(props: PagemarkViewerProps) {
-  const { document, scales, marks, layers, focusedMarkId, onViewer, className, pages: ownPages, imageUrl: ownImageUrl, tileUrl: ownTileUrl, text: ownText, links: ownLinks, ...events } = props;
+  const { document, scales, label, marks, layers, focusedMarkId, onViewer, className, pages: ownPages, imageUrl: ownImageUrl, tileUrl: ownTileUrl, text: ownText, links: ownLinks, ...events } = props;
   const read = useReadable(document ?? null, NOT_OPEN);
   const pages = ownPages ?? read.sizes;
   const imageUrl = ownImageUrl ?? document?.pageImage;
@@ -92,6 +92,18 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
       handlers.current.onViewer?.(null);
     };
   }, [pages, imageUrl, tileUrl, scales]);
+
+  /** NOTE: a name is set on the pane and not given when the viewer is made, so a new name does not build the viewer again. */
+  useEffect(() => {
+    const pane = viewer.current?.pane;
+    if (!pane || label === undefined) return undefined;
+    pane.setAttribute("role", "group");
+    pane.setAttribute("aria-label", label);
+    return () => {
+      pane.removeAttribute("role");
+      pane.removeAttribute("aria-label");
+    };
+  }, [label, pages, imageUrl, tileUrl, scales]);
 
   useEffect(() => {
     viewer.current?.setMarks(marks ?? []);

@@ -184,3 +184,11 @@ check(
   },
   { reducedMotion: "reduce" },
 );
+
+check("the pane a keyboard reaches has a name, and a link out of the document tells the site nothing of where it came from", async (page) => {
+  await open(page, "handbook-links.pdf");
+  const pane = page.locator(".pm-scroll");
+  assert.deepEqual([await pane.getAttribute("role"), await pane.getAttribute("aria-label"), await pane.getAttribute("tabindex")], ["group", "Pages of handbook-links.pdf", "0"]);
+  await page.waitForSelector(".pm-link[href^='http']", { state: "attached" });
+  assert.equal(await page.locator(".pm-link[href^='http']").first().getAttribute("rel"), "noopener noreferrer nofollow");
+});

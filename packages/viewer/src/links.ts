@@ -48,7 +48,7 @@ export function createLinks(view: View): Links {
           if (!url) continue;
           anchor.href = url;
           anchor.target = "_blank";
-          anchor.rel = "noopener noreferrer";
+          anchor.rel = "noopener noreferrer nofollow";
           anchor.setAttribute("aria-label", link.label ?? url);
         } else {
           const to = link.toPage;

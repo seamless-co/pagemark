@@ -18,6 +18,7 @@ Builds a viewer inside `element` and returns a `Viewer`. The viewer fills the el
 | `tileUrl` | `(page, scale, box, signal) => string \| Promise<string>` | The address of one box of a page, drawn at exactly `scale`. With it, the page stays sharp at any zoom. |
 | `releaseImage` | `(url) => void` | Called when the viewer stops using an address, so a source can free what it made. |
 | `scales` | `number[]` | The scales whole pages are asked for at. Default `0.5, 1, 1.5, 2, 2.5, 3, 4, 6`. |
+| `label` | string | Names the scrolling pane, which a keyboard reaches, for a screen reader. Left out, the pane has no name. |
 
 `signal` aborts once the page or the tile is no longer wanted.
 
@@ -59,6 +60,7 @@ the viewer made itself, such as bringing a mark into view.
 | `zoom` | Reads the zoom: screen pixels for each page unit |
 | `pageInView` | Reads the page at the middle of the pane, from 0 |
 | `pageCount` | Reads how many pages there are |
+| `pane` | The element that scrolls the pages and takes the keyboard, to name, describe or listen on |
 | `fit` | Reads what the zoom is held to: `"width"`, `"page"`, or `null` after a zoom the reader chose |
 | `rotation` | Reads how far every page is shown turned, clockwise: `0`, `90`, `180` or `270` |
 | `spread` | Reads how many pages stand in a row: `"single"`, or `"double"` for two |

@@ -256,6 +256,7 @@ export function App() {
               <PagemarkViewer
                 className={mode === "region" ? "viewer is-region" : "viewer"}
                 document={document}
+                label={`Pages of ${ready.name}`}
                 marks={marks}
                 layers={layers}
                 focusedMarkId={focusedMarkId}

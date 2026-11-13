@@ -22,7 +22,7 @@ const DEFAULT_LAYER = "marks";
  */
 export function createViewer(container: HTMLElement, options: ViewerOptions): Viewer {
   const events = createEvents<ViewerEvents>();
-  const stage = createStage(container, options.pages);
+  const stage = createStage(container, options.pages, options.label);
   const view = createViewport(stage, { onPageInView: (page) => events.emit("pageInView", page) });
   const marks = createMarks(view, { onPress: (point, under) => events.emit("press", point, under) });
   const text = createText(view);
@@ -50,6 +50,7 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
       return view.pageInView;
     },
     pageCount: options.pages.length,
+    pane: view.pane,
     get fit() {
       return view.fit;
     },

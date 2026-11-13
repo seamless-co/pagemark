@@ -102,6 +102,8 @@ export type ViewerOptions = {
   /** NOTE: called when the viewer stops using an address `imageUrl` or `tileUrl` gave, so a source can free what it made for it. */
   releaseImage?: (url: string) => void;
   scales?: ReadonlyArray<number>;
+  /** NOTE: names the scrolling pane, which a keyboard reaches, for a screen reader. Left out, the pane has no name. */
+  label?: string;
 };
 
 /**
@@ -141,6 +143,11 @@ export type Viewer = {
   readonly rotation: ViewerRotation;
   /** NOTE: whether pages stand one to a row or two. Like `fit`, it changes only as the viewer zooms. */
   readonly spread: ViewerSpread;
+  /**
+   * NOTE: the element that scrolls the pages and takes the keyboard. It is the caller's to name, describe and
+   * listen on, such as for keys of its own. What is inside it is the viewer's.
+   */
+  readonly pane: HTMLElement;
   /** NOTE: calls `listener` each time the viewer tells of `event`, until the function it returns is called. */
   on<Name extends keyof ViewerEvents>(event: Name, listener: (...values: ViewerEvents[Name]) => void): () => void;
   /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
