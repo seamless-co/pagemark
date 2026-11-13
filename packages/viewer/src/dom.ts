@@ -33,3 +33,11 @@ export function placeOver(node: HTMLElement, box: Box, page: { width: number; he
   node.style.width = `${(box.width / page.width) * 100}%`;
   node.style.height = `${(box.height / page.height) * 100}%`;
 }
+
+/**
+ * NOTE: how a move the viewer makes itself is shown: gliding, or at once for a reader whose system asks for less
+ * motion. It is asked each time, since a reader can change the setting while a document is open.
+ */
+export function glide(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}

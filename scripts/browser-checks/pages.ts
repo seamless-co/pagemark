@@ -167,3 +167,20 @@ check("fit to page shows the page in view whole, holds through a change of windo
   await page.waitForTimeout(500);
   assert.ok(Math.abs((await pageInPane(page, 2)).sheet.height - chosen) <= 1, "and the zoom they chose stays through a change of window");
 });
+
+check(
+  "for a reader who asked for less motion, going to a page is there at once, with no glide",
+  async (page) => {
+    await open(page, "agreement-long.pdf");
+    const top = () => page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTop ?? 0);
+    await page.click(".thumbs li:nth-child(40) button");
+    await page.waitForTimeout(120);
+    const soon = await top();
+    await page.waitForTimeout(700);
+    const later = await top();
+    assert.ok(soon > 10_000, `the pane is far down the document a moment after the press: ${soon}`);
+    assert.equal(soon, later, "and it is not still moving");
+    assert.match(squash(await page.locator(".readout").first().innerText()), /Page 40 of 120/);
+  },
+  { reducedMotion: "reduce" },
+);

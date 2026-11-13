@@ -1,6 +1,6 @@
 import type { Box } from "pagemark-core";
 
-import { clamp } from "./dom.ts";
+import { clamp, glide } from "./dom.ts";
 import type { Stage, StagePage } from "./stage.ts";
 import { turnedBox, turnedSize, unturnedBox, unturnedPoint } from "./turn.ts";
 import type { ScreenBox, ViewerFit, ViewerRotation, ViewerSpread } from "./types.ts";
@@ -346,7 +346,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       scroll.scrollTo({
         left: place.x + place.width / 2 - scroll.clientWidth / 2,
         top: place.y + place.height / 2 - scroll.clientHeight / 2,
-        behavior: "smooth",
+        behavior: glide(),
       });
     },
 
@@ -354,7 +354,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       const page = pages[index];
       if (!page) return;
       ownMove();
-      scroll.scrollTo({ top: topOf(Math.floor(page.index / across())) - COLUMN_PADDING / 2, behavior: "smooth" });
+      scroll.scrollTo({ top: topOf(Math.floor(page.index / across())) - COLUMN_PADDING / 2, behavior: glide() });
     },
 
     moveBy(x, y) {

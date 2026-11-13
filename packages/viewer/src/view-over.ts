@@ -1,6 +1,6 @@
 import type { Box } from "pagemark-core";
 
-import { element } from "./dom.ts";
+import { element, glide } from "./dom.ts";
 import type { ViewerPage } from "./types.ts";
 import type { Part, View, ViewChange, ViewPage, ViewShift } from "./view.ts";
 
@@ -144,7 +144,7 @@ export function viewOver(pane: HTMLElement, pages: ReadonlyArray<FramePage>, opt
     pane.scrollTo({
       left: align === "middle" ? place.x + place.width / 2 - pane.clientWidth / 2 : pane.scrollLeft,
       top: align === "middle" ? place.y + place.height / 2 - pane.clientHeight / 2 : place.y,
-      behavior: "smooth",
+      behavior: glide(),
     });
   };
 

@@ -107,7 +107,10 @@ export async function drag(page: Page, from: { x: number; y: number }, to: { x: 
 }
 
 
-type Check = { name: string; run: (page: Page) => Promise<void>; device: { hasTouch?: boolean } };
+/** NOTE: what a check asks of the device it runs on: a touch screen, or a reader who has asked for less motion. */
+type Device = { hasTouch?: boolean; reducedMotion?: "reduce" };
+
+type Check = { name: string; run: (page: Page) => Promise<void>; device: Device };
 
 const checks: Check[] = [];
 
@@ -115,7 +118,7 @@ const checks: Check[] = [];
 export const ids = new Map<string, string>();
 
 /** NOTE: adds a check to the run. Checks run one at a time, in the order they were added. */
-export function check(name: string, run: (page: Page) => Promise<void>, device: { hasTouch?: boolean } = {}): void {
+export function check(name: string, run: (page: Page) => Promise<void>, device: Device = {}): void {
   checks.push({ name, run, device });
 }
 
