@@ -7,6 +7,8 @@ import { chromium, type Page } from "playwright";
  * CONSTRAINT: run it against a build made with `vite build --mode profile` and served with `vite preview`. Only
  * React's profiling build times its drawing, and that mode also keeps the components' names.
  * NOTE: it listens where React's own developer tools listen, so the demo carries nothing for it.
+ * NOTE: beside React's time it prints what the page's main thread spent on each event, script and layout apart, so
+ * React's share of the work can be seen against the viewer's own.
  */
 const DEMO = process.env.PAGEMARK_DEMO ?? "http://localhost:5184";
 const API = process.env.PAGEMARK_API ?? "http://localhost:8787";
@@ -64,7 +66,13 @@ function listenToReact(): void {
   requestAnimationFrame(frame);
 }
 
+/** NOTE: what the page's main thread has spent so far, in milliseconds, by kind of work, as the browser itself counts it. */
+type Spent = { script: number; layout: number; style: number; all: number };
+let spentBefore: Spent = { script: 0, layout: 0, style: 0, all: 0 };
+let spent: () => Promise<Spent> = async () => spentBefore;
+
 async function reset(page: Page): Promise<void> {
+  spentBefore = await spent();
   await page.evaluate(() => {
     const held = (window as unknown as { pagemarkRenders: Held }).pagemarkRenders;
     held.commits.length = 0;
@@ -88,7 +96,10 @@ async function report(page: Page, label: string, events: number): Promise<void> 
   }
   const gaps = frames.slice(1).map((at, index) => at - (frames[index] ?? at));
   const drawnEach = commits.map((commit) => commit.drawn.length).sort((a, b) => a - b);
+  const now = await spent();
+  const each = (kind: keyof Spent) => round((now[kind] - spentBefore[kind]) / events);
   console.log(`\n${label}: ${events} events`);
+  console.log(`  main thread for each event: ${each("all")} ms, of which script ${each("script")} ms, layout ${each("layout")} ms, styles ${each("style")} ms`);
   console.log(`  React drew ${commits.length} times, ${round(total)} ms in all; median ${round(times[Math.floor(times.length / 2)] ?? 0)} ms, longest ${round(times.at(-1) ?? 0)} ms`);
   console.log(`  components drawn each time: median ${drawnEach[Math.floor(drawnEach.length / 2)] ?? 0}, most ${drawnEach.at(-1) ?? 0}`);
   console.log(`  frames longer than 20 ms: ${gaps.filter((gap) => gap > 20).length} of ${gaps.length}; longest ${round(Math.max(0, ...gaps))} ms`);
@@ -104,13 +115,26 @@ if (!id) throw new Error(`${NAME} is not uploaded. Run the browser checks once, 
 const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 await page.addInitScript(listenToReact);
-if (SLOWER > 1) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: SLOWER });
+const session = await page.context().newCDPSession(page);
+await session.send("Performance.enable");
+spent = async () => {
+  const { metrics } = await session.send("Performance.getMetrics");
+  const of = (name: string) => (metrics.find((metric) => metric.name === name)?.value ?? 0) * 1000;
+  return { script: of("ScriptDuration"), layout: of("LayoutDuration"), style: of("RecalcStyleDuration"), all: of("TaskDuration") };
+};
+if (SLOWER > 1) await session.send("Emulation.setCPUThrottlingRate", { rate: SLOWER });
 await page.goto(`${DEMO}/?draw=server#${id}`);
 await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
 await page.waitForTimeout(1500);
 
 const timed = await page.evaluate(() => (window as unknown as { pagemarkRenders: Held }).pagemarkRenders.commits.some((commit) => Number.isFinite(commit.ms) && commit.ms > 0));
 if (!timed) throw new Error("React timed none of its drawing. Build the demo with `vite build --mode profile`.");
+
+/** NOTE: `PAGEMARK_SHOWN` lays the pages out another way before measuring: `turned`, `pairs`, or both with a comma between. */
+const SHOWN = (process.env.PAGEMARK_SHOWN ?? "").split(",");
+if (SHOWN.includes("turned")) await page.click('button[aria-label="Turn the pages right"]');
+if (SHOWN.includes("pairs")) await page.click('.bar button:text-is("Two pages")');
+if (SHOWN.some((way) => way !== "")) await page.waitForTimeout(1500);
 
 const pane = await page.locator(".pm-scroll").boundingBox();
 if (!pane) throw new Error("The viewer is not on screen.");

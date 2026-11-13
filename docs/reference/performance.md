@@ -56,7 +56,7 @@ of 1440 by 900 pixels. The reader turns the wheel 40 times, zooming in and back 
 |---|---|---|
 | In the top component, from `onZoom` and `onPageInView` | 12 | 0.27 ms |
 | In the bar and in the list of pages, each with `useViewerControls` | 2 | 0.22 ms |
-| The same, on a processor six times slower | 2 | 1.25 ms |
+| The same, on a processor six times slower | 2 | 1.2 ms |
 | In the bar with `useViewerControls`, while the list of pages listens to `pageInView` alone | 1 | 0.02 ms |
 
 The bar costs 0.02 ms or less for each turn. Nearly all of the rest is the list of 120 page thumbnails, drawn again
@@ -64,6 +64,19 @@ for a zoom it does not show. That is 1% of a frame here and 7% on the slower pro
 
 A component that is costly to draw and shows the page alone, such as a list of thousands of thumbnails, should
 listen to the page itself with `onPageInView` or `viewer.on("pageInView", listener)`.
+
+React's part is small beside what a zoom costs the browser. For each turn of the wheel the main thread works about
+8 ms: 0.9 ms of script, of which React's 0.22 ms is a part, 1.6 ms of layout, 1.9 ms of styles, and the rest
+painting. A file of 4 pages costs 7 ms, so the cost follows what is on screen and not how long the file is.
+
+| How the pages are shown | Main thread for each turn of the wheel |
+|---|---|
+| One to a row, upright | 8.0 ms |
+| Turned a quarter | 9.6 ms |
+| Two to a row | 14.2 ms |
+
+Two to a row costs more because about twice as many pages are on screen. On a processor six times slower, a turn
+of the wheel takes longer than a frame, and the zoom is seen to step.
 
 ## How right the readings are
 
@@ -105,6 +118,8 @@ pnpm --filter pagemark-demo exec vite preview
 
 node scripts/measure-renders.ts agreement-long.pdf   # PAGEMARK_CPU=6 stands in for a processor six times slower
 ```
+
+`PAGEMARK_SHOWN=turned`, `pairs`, or both with a comma between, lays the pages out that way before measuring.
 
 `PAGEMARK_DRAW=browser` or `auto` measures the other drawing modes. The scripts run the full browser, because the
 headless shell draws in software and overstates memory several times over. Memory is the footprint macOS charges to
