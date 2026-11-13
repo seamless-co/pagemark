@@ -28,7 +28,7 @@ file in a fresh project elsewhere, type-checks and builds that project, and runs
    ```json
    {
      "dependencies": {
-       "pagemark": "file:vendor/pagemark-0.2.1.tgz",
+       "pagemark": "file:vendor/pagemark-0.3.0.tgz",
        "@hyzyla/pdfium": "3.0.0"
      }
    }
