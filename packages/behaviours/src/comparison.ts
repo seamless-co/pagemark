@@ -15,6 +15,7 @@ export function comparisonMarks(changes: ReadonlyArray<Change>, side: Side): Cha
       page: run.page,
       rects: run.rects,
       tone: change.kind === "moved" ? "moved" : side === "before" ? "removed" : "added",
+      ...(span === 0 ? { label: `Change ${order + 1} of ${changes.length}. ${changeNote(change, side)}` } : {}),
       of: { kind: "change", order, span, side, change },
     })),
   );
@@ -53,7 +54,14 @@ function placesOf(change: ParagraphChange, side: Side): Array<{ page: number; re
  */
 export function paragraphMarks(changes: ReadonlyArray<ParagraphChange>, side: Side): ParagraphMark[] {
   return changes.flatMap((change, order) =>
-    placesOf(change, side).map(({ page, rects, tone }) => ({ id: `paragraph-${order}-${page}`, page, rects, tone, of: { kind: "paragraph", order, side, change } })),
+    placesOf(change, side).map(({ page, rects, tone }, place) => ({
+      id: `paragraph-${order}-${page}`,
+      page,
+      rects,
+      tone,
+      ...(place === 0 ? { label: `Change ${order + 1} of ${changes.length}. ${paragraphNote(change, side)}` } : {}),
+      of: { kind: "paragraph", order, side, change },
+    })),
   );
 }
 

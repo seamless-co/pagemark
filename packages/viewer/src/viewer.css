@@ -167,6 +167,11 @@
   mix-blend-mode: multiply;
 }
 
+.pm-mark[role="button"]:focus-visible {
+  outline: 2px solid var(--pm-mark-keyboard-ring, #1d3f96);
+  outline-offset: 2px;
+}
+
 .pm-mark-focused {
   background: var(--pm-mark-focused, rgb(255 138 0 / 0.6));
   box-shadow: 0 0 0 2px var(--pm-mark-focused-ring, rgb(214 98 0 / 0.9));

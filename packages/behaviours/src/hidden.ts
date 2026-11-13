@@ -6,7 +6,14 @@ import type { HiddenMark } from "./marks.ts";
 
 /** NOTE: one mark for each stretch of hidden words, carrying the stretch, so a reader is shown where a file says something they cannot see. */
 export function hiddenMarks(runs: ReadonlyArray<HiddenRun>): HiddenMark[] {
-  return runs.map((run, order) => ({ id: `hidden-${order}`, page: run.page, rects: run.rects, tone: "hidden", of: { kind: "hidden", order, run } }));
+  return runs.map((run, order) => ({
+    id: `hidden-${order}`,
+    page: run.page,
+    rects: run.rects,
+    tone: "hidden",
+    label: `Hidden words "${run.text}": ${hiddenReason(run)}`,
+    of: { kind: "hidden", order, run },
+  }));
 }
 
 /** NOTE: why a stretch of words is hidden, in words a reader can be shown. */

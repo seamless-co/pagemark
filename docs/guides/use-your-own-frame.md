@@ -91,6 +91,9 @@ search.set("hourly rate");
 
 In React, take the marks from `useSearch` and hand them to `marks.setLayer` in an effect.
 
+A reader can step through these marks with the keyboard. To hear of one pressed with Enter, make the part with
+`createMarks(view, { onPress })`. [Viewer](../reference/viewer.md#marks-and-the-keyboard) lists the keys.
+
 ## Report what the pointer does
 
 The pointer part reports a hover, a press and a drag in page units. Give it the marks part's `marksAt`, so a press

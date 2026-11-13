@@ -48,7 +48,8 @@ use depends on.
 ## The viewer
 
 - **The page is an image.** Selection, copy and a screen reader work only when the viewer is given the page's text.
-  Marks are not reachable by keyboard.
+- **Marks were tried with the keyboard, not with a screen reader.** Their roles and names are set, and what a
+  screen reader makes of them has not been heard. The labels pagemark gives its own marks are in English.
 - **The text is drawn for the pages near the pane.** The browser's find and its select-all reach those pages alone. A
   copy of a selection made by dragging or with Shift is whole.
 - **A triple click selects one word**, where a web page would select the paragraph.

@@ -138,8 +138,8 @@ test("what a reader cannot see is marked where it sits, and a line says how much
     { page: 1, firstWord: 3, lastWord: 3, hidden: "tiny" as const, text: "you", rects },
   ];
   assert.deepEqual(hiddenMarks(runs), [
-    { id: "hidden-0", page: 0, rects, tone: "hidden", of: { kind: "hidden", order: 0, run: runs[0] } },
-    { id: "hidden-1", page: 1, rects, tone: "hidden", of: { kind: "hidden", order: 1, run: runs[1] } },
+    { id: "hidden-0", page: 0, rects, tone: "hidden", label: 'Hidden words "Total due": nothing shows where it sits', of: { kind: "hidden", order: 0, run: runs[0] } },
+    { id: "hidden-1", page: 1, rects, tone: "hidden", label: 'Hidden words "you": too small to read', of: { kind: "hidden", order: 1, run: runs[1] } },
   ]);
   assert.equal(markOfKind(hiddenMarks(runs).slice(1), "hidden")?.of.run, runs[1]);
   assert.deepEqual(runs.map(hiddenReason), ["nothing shows where it sits", "too small to read"]);
@@ -194,6 +194,7 @@ test("a change is marked on each side and traced back from its mark", () => {
     { kind: "added", before: [], after: [span(5)], beforeText: "", afterText: "extra" },
   ];
   const after = comparisonMarks(changes, "after");
+  assert.deepEqual(after.map((mark) => mark.label), ["Change 1 of 2. Was: old", undefined, "Change 2 of 2. Added"], "a change of several pieces is named once, on its first");
   assert.deepEqual(
     comparisonMarks(changes, "before").map((mark) => [mark.id, mark.tone, mark.of.side]),
     [["change-0-0", "removed", "before"]],
@@ -235,6 +236,7 @@ test("a paragraph change is one mark on each page it touches, and is lit and nam
 
   const before = paragraphMarks(changes, "before");
   const after = paragraphMarks(changes, "after");
+  assert.match(before[0]?.label ?? "", new RegExp(`^Change 1 of ${changes.length}\\. `), "a paragraph change says which change it is, and what became of it");
   assert.deepEqual(
     before.map((mark) => [mark.id, mark.page, mark.tone, mark.rects.length]),
     [
@@ -346,4 +348,13 @@ test("viewers linked for zoom alone do not scroll together", () => {
   before.readerScrolls(0, 120);
   before.readerZooms(3);
   assert.deepEqual(after.told, ["zoom 3"]);
+});
+
+test("a mark a reader can reach by keyboard says what it is, and a match over a page break is one stop", () => {
+  const rects = [{ x: 50, y: 50, width: 90, height: 12 }];
+  const overBreak = { page: 0, firstWord: 4, lastWord: 5, rects, continued: { page: 1, firstWord: 0, lastWord: 1, rects } };
+  const onePage = { page: 1, firstWord: 6, lastWord: 7, rects };
+  assert.deepEqual(matchMarks([overBreak, onePage], "match").map((mark) => mark.label), ["Match 1 of 2", undefined, "Match 2 of 2"]);
+  const located = [{ quote: "Total due", matches: [onePage, overBreak] }];
+  assert.deepEqual(quoteMarks(located).map((mark) => mark.label), ['Quote "Total due", place 1 of 2', 'Quote "Total due", place 2 of 2', undefined]);
 });

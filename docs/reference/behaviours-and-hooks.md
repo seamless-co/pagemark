@@ -143,7 +143,21 @@ out what a mark is.
 | `paragraph` | `paragraphMarks` | `order`, `side`, `change` |
 
 `order` is the place of the match, the run or the change in the list it came from. The marks of a line under the
-pointer, of selected words and of a dragged box carry nothing. A mark of your own can carry anything in `of`, and
+pointer, of selected words and of a dragged box carry nothing.
+
+Each of these marks also has a `label`, which makes it a button a
+[keyboard reaches](viewer.md#marks-and-the-keyboard) and a screen reader names:
+
+| Mark | Label |
+|---|---|
+| A match | `Match 2 of 7` |
+| A quote from a list | `Quote "hourly rate", place 2 of 3` |
+| Hidden words | `Hidden words "Total due": nothing shows where it sits` |
+| A change, by words or by paragraph | `Change 3 of 12. Was: thirty days` |
+
+A match that runs over a page break, and a change of several pieces, has the label on its first mark alone, so a
+reader stops once at it. The labels are in English. To say something else, give the marks your own `label` before
+you hand them to the viewer. A mark of your own can carry anything in `of`, and
 `markOfKind` passes it over.
 
 ## Comparison

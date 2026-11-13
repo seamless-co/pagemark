@@ -8,7 +8,7 @@ export { createPointer } from "./pointer.ts";
 export { createText } from "./text.ts";
 export type { Attachments } from "./attachments.ts";
 export type { Links } from "./links.ts";
-export type { Marks } from "./marks.ts";
+export type { MarkOptions, Marks } from "./marks.ts";
 export type { PictureOptions, Pictures } from "./pictures.ts";
 export type { Pointer, PointerOptions } from "./pointer.ts";
 export type { SelectableText } from "./text.ts";

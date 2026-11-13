@@ -17,6 +17,11 @@ export type ViewerMark<Of = unknown> = {
   rects: ReadonlyArray<Box>;
   /** NOTE: names the mark's look; it becomes the class `pm-mark-<tone>`. */
   tone?: string;
+  /**
+   * NOTE: what a screen reader says for the mark, such as "Match 2 of 7". A mark with one can be reached with the
+   * keyboard and pressed with Enter. One without is drawn and passed over, as a mark that follows the pointer should be.
+   */
+  label?: string;
   /** NOTE: what the mark stands for, of the caller's own choosing. The viewer keeps it with the mark and never reads it. */
   of?: Of;
 };

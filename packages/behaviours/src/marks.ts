@@ -26,21 +26,26 @@ export type ParagraphMark = Marked<{ kind: "paragraph"; order: number; side: Sid
 /** NOTE: everything a mark made here can stand for, told apart by `kind`. */
 export type MarkOf = (MatchMark | QuoteMark | HiddenMark | ChangeMark | ParagraphMark)["of"];
 
-/** NOTE: one mark for a match, or two for one that runs over a page break, the second on the page after. Both carry the same thing. */
-function marksOf<Of>(match: Match, id: string, tone: string | undefined, of: Of): Marked<Of>[] {
-  const first = { id, page: match.page, rects: match.rects, tone, of };
+/**
+ * NOTE: one mark for a match, or two for one that runs over a page break, the second on the page after. Both carry
+ * the same thing. The first alone carries the label, so a reader stepping through marks stops once at each match.
+ */
+function marksOf<Of>(match: Match, id: string, tone: string | undefined, of: Of, label: string): Marked<Of>[] {
+  const first = { id, page: match.page, rects: match.rects, tone, label, of };
   return match.continued ? [first, { id: `${id}${NEXT_PAGE}`, page: match.continued.page, rects: match.continued.rects, tone, of }] : [first];
 }
 
 /** NOTE: the marks of every place a quote occurs. `group` names them apart from other marks in the same viewer. */
 export function matchMarks(matches: ReadonlyArray<Match>, group: string, tone?: string): MatchMark[] {
-  return matches.flatMap((match, order) => marksOf(match, `${group}-${order}`, tone, { kind: "match" as const, group, order, match }));
+  return matches.flatMap((match, order) => marksOf(match, `${group}-${order}`, tone, { kind: "match" as const, group, order, match }, `Match ${order + 1} of ${matches.length}`));
 }
 
 /** NOTE: the marks of a list of quotes, as `locateQuotes` gives it. Each says which quote it is and which of that quote's places. */
 export function quoteMarks(located: ReadonlyArray<LocatedQuote>, tone = "quote"): QuoteMark[] {
   return located.flatMap((entry, quote) =>
-    entry.matches.flatMap((match, order) => marksOf(match, `quote-${quote}-${order}`, tone, { kind: "quote" as const, quote, order, text: entry.quote, match })),
+    entry.matches.flatMap((match, order) =>
+      marksOf(match, `quote-${quote}-${order}`, tone, { kind: "quote" as const, quote, order, text: entry.quote, match }, `Quote "${entry.quote}", place ${order + 1} of ${entry.matches.length}`),
+    ),
   );
 }
 

@@ -11,6 +11,7 @@ import "./browser-checks/spread.ts";
 import "./browser-checks/touch.ts";
 import "./browser-checks/no-server.ts";
 import "./browser-checks/marks.ts";
+import "./browser-checks/keyboard.ts";
 import "./browser-checks/selection.ts";
 import "./browser-checks/links.ts";
 import "./browser-checks/comparison.ts";

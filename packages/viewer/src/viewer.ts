@@ -24,7 +24,7 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
   const events = createEvents<ViewerEvents>();
   const stage = createStage(container, options.pages);
   const view = createViewport(stage, { onPageInView: (page) => events.emit("pageInView", page) });
-  const marks = createMarks(view);
+  const marks = createMarks(view, { onPress: (point, under) => events.emit("press", point, under) });
   const text = createText(view);
   const links = createLinks(view);
   const pointer = createPointer(view, {

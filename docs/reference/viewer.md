@@ -113,6 +113,7 @@ A `ViewerMark` is:
 | `page` | number | The page it is on |
 | `rects` | `Box[]` | Its boxes, in page units |
 | `tone` | string, optional | Names its look |
+| `label` | string, optional | What a screen reader says for it. A mark with one is reached with the keyboard. |
 | `of` | anything, optional | What the mark stands for, of your own choosing |
 
 The viewer keeps `of` with the mark and never reads it. The `press` and `pointerMarks` events hand back the marks as
@@ -121,6 +122,22 @@ you set them, so what a mark stands for is read from the mark, and an id is only
 
 Each box of a mark is an element with the class `pm-mark`, and `pm-mark-<tone>` when it has a tone. It carries the
 mark's id in `data-mark-id`. A mark in focus also has `pm-mark-focused`.
+
+### Marks and the keyboard
+
+A mark with a `label` is a button: its first box has the role, and the label is its name. A mark without one is
+drawn and passed over, as a mark that follows the pointer should be.
+
+| Key | Does |
+|---|---|
+| Tab | Comes to one mark, however many there are, and leaves them with the next press |
+| Arrow keys, Home, End | Step between the marks in reading order, and bring the one reached into view |
+| Enter, Space | Press the mark. The viewer tells a `press` at the middle of the mark, as for a pointer. |
+
+Tab comes to the mark the keyboard last reached, or to the mark in focus if `focusMark` was called since. Stepping
+changes nothing else: which mark is in focus stays yours to set, from the `press`. A mark keeps the keyboard when
+its layer is set again with a mark of the same id. The ring around the mark that holds the keyboard takes its
+colour from `--pm-mark-keyboard-ring`.
 
 The stylesheet gives these tones a look. Set the variable on the viewer's element, or any element above it, to
 change one.
@@ -203,7 +220,7 @@ Refer to [Behaviours and hooks](behaviours-and-hooks.md#functions-that-stand-alo
 | Pictures | `createPictures(view, { imageUrl, tileUrl, releaseImage, scales, onIdle })` | Nothing to call. It fills the pages near the pane, and sharpens the ones on screen. |
 | Text | `createText(view)` | `setText(lines)` |
 | Links | `createLinks(view)` | `setLinks(links)` |
-| Marks | `createMarks(view)` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `marksAt(point)` |
+| Marks | `createMarks(view, { onPress })` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `marksAt(point)`. `onPress(point, marks)` reports a mark pressed with the keyboard. |
 | Attachments | `createAttachments(view)` | `attach(element, place, { placement, gap })` |
 | Pointer | `createPointer(view, { marksAt, onPointer, onPress, onDrag, onPointerMarks })` | Nothing to call. It reports through its options. |
 
