@@ -96,9 +96,9 @@ What is at the middle of the pane stays there, and a zoom held to the pane is fi
 another shape. Like `fit`, `rotation` changes only as the viewer zooms. A viewer starts upright.
 
 Two pages to a row stand as in an open book: the first page with the second, the third with the fourth, and a last
-page alone on the left. The two of a pair meet in the middle of their row. A zoom held to the pane is fitted to the
-widest pair, `fitPage()` shows a whole pair, and `pageInView` is the left page of the pair at the middle of the
-pane. Like `fit`, `spread` changes only as the viewer zooms. A viewer starts with one page to a row.
+page alone on the left. The two of a pair meet at one line down the middle of the pane. A zoom held to the pane fits
+the widest left page beside the widest right page, so no page of any row runs past the pane. `fitPage()` shows a
+whole pair, and `pageInView` is the left page of the pair at the middle of the pane. Like `fit`, `spread` changes only as the viewer zooms. A viewer starts with one page to a row.
 
 In React, [`useViewerControls`](behaviours-and-hooks.md#viewer-controls) gives a bar of your own these readings and
 calls as one object.

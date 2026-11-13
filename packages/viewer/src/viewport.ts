@@ -85,16 +85,17 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   const topOf = (order: number) => Math.min(...row(order).map((page) => page.box.offsetTop));
 
   /**
-   * NOTE: the widest row and the tallest page decide, so every row fits at the one zoom the pages share. The space
-   * between the two pages of a pair stays as it is at every zoom, so it is taken from the pane before the pages share it.
+   * NOTE: the widest page of each side and the tallest page of all decide, so every row fits at the one zoom the
+   * pages share. Two to a row, the pages of a pair meet at one line down the middle, so the room the pages need is
+   * the widest left page beside the widest right page, though no row may hold both.
+   * NOTE: the space between the two pages of a pair stays as it is at every zoom, so it is taken from the pane
+   * before the pages share it.
    */
   const fittedZoom = (held: ViewerFit) => {
-    const laid = Array.from({ length: rowCount() }, (_, order) => row(order));
-    const between = Math.max(0, ...laid.map((side) => side.length - 1)) * PAGE_GAP;
-    const width = scroll.clientWidth - COLUMN_PADDING * 2 - between;
+    const sides = Array.from({ length: Math.min(across(), pages.length) }, (_, side) => Math.max(1, ...pages.filter((page) => page.index % across() === side).map((page) => shown(page).width)));
+    const width = scroll.clientWidth - COLUMN_PADDING * 2 - Math.max(0, sides.length - 1) * PAGE_GAP;
     const height = scroll.clientHeight - COLUMN_PADDING * 2;
-    const widest = Math.max(1, ...laid.map((side) => side.reduce((sum, page) => sum + shown(page).width, 0)));
-    const byWidth = width > 0 ? width / widest : 1;
+    const byWidth = width > 0 ? width / Math.max(1, sides.reduce((sum, side) => sum + side, 0)) : 1;
     return held === "page" && height > 0 ? Math.min(byWidth, height / Math.max(1, ...pages.map((page) => shown(page).height))) : byWidth;
   };
 

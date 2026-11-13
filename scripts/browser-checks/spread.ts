@@ -85,7 +85,10 @@ check("two to a row, pages of two shapes meet in the middle of their row, and th
   assert.ok(Math.abs(tall.x - (wide.x + wide.width + GAP)) <= 1, "a tall page on the right stands against the wide page on its left");
   assert.ok(Math.abs(wideRight.x - (tallLeft.x + tallLeft.width + GAP)) <= 1, "and a tall page on the left stands against the wide page on its right");
   assert.ok(Math.abs(wide.y + wide.height / 2 - (tall.y + tall.height / 2)) <= 1, "the two of a row share a middle line");
-  assert.ok(Math.abs(wide.width + GAP + tall.width - (pane.width - ROOM)) <= 2, `the pair is as wide as the pane lets it be: ${wide.width} and ${tall.width} in ${pane.width}`);
+  for (const sheet of [wide, tall, tallLeft, wideRight]) {
+    assert.ok(sheet.x >= pane.x + ROOM / 2 - 1 && sheet.x + sheet.width <= pane.x + pane.width - ROOM / 2 + 1, `held to the width, no page runs past the pane: ${sheet.x} to ${sheet.x + sheet.width} in ${pane.x} to ${pane.x + pane.width}`);
+  }
+  assert.ok(Math.abs(wide.width + GAP + wideRight.width - (pane.width - ROOM)) <= 2, `the widest left page and the widest right page fill the pane between them: ${wide.width} and ${wideRight.width} in ${pane.width}`);
 
   const at = await onScreen(page, 0, first.width, line.box);
   await page.mouse.move(at.x + at.width / 3, at.y + at.height / 2);
