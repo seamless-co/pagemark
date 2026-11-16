@@ -18,6 +18,10 @@ at a place. It uses React first and shows the same thing with no framework at th
    import "pagemark/viewer.css";
    ```
 
+   If your application keeps its styles in cascade layers, as Tailwind 4 does, read
+   [a rule of your own over the stylesheet's](../reference/viewer.md#a-rule-of-your-own-over-the-stylesheets)
+   before you override anything in it.
+
 2. Open the document from a source. This source asks a pagemark server.
 
    ```tsx

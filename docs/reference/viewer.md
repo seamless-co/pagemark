@@ -159,6 +159,26 @@ change one.
 
 `--pm-backdrop` is the colour behind the pages. A tone of your own needs only a rule for `.pm-mark-<tone>`.
 
+### A rule of your own over the stylesheet's
+
+The variables work from any stylesheet. A rule of your own that has to win over one in `viewer.css`, such as
+another gap between pages or a tone's own look, depends on cascade layers.
+
+`viewer.css` is in no layer, and a rule in no layer wins over every rule in a layer, whatever their selectors. An
+application that keeps its styles in layers, as Tailwind 4 does, cannot override `viewer.css` from inside one. The
+rule is ignored and nothing says so.
+
+Do one of these:
+
+- Read `viewer.css` into a layer that stands before your own, and import it from your stylesheet instead of from
+  your script:
+
+  ```css
+  @import "pagemark/viewer.css" layer(pagemark);
+  ```
+
+- Or keep your overrides in a stylesheet of no layer, read after `viewer.css`.
+
 ## Selectable text
 
 A page is an image, so the viewer lays the page's words over it as text nobody sees. With that text, a reader selects
