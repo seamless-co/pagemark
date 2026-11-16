@@ -28,7 +28,7 @@ file in a fresh project elsewhere, type-checks and builds that project, and runs
    ```json
    {
      "dependencies": {
-       "pagemark": "file:vendor/pagemark-0.3.0.tgz",
+       "pagemark": "file:vendor/pagemark-0.3.1.tgz",
        "@hyzyla/pdfium": "3.0.0"
      }
    }
@@ -42,7 +42,7 @@ Each release also carries its file. To pin a release by its address instead of c
 in place of `file:vendor/…`:
 
 ```json
-"pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.3.0/pagemark-0.3.0.tgz"
+"pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.3.1/pagemark-0.3.1.tgz"
 ```
 
 That works for as long as the repository can be read without signing in.
