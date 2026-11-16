@@ -172,7 +172,11 @@
   outline-offset: 2px;
 }
 
-.pm-mark-focused {
+/*
+ * CONSTRAINT: two classes, so focus wins over the colour of any one tone wherever that tone's rule stands in a
+ * stylesheet. A tone that keeps its own colour in focus says so below with a rule of two classes of its own.
+ */
+.pm-mark.pm-mark-focused {
   background: var(--pm-mark-focused, rgb(255 138 0 / 0.6));
   box-shadow: 0 0 0 2px var(--pm-mark-focused-ring, rgb(214 98 0 / 0.9));
 }
@@ -258,5 +262,22 @@
 }
 
 .pm-mark-place {
+  background: var(--pm-place, rgb(110 120 150 / 0.14));
+}
+
+/* NOTE: a change in focus keeps its colour, which says what kind of change it is; the ring says it is the one in hand. */
+.pm-mark-added.pm-mark-focused {
+  background: var(--pm-added, rgb(100 210 135 / 0.5));
+}
+
+.pm-mark-removed.pm-mark-focused {
+  background: var(--pm-removed, rgb(255 125 125 / 0.45));
+}
+
+.pm-mark-moved.pm-mark-focused {
+  background: var(--pm-moved, rgb(140 123 255 / 0.4));
+}
+
+.pm-mark-place.pm-mark-focused {
   background: var(--pm-place, rgb(110 120 150 / 0.14));
 }

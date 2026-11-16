@@ -123,7 +123,8 @@ you set them, so what a mark stands for is read from the mark, and an id is only
 [Behaviours and hooks](behaviours-and-hooks.md#what-a-mark-stands-for) lists what the marks pagemark makes carry.
 
 Each box of a mark is an element with the class `pm-mark`, and `pm-mark-<tone>` when it has a tone. It carries the
-mark's id in `data-mark-id`. A mark in focus also has `pm-mark-focused`.
+mark's id in `data-mark-id`. A mark in focus also has `pm-mark-focused`, and is drawn in the focus colour whatever
+its tone. The tones of a comparison and of hidden words keep their own colour in focus and take the ring alone.
 
 ### Marks and the keyboard
 

@@ -48,6 +48,10 @@ use depends on.
 ## The viewer
 
 - **The page is an image.** Selection, copy and a screen reader work only when the viewer is given the page's text.
+- **A mark over several lines has a ring around each line when it is in focus.** The rings darken where two meet.
+  For one ring around the whole, add a mark of your own whose one box is the box around the lines.
+- **A mark put in focus is always brought to the middle of the pane,** even when it is already in view, as after a
+  press on that same mark.
 - **Marks were tried with the keyboard, not with a screen reader.** Their roles and names are set, and what a
   screen reader makes of them has not been heard. The labels pagemark gives its own marks are in English.
 - **The text is drawn for the pages near the pane.** The browser's find and its select-all reach those pages alone. A
