@@ -21,6 +21,12 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
  * The project's application is the demo's no-server page with its imports pointed at the package.
  */
 const tarball = await pack();
+/**
+ * NOTE: to rehearse an install from a registry, `PAGEMARK_INSTALL_AS` is what the fresh project asks for in place
+ * of the file, such as `npm:@scope/pagemark@0.3.1`, which keeps the name `pagemark` in its imports, and
+ * `PAGEMARK_NPMRC` is what its `.npmrc` holds, such as `@scope:registry=http://localhost:4873/`.
+ */
+const installAs = process.env.PAGEMARK_INSTALL_AS ?? `file:${tarball}`;
 const project = await mkdtemp(path.join(os.tmpdir(), "pagemark-consumer-"));
 const run = (command: string, args: string[]) => execFileSync(command, args, { cwd: project, stdio: ["ignore", "ignore", "inherit"] });
 
@@ -35,7 +41,7 @@ try {
       name: "pagemark-consumer",
       private: true,
       type: "module",
-      dependencies: { pagemark: `file:${tarball}`, ...pick(demo.dependencies, ["@hyzyla/pdfium", "react", "react-dom"]) },
+      dependencies: { pagemark: installAs, ...pick(demo.dependencies, ["@hyzyla/pdfium", "react", "react-dom"]) },
       devDependencies: { ...pick(demo.devDependencies, ["@types/react", "@types/react-dom", "@vitejs/plugin-react", "vite"]), ...pick(workspace.devDependencies, ["typescript"]) },
     }),
   );
@@ -50,8 +56,9 @@ try {
   await writeFile(path.join(project, "src/main.tsx"), page.replace(/"pagemark-viewer\/viewer\.css"/, '"pagemark/viewer.css"').replace(/"pagemark-([a-z]+)"/g, '"pagemark/$1"'));
   await cp(path.join(ROOT, "apps/demo/src/app.css"), path.join(project, "src/app.css"));
 
+  if (process.env.PAGEMARK_NPMRC) await writeFile(path.join(project, ".npmrc"), `${process.env.PAGEMARK_NPMRC}\n`);
   run("npm", ["install", "--no-audit", "--no-fund", "--loglevel", "error"]);
-  console.log("✔ installed from the tarball with npm, in a project with no link to this workspace");
+  console.log(`✔ installed ${installAs.startsWith("file:") ? "from the tarball" : `as ${installAs}`} with npm, in a project with no link to this workspace`);
   run("npx", ["tsc", "-p", "."]);
   console.log("✔ type-checked against the package's declarations");
   run("npx", ["vite", "build", "--logLevel", "error"]);
