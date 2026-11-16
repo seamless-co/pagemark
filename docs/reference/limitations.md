@@ -63,6 +63,7 @@ use depends on.
 - **Two pages to a row start with the first page.** A cover cannot stand alone, as it does in a printed book.
 - **Every page is turned together, and the turn is not kept.** One page cannot be turned alone, and a document opens
   upright each time.
+- **The space around and between pages is fixed.** A stylesheet cannot change it without putting every fit out.
 - **Every page has the same zoom.** In a document with pages of several sizes, fit to page fits the largest, and a
   smaller page is shown smaller than the pane.
 - **A frame of your own must not transform its pages.** The parts measure each page element's box, so a frame that

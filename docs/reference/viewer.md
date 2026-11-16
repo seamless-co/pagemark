@@ -161,8 +161,8 @@ change one.
 
 ### A rule of your own over the stylesheet's
 
-The variables work from any stylesheet. A rule of your own that has to win over one in `viewer.css`, such as
-another gap between pages or a tone's own look, depends on cascade layers.
+The variables work from any stylesheet. A rule of your own that has to win over one in `viewer.css`, such as a
+tone's own look or a page's shadow, depends on cascade layers.
 
 `viewer.css` is in no layer, and a rule in no layer wins over every rule in a layer, whatever their selectors. An
 application that keeps its styles in layers, as Tailwind 4 does, cannot override `viewer.css` from inside one. The
@@ -178,6 +178,10 @@ Do one of these:
   ```
 
 - Or keep your overrides in a stylesheet of no layer, read after `viewer.css`.
+
+Leave the `padding` and the `gap` of `.pm-column` as they are. The viewer works out a fit from the 24 pixels it
+keeps around the pages and the 16 between them, not from the stylesheet, so a rule that changes either moves the
+pages and leaves every fit wrong.
 
 ## Selectable text
 
