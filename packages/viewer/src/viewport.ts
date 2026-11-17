@@ -40,13 +40,13 @@ export type Viewport = View & {
   destroy(): void;
 };
 
-export function createViewport(stage: Stage, options: { onPageInView?: (page: number) => void }): Viewport {
+export function createViewport(stage: Stage, options: { onPageInView?: (page: number) => void; fit?: ViewerFit }): Viewport {
   const { scroll, pages } = stage;
   const listeners = new Set<(reason: ViewChange, shift: ViewShift) => void>();
   const STILL: ViewShift = { x: 0, y: 0, byReader: true };
   let zoom = 1;
   /** INVARIANT: every change of this is followed at once by a zoom, which is how a listener hears of it. */
-  let fit: ViewerFit | null = "width";
+  let fit: ViewerFit | null = options.fit ?? "width";
   /** INVARIANT: like `fit`, every change of this is followed at once by a zoom being told. */
   let rotation: ViewerRotation = 0;
   /** INVARIANT: like `fit`, every change of this is followed at once by a zoom being told. */

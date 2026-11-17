@@ -45,7 +45,7 @@ export type PagemarkViewerProps = Omit<ViewerOptions, "pages" | "imageUrl"> &
  * one builds the viewer again. A document's own keep theirs.
  */
 export function PagemarkViewer(props: PagemarkViewerProps) {
-  const { document, scales, label, marks, layers, focusedMarkId, onViewer, className, pages: ownPages, imageUrl: ownImageUrl, tileUrl: ownTileUrl, text: ownText, links: ownLinks, ...events } = props;
+  const { document, scales, label, fit, marks, layers, focusedMarkId, onViewer, className, pages: ownPages, imageUrl: ownImageUrl, tileUrl: ownTileUrl, text: ownText, links: ownLinks, ...events } = props;
   const read = useReadable(document ?? null, NOT_OPEN);
   const pages = ownPages ?? read.sizes;
   const imageUrl = ownImageUrl ?? document?.pageImage;
@@ -68,10 +68,13 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
   };
   const handlers = useRef(told);
   handlers.current = told;
+  /** NOTE: the fit a viewer opens with; a later one does not build the viewer again, since the reader may have zoomed since. */
+  const opensWith = useRef(fit);
+  opensWith.current = fit;
 
   useEffect(() => {
     if (!host.current || !imageUrl || pages.length === 0) return undefined;
-    const created = createViewer(host.current, { pages, imageUrl, tileUrl, scales, releaseImage: (url) => handlers.current.releaseImage?.(url) });
+    const created = createViewer(host.current, { pages, imageUrl, tileUrl, scales, fit: opensWith.current, releaseImage: (url) => handlers.current.releaseImage?.(url) });
     created.on("zoom", (zoom) => handlers.current.onZoom?.(zoom));
     created.on("pageInView", (page) => handlers.current.onPageInView?.(page));
     created.on("pointer", (point) => handlers.current.onPointer?.(point));

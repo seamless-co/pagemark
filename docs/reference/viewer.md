@@ -19,6 +19,7 @@ Builds a viewer inside `element` and returns a `Viewer`. The viewer fills the el
 | `releaseImage` | `(url) => void` | Called when the viewer stops using an address, so a source can free what it made. |
 | `scales` | `number[]` | The scales whole pages are asked for at. Default `0.5, 1, 1.5, 2, 2.5, 3, 4, 6`. |
 | `label` | string | Names the scrolling pane, which a keyboard reaches, for a screen reader. Left out, the pane has no name. |
+| `fit` | `"width"` or `"page"` | What the zoom is held to as the viewer opens. Default `"width"`. `"page"` opens with the first page whole in the pane. |
 
 `signal` aborts once the page or the tile is no longer wanted.
 
@@ -89,9 +90,11 @@ the viewer made itself, such as bringing a mark into view.
 The zoom runs from `minZoom`, 0.15, to `maxZoom`, 8 screen pixels for each page unit. A reader zooms with Ctrl or
 Cmd and the wheel, or with two fingers on a touch screen.
 
-A viewer starts fitted to the width. A zoom of the reader's ends the fit, and so do `zoomIn()`, `zoomOut()` and
-`zoomTo()`. `fit` changes only as the viewer zooms, so a listener to `zoom` hears of every change of it. Every page
-has the same zoom, so in a document with pages of several sizes `fitPage()` fits the largest.
+A viewer starts fitted to the width, or to a whole page with `fit: "page"`. In React, `fit` is read only when the
+viewer is built, so a later one does not undo the reader's zoom. A zoom of the reader's ends the fit, and so do
+`zoomIn()`, `zoomOut()` and `zoomTo()`. `fit` changes only as the viewer zooms, so a listener to `zoom` hears of
+every change of it. Every page has the same zoom, so in a document with pages of several sizes `fitPage()` fits the
+largest.
 
 A turn is for a scan fed in sideways. It changes how the pages are shown and nothing else: a place on a page is the
 same place, so marks, text, links and attachments turn with their page, and every event still tells of page points.

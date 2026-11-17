@@ -103,3 +103,17 @@ check("a viewer asked to bring a place into view before it has drawn brings it t
   });
   assert.ok(shown !== null && Math.abs(shown) < 2, `the place is at the middle of the pane: ${shown} px off`);
 });
+
+check("a viewer asked to open fitted whole shows its first page whole, and keeps the fit as the pane changes", async (page) => {
+  await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { options: { fit: "page" } });
+  await page.waitForTimeout(800);
+  const opened = await state(page, 0);
+  assert.equal(opened.fit, "page");
+  assert.ok(opened.pageHeight > 0 && opened.pageHeight <= opened.paneHeight, `the first page is whole in the pane: ${opened.pageHeight} px in ${opened.paneHeight} px`);
+  await page.evaluate(() => {
+    (window as unknown as { opening: { container: HTMLElement } }).opening.container.style.height = "500px";
+  });
+  await page.waitForTimeout(800);
+  const smaller = await state(page, 0);
+  assert.ok(smaller.pageHeight <= smaller.paneHeight && smaller.pageHeight > smaller.paneHeight * 0.8, `fitted again to the smaller pane: ${smaller.pageHeight} px in ${smaller.paneHeight} px`);
+});

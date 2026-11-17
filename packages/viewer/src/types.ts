@@ -104,6 +104,8 @@ export type ViewerOptions = {
   scales?: ReadonlyArray<number>;
   /** NOTE: names the scrolling pane, which a keyboard reaches, for a screen reader. Left out, the pane has no name. */
   label?: string;
+  /** NOTE: what the zoom is held to as the viewer opens: the width of the widest page, the default, or a whole page. */
+  fit?: ViewerFit;
 };
 
 /**
