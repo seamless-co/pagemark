@@ -7,6 +7,8 @@ use depends on.
 
 - **Scans are read only on a server.** A browser has no OCR. A page it cannot read comes back with no words and the
   reason.
+- **A document open in the browser keeps its engine until it is closed,** even while nobody reads it. After heavy use
+  the engine holds about 120 MB in Chromium, and only closing the document gives that back.
 - **OCR reads one language at a time.** It is English unless the server is set to another language whose data is
   installed. Only English has been tried.
 - **A scan fed in sideways is read as it lies.** The viewer can show it turned, but nothing turns it for the reading.
