@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 
-import type { Page } from "playwright";
+import type { Page } from "@playwright/test";
 
-import { check, isInPane, open, waitForCount } from "./harness.ts";
+import { test } from "./support/test.ts";
+import { open, waitForCount } from "./support/demo.ts";
+import { isInPane } from "./support/geometry.ts";
 
 /** NOTE: what a screen reader would say of the element that holds the keyboard, or null when that is no mark. */
 const held = (page: Page) => page.evaluate(() => (document.activeElement instanceof HTMLElement && document.activeElement.dataset.markId !== undefined ? document.activeElement.getAttribute("aria-label") : null));
 
 const stops = (page: Page) => page.locator('.pm-mark[role="button"]').evaluateAll((marks) => marks.filter((mark) => (mark as HTMLElement).tabIndex === 0).map((mark) => mark.getAttribute("aria-label")));
 
-check("marks are reached with the keyboard: one stop for Tab, arrows between them, a name for each, and Enter presses", async (page) => {
+test("marks are reached with the keyboard: one stop for Tab, arrows between them, a name for each, and Enter presses", async ({ page }) => {
   await open(page, "agreement-digital.pdf");
   await page.fill('input[type="search"]', "hourly rate");
   await waitForCount(page, "1 of 3");
@@ -32,7 +34,7 @@ check("marks are reached with the keyboard: one stop for Tab, arrows between the
   await page.keyboard.press("ArrowDown");
   assert.equal(await held(page), "Match 2 of 3", "an arrow steps to the next mark");
   await page.waitForTimeout(900);
-  assert.ok(await isInPane(page, page.locator('.pm-mark[aria-label="Match 2 of 3"]')), "and brings it into view");
+  assert.ok(await isInPane(page.locator('.pm-mark[aria-label="Match 2 of 3"]')), "and brings it into view");
   await waitForCount(page, "1 of 3");
   assert.deepEqual(await stops(page), ["Match 2 of 3"], "the mark in hand is now the one Tab comes back to");
 
@@ -61,7 +63,7 @@ check("marks are reached with the keyboard: one stop for Tab, arrows between the
   assert.equal(await page.locator('.pm-mark-hover[role="button"]').count(), 0, "a mark that follows the pointer has no name, and is no stop");
 });
 
-check("a mark keeps the keyboard when pressing it draws its layer afresh", async (page) => {
+test("a mark keeps the keyboard when pressing it draws its layer afresh", async ({ page }) => {
   await open(page, "agreement-digital.pdf");
   await page.fill(".panel textarea", "hourly rate");
   await page.hover(".quotes li:nth-child(1) button");
@@ -80,7 +82,7 @@ check("a mark keeps the keyboard when pressing it draws its layer afresh", async
   assert.equal(await held(page), second, "and the mark drawn in its place holds the keyboard");
 });
 
-check("words a reader cannot see are named for a screen reader, and reached the same way", async (page) => {
+test("words a reader cannot see are named for a screen reader, and reached the same way", async ({ page }) => {
   await open(page, "resume-hidden.pdf");
   await page.waitForSelector('.pm-mark-hidden[role="button"]', { state: "attached", timeout: 15_000 });
   const names = await page.locator('.pm-mark-hidden[role="button"]').evaluateAll((marks) => marks.map((mark) => mark.getAttribute("aria-label") ?? ""));

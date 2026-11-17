@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 
-import type { Page } from "playwright";
+import type { Page } from "@playwright/test";
 
-import { type Box, lineText, wordRangeText } from "../../packages/core/src/index.ts";
-import { turnedSize } from "../../packages/viewer/src/turn.ts";
-import type { ViewerRotation } from "../../packages/viewer/src/types.ts";
-import { assertMarkOnWords, boxOf, check, drag, open, panel, placeTurned, reading, seenBoxOf, selectedText, squash, waitForCount } from "./harness.ts";
+import { type Box, lineText, wordRangeText } from "../packages/core/src/index.ts";
+import { turnedSize } from "../packages/viewer/src/turn.ts";
+import type { ViewerRotation } from "../packages/viewer/src/types.ts";
+import { test, DRAGS_TO_SELECT } from "./support/test.ts";
+import { reading } from "./support/server.ts";
+import { assertMarkOnWords, open, panel, waitForCount } from "./support/demo.ts";
+import { boxOf, middleOf, placeTurned, seenBoxOf } from "./support/geometry.ts";
+import { drag } from "./support/input.ts";
+import { selectedText, squash } from "./support/text.ts";
+import { pageAt, ROOM } from "./support/layout.ts";
 
-const FIRST = '.pm-page[data-page="0"]';
+const FIRST = pageAt(0);
 
 async function turnRight(page: Page, to: ViewerRotation): Promise<void> {
   await page.click('button[aria-label="Turn the pages right"]');
@@ -15,9 +21,7 @@ async function turnRight(page: Page, to: ViewerRotation): Promise<void> {
   await page.waitForTimeout(400);
 }
 
-const middleOf = (box: Box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-
-check("turned a quarter at a time, pages keep their marks on their words and are read where the words now are", async (page) => {
+test("turned a quarter at a time, pages keep their marks on their words and are read where the words now are", async ({ page }) => {
   const id = await open(page, "agreement-digital.pdf");
   const read = await reading(id);
   const first = read.pages[0];
@@ -37,7 +41,7 @@ check("turned a quarter at a time, pages keep their marks on their words and are
     const size = turnedSize(first, rotation);
     assert.ok(Math.abs(bounds.width / bounds.height - size.width / size.height) < 0.01, `turned ${rotation}, the page has the shape of a page turned so`);
     const widest = Math.max(...read.pages.map((each) => turnedSize(each, rotation).width));
-    const fitted = ((pane.width - 48) * size.width) / widest;
+    const fitted = ((pane.width - ROOM) * size.width) / widest;
     assert.ok(Math.abs(bounds.width - fitted) <= 2, `turned ${rotation}, the widest page as it now stands fits the pane, which makes this one ${fitted} wide: ${bounds.width}`);
     await assertMarkOnWords(page, id, "hourly rate", undefined, placeTurned(rotation));
 
@@ -52,7 +56,7 @@ check("turned a quarter at a time, pages keep their marks on their words and are
   assert.ok(Math.abs(back.width - upright.width) <= 1 && Math.abs(back.height - upright.height) <= 1, "four quarter turns bring the page back as it was");
 });
 
-check("on a page turned a quarter, a reader drags a box, selects text, and zooms far in to sharp tiles", async (page) => {
+test("on a page turned a quarter, a reader drags a box, selects text, and zooms far in to sharp tiles", { tag: DRAGS_TO_SELECT }, async ({ page }) => {
   const id = await open(page, "agreement-digital.pdf");
   const first = (await reading(id)).pages[0];
   const [top, middle, bottom] = [first?.lines[2], first?.lines[3], first?.lines[5]];
@@ -89,9 +93,9 @@ check("on a page turned a quarter, a reader drags a box, selects text, and zooms
     [0.25, 0.5, 0.75].flatMap((across) => [0.25, 0.5, 0.75].map((down) => ({ x: pane.x + pane.width * across, y: pane.y + pane.height * down }))),
   );
   assert.deepEqual(covered, covered.map(() => true), "zoomed all the way in, tiles lie over every part of the turned page that is in the pane");
-}, { selectsByDragging: true });
+});
 
-check("a turn fits the pages to the pane again, and keeps what was at the middle of the pane there", async (page) => {
+test("a turn fits the pages to the pane again, and keeps what was at the middle of the pane there", async ({ page }) => {
   const id = await open(page, "newsletter-two-columns.pdf");
   const first = (await reading(id)).pages[0];
   assert.ok(first);
@@ -105,7 +109,7 @@ check("a turn fits the pages to the pane again, and keeps what was at the middle
   const pane = await seenBoxOf(page.locator(".pm-scroll"));
   await turnRight(page, 90);
   const turned = await boxOf(page.locator(FIRST));
-  assert.ok(Math.abs(turned.width - (pane.width - 48)) <= 2, `held to the width, a page turned on its side is as wide as the pane lets it be: ${turned.width} in ${pane.width}`);
+  assert.ok(Math.abs(turned.width - (pane.width - ROOM)) <= 2, `held to the width, a page turned on its side is as wide as the pane lets it be: ${turned.width} in ${pane.width}`);
 
   await turnRight(page, 180);
   await page.click('button[aria-label="Zoom in"]');

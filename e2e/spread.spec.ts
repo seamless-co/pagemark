@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 
-import type { Page } from "playwright";
+import type { Page } from "@playwright/test";
 
-import { lineText } from "../../packages/core/src/index.ts";
-import { assertMarkOnWords, boxesOf, boxOf, check, onScreen, open, panel, reading, seenBoxOf, squash } from "./harness.ts";
-
-const PAGE = (index: number) => `.pm-page[data-page="${index}"]`;
-/** NOTE: the space the viewer leaves between two pages, and around them all. */
-const GAP = 16;
-const ROOM = 48;
+import { lineText } from "../packages/core/src/index.ts";
+import { test } from "./support/test.ts";
+import { reading } from "./support/server.ts";
+import { assertMarkOnWords, open, panel } from "./support/demo.ts";
+import { boxesOf, boxOf, onScreen, seenBoxOf } from "./support/geometry.ts";
+import { squash } from "./support/text.ts";
+import { GAP, pageAt, ROOM } from "./support/layout.ts";
 
 async function twoPages(page: Page, wanted: "double" | "single"): Promise<void> {
   await page.click('.bar button:text-is("Two pages")');
@@ -16,7 +16,7 @@ async function twoPages(page: Page, wanted: "double" | "single"): Promise<void> 
   await page.waitForTimeout(400);
 }
 
-check("two pages to a row stand as an open book, fitted to the pane, and each is read and marked where it stands", async (page) => {
+test("two pages to a row stand as an open book, fitted to the pane, and each is read and marked where it stands", async ({ page }) => {
   const id = await open(page, "letter-page-breaks.pdf");
   const read = await reading(id);
   const second = read.pages[1];
@@ -26,7 +26,7 @@ check("two pages to a row stand as an open book, fitted to the pane, and each is
   const pane = await seenBoxOf(page.locator(".pm-scroll"));
 
   await twoPages(page, "double");
-  const [left, right, last] = await boxesOf(page, [PAGE(0), PAGE(1), PAGE(2)]);
+  const [left, right, last] = await boxesOf(page, [pageAt(0), pageAt(1), pageAt(2)]);
   assert.ok(left && right && last);
   assert.ok(Math.abs(left.y - right.y) <= 1, "the first two pages stand side by side");
   assert.ok(Math.abs(right.x - (left.x + left.width + GAP)) <= 1, "with the space between two pages between them");
@@ -49,7 +49,7 @@ check("two pages to a row stand as an open book, fitted to the pane, and each is
 
   await page.click('.bar button:text-is("Fit page")');
   await page.waitForTimeout(400);
-  const [whole, beside] = await boxesOf(page, [PAGE(0), PAGE(1)]);
+  const [whole, beside] = await boxesOf(page, [pageAt(0), pageAt(1)]);
   assert.ok(whole && beside);
   for (const sheet of [whole, beside]) {
     assert.ok(sheet.x >= pane.x - 1 && sheet.y >= pane.y - 1 && sheet.x + sheet.width <= pane.x + pane.width + 1 && sheet.y + sheet.height <= pane.y + pane.height + 1, "fitted to the page, both pages of the pair are whole in the pane");
@@ -59,13 +59,13 @@ check("two pages to a row stand as an open book, fitted to the pane, and each is
   await page.waitForFunction(() => /Page 3 of 3/.test(document.querySelector(".readout")?.textContent ?? ""), undefined, { timeout: 10_000 });
 
   await twoPages(page, "single");
-  const [above, below] = await boxesOf(page, [PAGE(0), PAGE(1)]);
+  const [above, below] = await boxesOf(page, [pageAt(0), pageAt(1)]);
   assert.ok(above && below);
   assert.ok(Math.abs(above.x - below.x) <= 1 && below.y >= above.y + above.height, "one page to a row again, the second stands under the first");
   assert.match(squash(await page.locator(".readout").first().innerText()), /Page 3 of 3/, "and the page that was in view still is");
 });
 
-check("two to a row, pages of two shapes meet in the middle of their row, and the page in view is the left of its pair", async (page) => {
+test("two to a row, pages of two shapes meet in the middle of their row, and the page in view is the left of its pair", async ({ page }) => {
   const id = await open(page, "brochure-two-shapes.pdf");
   const read = await reading(id);
   const [first, last] = [read.pages[0], read.pages[5]];
@@ -80,7 +80,7 @@ check("two to a row, pages of two shapes meet in the middle of their row, and th
   await twoPages(page, "double");
   assert.match(await readout(), /Pages 1 and 2 of 6/, "the second page was in view, and of its pair the left one now is");
 
-  const [wide, tall, tallLeft, wideRight] = await boxesOf(page, [PAGE(0), PAGE(1), PAGE(2), PAGE(3)]);
+  const [wide, tall, tallLeft, wideRight] = await boxesOf(page, [pageAt(0), pageAt(1), pageAt(2), pageAt(3)]);
   assert.ok(wide && tall && tallLeft && wideRight);
   assert.ok(Math.abs(tall.x - (wide.x + wide.width + GAP)) <= 1, "a tall page on the right stands against the wide page on its left");
   assert.ok(Math.abs(wideRight.x - (tallLeft.x + tallLeft.width + GAP)) <= 1, "and a tall page on the left stands against the wide page on its right");
@@ -100,7 +100,7 @@ check("two to a row, pages of two shapes meet in the middle of their row, and th
   await page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTo({ top: 100_000 }));
   await page.waitForFunction(() => /Pages 5 and 6 of 6/.test(document.querySelector(".readout")?.textContent ?? ""), undefined, { timeout: 10_000 });
   await page.waitForTimeout(300);
-  const [lowLeft, highRight] = await boxesOf(page, [PAGE(4), PAGE(5)]);
+  const [lowLeft, highRight] = await boxesOf(page, [pageAt(4), pageAt(5)]);
   assert.ok(lowLeft && highRight);
   const over = await onScreen(page, 5, last.width, lastLine.box);
   assert.ok(over.y + over.height < lowLeft.y, "the last page's first line is higher than the top of the wide page beside it");

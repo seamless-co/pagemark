@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 
-import type { Reading } from "../../packages/core/src/index.ts";
-import { API, check, ids } from "./harness.ts";
+import type { Reading } from "../packages/core/src/index.ts";
+import { test } from "./support/test.ts";
+import { API, idOf } from "./support/server.ts";
 
-check("a caller without a browser can find quotes, read a box, get a marked page image, compare and fetch words by page", async () => {
-  const scan = ids.get("agreement-scan.pdf");
+test("a caller without a browser can find quotes, read a box, get a marked page image, compare and fetch words by page", async () => {
+  const scan = (await idOf("agreement-scan.pdf"));
   const found = (await (await fetch(`${API}/api/documents/${scan}/find`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quotes: ["hourly rate", "not in this file"] }) })).json()) as Array<{ matches: Array<{ page: number; rects: Array<{ x: number; y: number; width: number; height: number }> }> }>;
   assert.deepEqual(found.map((entry) => entry.matches.length), [3, 0]);
   const place = found[0]?.matches[0];
@@ -16,7 +17,7 @@ check("a caller without a browser can find quotes, read a box, get a marked page
   assert.equal(marked.headers.get("Content-Type"), "image/webp");
   assert.ok(Number(marked.headers.get("Pagemark-Marks")) >= 1, "the marked page image says how many marks it carries");
   assert.equal((await fetch(`${API}/api/documents/${scan}/pages/${place.page}/marked`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ marks: [{ rects: [] }] }) })).status, 400);
-  const changes = (await (await fetch(`${API}/api/compare?before=${ids.get("resume-before.pdf")}&after=${ids.get("resume-after.pdf")}`)).json()) as unknown[];
+  const changes = (await (await fetch(`${API}/api/compare?before=${(await idOf("resume-before.pdf"))}&after=${(await idOf("resume-after.pdf"))}`)).json()) as unknown[];
   assert.equal(changes.length, 6);
   const outline = (await (await fetch(`${API}/api/documents/${scan}`)).json()) as Reading;
   assert.ok(outline.pages.length === 4 && outline.pages.every((entry) => entry.words.length === 0), "the outline carries sizes only");

@@ -9,11 +9,13 @@
     "fixtures": "node packages/server/scripts/fixtures.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node packages/server/scripts/fixtures.ts && vitest run",
-    "check:browser": "node scripts/browser-check.ts",
+    "check:browser": "playwright test --project=chromium",
+    "check:safari": "playwright test --project=safari --workers=1",
     "build:package": "node scripts/pack.ts",
     "check:package": "node scripts/check-package.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/node": "^26.6.6",
     "pdf-lib": "^1.17.1",
     "playwright": "1.65.1",

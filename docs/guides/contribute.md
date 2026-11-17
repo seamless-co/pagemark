@@ -20,23 +20,30 @@ pnpm fixtures    # the made-up documents, in fixtures/out
 | `pnpm check:browser` | A reader sees the right thing: marks on their words, sharp pages, a working comparison | `pnpm dev` running |
 | `pnpm check:package` | The package installs and runs in a project elsewhere | Nothing |
 
-Run all four before you commit a change that touches code. While you work, `pnpm vitest` runs the unit tests again
-each time a file they cover changes. To run only some browser checks, pass words from their names:
+Run all four before you commit a change that touches code. The unit tests run with Vitest, and the browser checks
+with Playwright's test runner.
+
+While you work, `pnpm vitest` runs the unit tests again each time a file they cover changes. To run only some browser
+checks, pass words from their names:
 
 ```sh
-node scripts/browser-check.ts "zoomed"
+pnpm check:browser -g "zoomed"
 ```
 
-The browser checks run in Chromium. To run them in Firefox, WebKit or Safari, set `PAGEMARK_BROWSER`:
+`pnpm check:browser` runs the checks in Chromium. Each browser is a project, so name the ones you want:
 
 ```sh
-PAGEMARK_BROWSER=firefox pnpm check:browser
+pnpm exec playwright test --project=firefox --project=webkit
 ```
 
-Firefox and WebKit are Playwright's own builds. `safari` is the Safari installed on a Mac, driven through its own
-driver. Allow that once: run `sudo safaridriver --enable`. Then, in Safari, turn on Settings > Advanced > Show
-features for web developers, and Develop > Allow Remote Automation. Each check opens a Safari window of its own.
-A check that needs what a browser cannot give, such as touches outside Chromium, is told as skipped.
+Firefox and WebKit are Playwright's own builds. `pnpm check:safari` runs the checks in the Safari installed on a Mac,
+through Safari's own driver, one at a time, in a window that must stay in view. Allow that once: run
+`sudo safaridriver --enable`. Then, in Safari, turn on Settings > Advanced > Show features for web developers, and
+Develop > Allow Remote Automation.
+
+A check that needs what a browser cannot give, such as touches outside Chromium, is told as skipped, with the reason.
+A check of a known limit of one browser is marked as failing there, and Playwright says so the day it passes. A
+failed check leaves a trace in `test-results`; open it with `pnpm exec playwright show-trace <its trace.zip>`.
 
 ## Write a test first
 
@@ -47,10 +54,32 @@ Put a test where the code runs:
 
 - Logic in the core or a behaviour: a unit test beside the package, with a page laid out in the test.
 - Reading and HTTP: a test in `packages/server/test` against the made-up files.
-- Anything a reader sees: a check in the file of `scripts/browser-checks/` for that part of the demo, which drives
-  the demo in a browser. A new file of checks is also imported in `scripts/browser-check.ts`.
+- Anything a reader sees: a check in the `e2e/*.spec.ts` file for that part of the demo, which drives the demo in a
+  browser.
 - What the demo cannot show, as a viewer made in a pane that is not laid out yet, or a picture that cannot be had:
-  a check that builds the parts by hand on a blank page, with `openBlank` and `openBare` from the harness.
+  a check that builds the parts by hand on a blank page, with `openBlank` and `openBare` from `e2e/support/bare.ts`.
+
+### Write a browser check
+
+A check imports `test` from `e2e/support/test.ts`, never from Playwright itself. That `test` gives the check its page
+in any browser, Safari included, skips what a browser cannot do, and fails the check if the page reports an error.
+
+Take what checks share from `e2e/support` before you write it again:
+
+| Module | Holds |
+|---|---|
+| `server.ts` | Where the demo and the server are, a made-up file's id by its name, and its reading |
+| `demo.ts` | Opening a file in the demo, its panels, its count of matches, and a mark checked against its words |
+| `layout.ts` | The viewer's own room and gaps, and the names of a page and a word |
+| `geometry.ts` | Boxes on screen, the seen part of a pane, and where a place on a page lies, upright or turned |
+| `input.ts` | A drag, as a reader makes it |
+| `text.ts` | The selection, a copy, and text with its spaces squashed |
+| `bare.ts` | A blank page at the demo's address, and a viewer built on it by hand |
+
+A helper that only one file uses stays in that file. Once a second file needs it, move it to `e2e/support`.
+
+Tag a check that selects text by dragging with `DRAGS_TO_SELECT`, since Safari's driver cannot. For a known limit
+of one browser, call `test.fail` with the browser and the reason, in a check that holds that limit alone.
 
 ## Use the made-up files
 

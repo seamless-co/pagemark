@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 
-import type { CDPSession, Page } from "playwright";
+import type { CDPSession, Page } from "@playwright/test";
 
-import { lineText } from "../../packages/core/src/index.ts";
-import { boxOf, boxesOf, check, onScreen, open, panel, placeTurned, reading, squash, waitForCount } from "./harness.ts";
+import { lineText } from "../packages/core/src/index.ts";
+import { test } from "./support/test.ts";
+import { reading } from "./support/server.ts";
+import { open, panel, waitForCount } from "./support/demo.ts";
+import { boxesOf, boxOf, middleOf, onScreen, placeTurned } from "./support/geometry.ts";
+import { squash } from "./support/text.ts";
+import { pageAt } from "./support/layout.ts";
+
+test.use({ hasTouch: true });
+test.skip(({ browserName }) => browserName !== "chromium", "the checks send touches through Chromium\'s own protocol");
 
 const touchSessions = new WeakMap<Page, Promise<CDPSession>>();
 
@@ -21,9 +29,9 @@ async function scrollTop(page: Page): Promise<number> {
   return page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTop ?? 0);
 }
 
-check(
+test(
   "on a touch screen, a tap shows what was read there and presses the mark under it",
-  async (page) => {
+  async ({ page }) => {
     const id = await open(page, "agreement-scan.pdf");
     const read = await reading(id);
     const first = read.pages[0];
@@ -44,12 +52,11 @@ check(
     await page.waitForTimeout(400);
     assert.match(squash(await page.locator(".quotes li:nth-child(1) button").innerText()), /2 of 4/, "tapping a quote's second place makes it the one in hand");
   },
-  { hasTouch: true },
 );
 
-check(
+test(
   "on a touch screen, two fingers zoom about the place between them and one finger scrolls without selecting",
-  async (page) => {
+  async ({ page }) => {
     await open(page, "agreement-digital.pdf");
     await page.fill('input[type="search"]', "hourly rate");
     await waitForCount(page, "1 of 3");
@@ -83,7 +90,6 @@ check(
     assert.equal(await page.locator(".pm-mark-selection").count(), 0, "and selected nothing");
     assert.equal(Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10), zoomAfter, "nor zoomed");
   },
-  { hasTouch: true },
 );
 
 /** NOTE: two fingers that start 80 pixels apart about a place and end twice as far apart, which doubles the zoom. */
@@ -100,11 +106,9 @@ async function pinchOut(page: Page, centre: { x: number; y: number }): Promise<v
 
 const zoomShown = async (page: Page) => Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10);
 
-const middleOf = (box: { x: number; y: number; width: number; height: number }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-
-check(
+test(
   "on a touch screen, turned pages are read where a finger taps, press their marks, and zoom about two fingers",
-  async (page) => {
+  async ({ page }) => {
     const id = await open(page, "agreement-digital.pdf");
     const first = (await reading(id)).pages[0];
     const line = first?.lines[4];
@@ -113,7 +117,7 @@ check(
     await page.waitForFunction(() => document.querySelector<HTMLElement>(".pm-scroll")?.dataset.rotation === "90");
     await page.waitForTimeout(600);
 
-    const at = middleOf(placeTurned(90)(await boxOf(page.locator('.pm-page[data-page="0"]')), first, line.box));
+    const at = middleOf(placeTurned(90)(await boxOf(page.locator(pageAt(0))), first, line.box));
     await page.touchscreen.tap(at.x, at.y);
     await page.waitForTimeout(400);
     const shown = await panel(page, "Under the pointer");
@@ -147,12 +151,11 @@ check(
     assert.ok((await scrollTop(page)) > top + 150, "one finger moved the turned pages");
     assert.equal(await page.locator('.pm-scroll[data-rotation="90"]').count(), 1, "and they stayed turned");
   },
-  { hasTouch: true },
 );
 
-check(
+test(
   "on a touch screen, two pages to a row are read where a finger taps and zoom about two fingers on the right-hand page",
-  async (page) => {
+  async ({ page }) => {
     const id = await open(page, "letter-page-breaks.pdf");
     const second = (await reading(id)).pages[1];
     const line = second?.lines[1];
@@ -170,7 +173,7 @@ check(
     await page.fill('input[type="search"]', lineText(second, 1));
     await page.waitForFunction(() => /^1 of \d+$/.test(document.querySelector(".count")?.textContent?.trim() ?? ""), undefined, { timeout: 15_000 });
     await page.waitForTimeout(900);
-    const mark = page.locator('.pm-page[data-page="1"] [data-mark-id="match-0"]').first();
+    const mark = page.locator(`${pageAt(1)} [data-mark-id="match-0"]`).first();
     const centre = middleOf(await boxOf(mark));
     const zoomBefore = await zoomShown(page);
     await pinchOut(page, centre);
@@ -182,5 +185,4 @@ check(
     assert.equal(await page.locator('.bar button:text-is("Two pages")').getAttribute("aria-pressed"), "true", "and the pages still stand two to a row");
     assert.equal(await page.locator('.bar button:text-is("Fit width")').getAttribute("aria-pressed"), "false", "a zoom with two fingers ends the fit, as any zoom of the reader's does");
   },
-  { hasTouch: true },
 );

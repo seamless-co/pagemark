@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 
-import type { Page } from "playwright";
+import type { Page } from "@playwright/test";
 
-import { lineText } from "../../packages/core/src/index.ts";
-import { boxOf, boxesOf, check, drag, onScreen, open, panel, reading, squash, waitForCount } from "./harness.ts";
+import { lineText } from "../packages/core/src/index.ts";
+import { test } from "./support/test.ts";
+import { reading } from "./support/server.ts";
+import { open, panel, waitForCount } from "./support/demo.ts";
+import { boxesOf, boxOf, onScreen } from "./support/geometry.ts";
+import { drag } from "./support/input.ts";
+import { squash } from "./support/text.ts";
 
-check("pasted quotes are counted, and a missing one says so", async (page) => {
+test("pasted quotes are counted, and a missing one says so", async ({ page }) => {
   await open(page, "agreement-scan.pdf");
   await page.waitForTimeout(600);
   await page.fill(".panel textarea", "twelve months\nmonthly retainer\nnot in this file");
@@ -18,7 +23,7 @@ check("pasted quotes are counted, and a missing one says so", async (page) => {
   assert.equal(await page.locator(".pm-mark-quote").count(), 4);
 });
 
-check("a caller's note and pins sit at their marks and follow a zoom", async (page) => {
+test("a caller's note and pins sit at their marks and follow a zoom", async ({ page }) => {
   await open(page, "agreement-scan.pdf");
   await page.waitForTimeout(600);
   await page.fill(".panel textarea", "twelve months");
@@ -43,7 +48,7 @@ check("a caller's note and pins sit at their marks and follow a zoom", async (pa
   assert.ok(gap >= 0 && gap <= 12, `the pin is ${Math.round(gap)} px left of its mark after the zoom`);
 });
 
-check("dragging a box reads the words inside it", async (page) => {
+test("dragging a box reads the words inside it", async ({ page }) => {
   const id = await open(page, "agreement-scan.pdf");
   const read = await reading(id);
   const first = read.pages[0];
@@ -63,7 +68,7 @@ check("dragging a box reads the words inside it", async (page) => {
 
 const colourOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((node) => getComputedStyle(node).backgroundColor);
 
-check("a quote's mark in focus takes the focus colour, as a match does", async (page) => {
+test("a quote's mark in focus takes the focus colour, as a match does", async ({ page }) => {
   await open(page, "agreement-digital.pdf");
   await page.fill('input[type="search"]', "twelve months");
   await waitForCount(page, "1 of 4");
@@ -77,7 +82,7 @@ check("a quote's mark in focus takes the focus colour, as a match does", async (
   assert.notEqual(await colourOf(page, ".pm-mark-quote:not(.pm-mark-focused)"), inFocus, "and one at rest keeps the quote's own");
 });
 
-check("a change in focus keeps the colour of its kind, with the ring to say it is the one in hand", async (page) => {
+test("a change in focus keeps the colour of its kind, with the ring to say it is the one in hand", async ({ page }) => {
   const added = ".pane:nth-child(2) .pm-mark-added";
   await open(page, "resume-after.pdf");
   await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "resume-before.pdf" });

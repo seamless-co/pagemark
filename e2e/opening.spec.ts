@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 
-import { bareState as state, check, openBare } from "./harness.ts";
+import { test } from "./support/test.ts";
+import { bareState as state, openBare } from "./support/bare.ts";
 
-check("a viewer made in a pane not yet shown tells of no page until it is, then goes to the page it was sent to", async (page) => {
+test("a viewer made in a pane not yet shown tells of no page until it is, then goes to the page it was sent to", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: false }, { sendTo: 59 });
   await page.waitForTimeout(300);
   const hidden = await state(page, 59);
@@ -19,7 +20,7 @@ check("a viewer made in a pane not yet shown tells of no page until it is, then 
   assert.deepEqual(shown.told, [59], `the one page told of is the one it went to: ${JSON.stringify(shown.told)}`);
 });
 
-check("a viewer sent to a page before it has drawn goes there", async (page) => {
+test("a viewer sent to a page before it has drawn goes there", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { sendTo: 59 });
   await page.waitForTimeout(1500);
   const went = await state(page, 59);
@@ -27,7 +28,7 @@ check("a viewer sent to a page before it has drawn goes there", async (page) => 
   assert.equal(went.pageInView, 59);
 });
 
-check("a viewer asked to bring a place into view before it has drawn brings it to the middle of the pane", async (page) => {
+test("a viewer asked to bring a place into view before it has drawn brings it to the middle of the pane", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { reveal: { page: 89, rect: { x: 100, y: 500, width: 200, height: 20 } } });
   await page.waitForTimeout(1500);
   const shown = await page.evaluate(() => {
@@ -39,7 +40,7 @@ check("a viewer asked to bring a place into view before it has drawn brings it t
   assert.ok(shown !== null && Math.abs(shown) < 2, `the place is at the middle of the pane: ${shown} px off`);
 });
 
-check("a viewer asked to open fitted whole shows its first page whole, and keeps the fit as the pane changes", async (page) => {
+test("a viewer asked to open fitted whole shows its first page whole, and keeps the fit as the pane changes", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { options: { fit: "page" } });
   await page.waitForTimeout(800);
   const opened = await state(page, 0);
@@ -53,7 +54,7 @@ check("a viewer asked to open fitted whole shows its first page whole, and keeps
   assert.ok(smaller.pageHeight <= smaller.paneHeight && smaller.pageHeight > smaller.paneHeight * 0.8, `fitted again to the smaller pane: ${smaller.pageHeight} px in ${smaller.paneHeight} px`);
 });
 
-check("a jump far down the document lands at once, and one to the next page glides", async (page) => {
+test("a jump far down the document lands at once, and one to the next page glides", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true });
   await page.waitForTimeout(800);
   const jumped = await page.evaluate(() => {

@@ -2,12 +2,17 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { test } from "@playwright/test";
+
 /**
  * NOTE: the part of Playwright's page that the checks use, over Safari's own driver, since Playwright drives a WebKit
  * of its own and not Safari. It needs Safari's remote automation allowed once (`safaridriver --enable`, and Develop >
- * Allow Remote Automation). What the driver cannot give throws `NotInSafari`, and that check is told as skipped.
+ * Allow Remote Automation). What the driver cannot give skips the check that asked for it, with the reason.
  */
-export class NotInSafari extends Error {}
+function notInSafari(reason: string): never {
+  test.skip(true, reason);
+  throw new Error(reason);
+}
 
 type Step = { selector?: string; hasText?: string; has?: Step[]; nth?: number; held?: number };
 type Point = { x: number; y: number };
@@ -120,7 +125,7 @@ async function driver(method: string, url: string, body?: unknown): Promise<unkn
   const response = await fetch(`${DRIVER}${url}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const { value } = (await response.json()) as { value: { error?: string; message?: string } | null };
   if (value && typeof value === "object" && "error" in value && value.error) {
-    if (value.error === "unsupported operation") throw new NotInSafari(`Safari's driver: ${value.message}`);
+    if (value.error === "unsupported operation") notInSafari(`Safari's driver: ${value.message}`);
     throw new Error(`Safari's driver: ${value.error}: ${value.message}`);
   }
   return value;
@@ -387,23 +392,26 @@ class SafariPage {
   }
 
   tap(): never {
-    throw new NotInSafari("Safari's driver has no touch");
+    notInSafari("Safari's driver has no touch");
+  }
+  emulateMedia(): never {
+    notInSafari("Safari's driver cannot ask for less motion");
   }
   get touchscreen(): never {
-    throw new NotInSafari("Safari's driver has no touch");
+    return notInSafari("Safari's driver has no touch");
   }
   workers(): never {
-    throw new NotInSafari("Safari's driver does not show the page's workers");
+    notInSafari("Safari's driver does not show the page's workers");
   }
   context(): never {
-    throw new NotInSafari("Safari's driver has no browser context to watch for tabs or to send touches through");
+    notInSafari("Safari's driver has no browser context to watch for tabs or to send touches through");
   }
   route(): never {
-    throw new NotInSafari("Safari's driver cannot answer the page's requests");
+    notInSafari("Safari's driver cannot answer the page's requests");
   }
   on(event: string): void {
     if (event === "pageerror" || event === "console") return;
-    throw new NotInSafari(`Safari's driver does not tell the page's ${event} events`);
+    notInSafari(`Safari's driver does not tell the page's ${event} events`);
   }
 
   private pointer(actions: unknown[]) {
@@ -428,7 +436,7 @@ class SafariPage {
       this.at = { x, y };
     },
     wheel: (): never => {
-      throw new NotInSafari("Safari's driver turns the wheel by steps of its own, with no key held");
+      notInSafari("Safari's driver turns the wheel by steps of its own, with no key held");
     },
   };
 
@@ -457,10 +465,10 @@ class SafariPage {
   }
 }
 
-export type SafariRun = { page: SafariPage; close: () => Promise<void> };
+export type { SafariPage };
 
-/** NOTE: starts Safari's driver; each `open` is a window of its own, as a Playwright context is. */
-export async function startSafari(start: string, viewport: { width: number; height: number }) {
+/** NOTE: starts Safari's driver; each `open` is a window of its own, as a Playwright context is, opened at `start`. */
+export async function startSafari(start: string) {
   const process: ChildProcess = spawn("/usr/bin/safaridriver", ["-p", String(PORT)], { stdio: "ignore" });
   await new Promise<void>((resolve, reject) => {
     const end = Date.now() + 10_000;
@@ -472,7 +480,7 @@ export async function startSafari(start: string, viewport: { width: number; heig
   });
   return {
     version: /Safari (\S+)/.exec(execFileSync("/usr/bin/safaridriver", ["--version"], { encoding: "utf8" }))?.[1] ?? "",
-    async open(): Promise<SafariPage> {
+    async open(viewport: { width: number; height: number }): Promise<SafariPage> {
       const made = (await driver("POST", "/session", { capabilities: { alwaysMatch: { browserName: "safari" } } })) as { sessionId: string };
       const page = new SafariPage(made.sessionId);
       await driver("POST", `/session/${made.sessionId}/timeouts`, { script: 120_000, pageLoad: 60_000 });

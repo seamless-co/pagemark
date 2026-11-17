@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 
-import type { Page } from "playwright";
+import type { Page } from "@playwright/test";
 
-import { settledSharpness } from "../sharpness.ts";
-import { DEMO, FIXTURES, assertMarkOnWords, boxOf, check, isInPane, open, openBare, waitForCount } from "./harness.ts";
+import { settledSharpness } from "../scripts/sharpness.ts";
+import { test } from "./support/test.ts";
+import { DEMO, FIXTURES } from "./support/server.ts";
+import { assertMarkOnWords, open, waitForCount } from "./support/demo.ts";
+import { boxOf, isInPane } from "./support/geometry.ts";
+import { openBare } from "./support/bare.ts";
+import { pageAt } from "./support/layout.ts";
 
-check("pages drawn by this browser carry the same marks", async (page) => {
+test("pages drawn by this browser carry the same marks", async ({ page }) => {
   const id = await open(page, "agreement-digital.pdf", "browser");
   assert.ok((await page.locator(".pm-page .pm-image[data-scale]").first().getAttribute("src"))?.startsWith("blob:"), "the picture was made here");
   await page.fill('input[type="search"]', "hourly rate");
@@ -14,7 +19,7 @@ check("pages drawn by this browser carry the same marks", async (page) => {
   await assertMarkOnWords(page, id, "hourly rate");
 });
 
-check("server first, then this browser: the first picture is the server's, later ones are local", async (page) => {
+test("server first, then this browser: the first picture is the server's, later ones are local", async ({ page }) => {
   await open(page, "agreement-digital.pdf", "auto");
   assert.ok(!(await page.locator(".pm-page .pm-image[data-scale]").first().getAttribute("src"))?.startsWith("blob:"), "the first picture came from the server");
   await page.waitForFunction(() => document.querySelector('select[aria-label="Who draws the pages"]')?.getAttribute("title") === "This browser is drawing the pages", undefined, { timeout: 30_000 });
@@ -23,7 +28,7 @@ check("server first, then this browser: the first picture is the server's, later
   await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".pm-page .pm-image[data-scale]")].some((image) => image.src.startsWith("blob:")), undefined, { timeout: 15_000 });
 });
 
-check("pages far from view give their pictures back, and get them again on return", async (page) => {
+test("pages far from view give their pictures back, and get them again on return", async ({ page }) => {
   await open(page, "agreement-long.pdf");
   await page.evaluate(() => {
     const scroll = document.querySelector(".pm-scroll");
@@ -32,9 +37,9 @@ check("pages far from view give their pictures back, and get them again on retur
   await page.waitForFunction(() => document.querySelector('.pm-page[data-page="119"] .pm-image[data-scale]') !== null, undefined, { timeout: 15_000 });
   await page.waitForTimeout(500);
   assert.ok((await page.locator(".pm-page .pm-image[data-scale]").count()) <= 8, "only pages near the end hold a picture");
-  assert.equal(await page.locator('.pm-page[data-page="0"] .pm-image[data-scale]').count(), 0);
+  assert.equal(await page.locator(`${pageAt(0)} .pm-image[data-scale]`).count(), 0);
   await page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTo({ top: 0 }));
-  await page.waitForSelector('.pm-page[data-page="0"] .pm-image[data-scale]', { timeout: 15_000 });
+  await page.waitForSelector(`${pageAt(0)} .pm-image[data-scale]`, { timeout: 15_000 });
 });
 
 /** NOTE: the most tiles a pane this size needs at once: those that cover it, and one more row and column for each side it may have kept. */
@@ -93,7 +98,7 @@ async function zoomAllTheWayIn(page: Page): Promise<void> {
   await page.waitForFunction(() => document.querySelectorAll(".pm-tile").length > 0, undefined, { timeout: 20_000 });
 }
 
-check("zoomed all the way in, the page is as sharp as the screen, holds little, and its marks stay on their words", async (page) => {
+test("zoomed all the way in, the page is as sharp as the screen, holds little, and its marks stay on their words", async ({ page }) => {
   const id = await open(page, "agreement-digital.pdf");
   await page.fill('input[type="search"]', "hourly rate");
   await waitForCount(page, "1 of 3");
@@ -118,7 +123,7 @@ check("zoomed all the way in, the page is as sharp as the screen, holds little, 
   const withWords = compared.filter(({ beside }) => beside > 4);
   assert.ok(withWords.length >= 3, `${withWords.length} of the tiles on screen have words to tell them apart by`);
   for (const { here, beside } of withWords) assert.ok(here * 2 < beside, `a tile shows what the page has at its place: ${here.toFixed(1)} apart there, ${beside.toFixed(1)} beside it`);
-  assert.ok(await isInPane(page, page.locator(".pm-mark-focused").first()), "the focused mark is in view");
+  assert.ok(await isInPane(page.locator(".pm-mark-focused").first()), "the focused mark is in view");
   await assertMarkOnWords(page, id, "hourly rate");
   assert.ok(
     await page.evaluate(() => {
@@ -144,7 +149,7 @@ check("zoomed all the way in, the page is as sharp as the screen, holds little, 
   assert.ok(fitted.sharpShare >= 0.95, "and is sharp from its whole picture");
 });
 
-check("zoomed all the way in, a page drawn by this browser is as sharp, from tiles made here", async (page) => {
+test("zoomed all the way in, a page drawn by this browser is as sharp, from tiles made here", async ({ page }) => {
   await open(page, "agreement-digital.pdf", "browser");
   const asked: string[] = [];
   page.on("request", (request) => {
@@ -159,7 +164,7 @@ check("zoomed all the way in, a page drawn by this browser is as sharp, from til
   assert.deepEqual(asked, [], "the server was asked for no part of a page");
 });
 
-check("with no server, turning the wheel far in keeps the page sharp", async (page) => {
+test("with no server, turning the wheel far in keeps the page sharp", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (request) => {
     const address = new URL(request.url());
@@ -183,7 +188,7 @@ check("with no server, turning the wheel far in keeps the page sharp", async (pa
   assert.deepEqual(asked, [], "the page asked the server for nothing");
 });
 
-check("a page whose picture cannot be had is told of and marked, and a retry draws it once it can be", async (page) => {
+test("a page whose picture cannot be had is told of and marked, and a retry draws it once it can be", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { failing: [0] });
   await page.waitForTimeout(1500);
   const failed = await page.evaluate(() => {
@@ -209,7 +214,7 @@ check("a page whose picture cannot be had is told of and marked, and a retry dra
     broken.failing = [];
     viewer.retry();
   });
-  await page.waitForSelector('.pm-page[data-page="0"] .pm-image[data-scale]', { timeout: 10_000 });
+  await page.waitForSelector(`${pageAt(0)} .pm-image[data-scale]`, { timeout: 10_000 });
   const retried = await page.evaluate(() => {
     const { viewer, container, failures } = (window as unknown as { opening: { viewer: { failedPages: number[] }; container: HTMLElement; failures: number[][] } }).opening;
     return { failedPages: [...viewer.failedPages], failures: [...failures], marked: container.querySelectorAll("[data-failed]").length };

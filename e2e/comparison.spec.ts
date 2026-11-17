@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 
-import { boxOf, boxesOf, check, isInPane, open, squash, waitForCount } from "./harness.ts";
+import { test } from "./support/test.ts";
+import { open, waitForCount } from "./support/demo.ts";
+import { boxesOf, boxOf, isInPane } from "./support/geometry.ts";
+import { squash } from "./support/text.ts";
+import { pageAt } from "./support/layout.ts";
 
-check("two versions are compared by paragraph, and a change says what it replaced", async (page) => {
+test("two versions are compared by paragraph, and a change says what it replaced", async ({ page }) => {
   await open(page, "resume-after.pdf");
   await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "resume-before.pdf" });
   await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
@@ -32,7 +36,7 @@ check("two versions are compared by paragraph, and a change says what it replace
   assert.equal(await page.locator(`.changes li:nth-child(${order + 1}) button[aria-current="true"]`).count(), 1, "a press on a change's mark makes it the change in hand");
 });
 
-check("a reworded sentence is one change, and a line that moved is lit where it was and where it is", async (page) => {
+test("a reworded sentence is one change, and a line that moved is lit where it was and where it is", async ({ page }) => {
   await open(page, "profile-after.pdf");
   await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "profile-before.pdf" });
   await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
@@ -54,10 +58,10 @@ check("a reworded sentence is one change, and a line that moved is lit where it 
   await page.waitForTimeout(900);
   for (const pane of [1, 2]) {
     const lit = page.locator(`.pane:nth-child(${pane}) .pm-mark-moved.pm-mark-focused`).first();
-    assert.ok(await isInPane(page, lit), `the line that moved is lit and in view in pane ${pane}`);
+    assert.ok(await isInPane(lit), `the line that moved is lit and in view in pane ${pane}`);
   }
   const [was, is] = await boxesOf(page, [".pane:nth-child(1) .pm-mark-moved.pm-mark-focused", ".pane:nth-child(2) .pm-mark-moved.pm-mark-focused"]);
-  const [earlierPage, laterPage] = await boxesOf(page, ['.pane:nth-child(1) .pm-page[data-page="0"]', '.pane:nth-child(2) .pm-page[data-page="0"]']);
+  const [earlierPage, laterPage] = await boxesOf(page, [`.pane:nth-child(1) ${pageAt(0)}`, `.pane:nth-child(2) ${pageAt(0)}`]);
   assert.ok(was && is && earlierPage && laterPage);
   assert.ok(was.y - earlierPage.y < is.y - laterPage.y - 10, "it sits lower on the later page than on the earlier one");
 
@@ -67,12 +71,12 @@ check("a reworded sentence is one change, and a line that moved is lit where it 
   assert.equal(await page.locator(".pane:nth-child(2) .pm-mark-added.pm-mark-focused").count(), 1);
 });
 
-check("side by side, a zoom or a scroll in one pane is the same in the other, and each keeps its own place", async (page) => {
+test("side by side, a zoom or a scroll in one pane is the same in the other, and each keeps its own place", async ({ page }) => {
   await open(page, "profile-after.pdf");
   await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "profile-before.pdf" });
   await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
   await page.waitForTimeout(600);
-  const widths = () => page.locator('.pane .pm-page[data-page="0"]').evaluateAll((pages) => pages.map((each) => each.getBoundingClientRect().width));
+  const widths = () => page.locator(`.pane ${pageAt(0)}`).evaluateAll((pages) => pages.map((each) => each.getBoundingClientRect().width));
   const tops = () => page.locator(".pane .pm-scroll").evaluateAll((panes) => panes.map((pane) => pane.scrollTop));
   const fitted = await widths();
 
@@ -93,7 +97,7 @@ check("side by side, a zoom or a scroll in one pane is the same in the other, an
 
   await page.click(".changes li:nth-child(7) button");
   await page.waitForTimeout(1200);
-  for (const pane of [1, 2]) assert.ok(await isInPane(page, page.locator(`.pane:nth-child(${pane}) .pm-mark-moved.pm-mark-focused`).first()), `each pane went to its own place for the change: pane ${pane}`);
+  for (const pane of [1, 2]) assert.ok(await isInPane(page.locator(`.pane:nth-child(${pane}) .pm-mark-moved.pm-mark-focused`).first()), `each pane went to its own place for the change: pane ${pane}`);
   const apart = await tops();
   assert.ok(Math.abs((apart[0] ?? 0) - (apart[1] ?? 0)) > 20, "which is not the same place, since the line moved");
 
