@@ -39,7 +39,7 @@ function foldedPage(page: PageReading): FoldedPage {
 }
 
 /** NOTE: a folded quote shorter than this would land inside nearly every word. */
-export const MIN_FOLDED_QUOTE = 2;
+const MIN_FOLDED_QUOTE = 2;
 
 export function findQuoteOnPage(page: PageReading, quote: string): Match[] {
   const needle = fold(quote);
