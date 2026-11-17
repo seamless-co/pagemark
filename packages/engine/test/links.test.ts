@@ -41,10 +41,16 @@ test("a page with no links has none, and an engine in its own thread reads the s
   } finally {
     await plain.close();
   }
-  const isolated = await isolatedEngine()(new Uint8Array(await readFile(path.join(OUT, "handbook-links.pdf"))));
+  const bytes = await readFile(path.join(OUT, "handbook-links.pdf"));
+  const here = await openPdf(new Uint8Array(bytes));
+  const isolated = await isolatedEngine()(new Uint8Array(bytes));
   try {
-    assert.equal(((await isolated.readPage(0)).links ?? []).length, 4);
+    assert.equal(isolated.pageCount, 2);
+    for (const index of [0, 1]) {
+      assert.deepEqual((await isolated.readPage(index)).links, (await here.readPage(index)).links, `page ${index + 1}`);
+    }
   } finally {
+    await here.close();
     await isolated.close();
   }
 });

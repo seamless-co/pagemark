@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { test } from "vitest";
 
 import { type Box, type Change, type Match, type ParagraphChange, paragraphs, type Reading } from "pagemark-core";
@@ -8,26 +6,14 @@ import { openPdf } from "pagemark-engine";
 import type { OcrEngine } from "pagemark-reader";
 import sharp from "sharp";
 
-import { createApp, createDocuments, numberPlace, type Store } from "../src/index.ts";
+import { createApp, createDocuments, numberPlace } from "../src/index.ts";
 
-const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
+import { memoryStore, upload } from "./support.ts";
+
 /** NOTE: how far a colour channel may drift, on average, where nothing was drawn: the picture is compressed a second time. */
 const UNTOUCHED = 4;
 /** NOTE: how far a colour channel must move, on average, where a mark was drawn. */
 const MARKED = 20;
-
-function memoryStore(): Store {
-  const kept = new Map<string, Map<string, Uint8Array>>();
-  return {
-    ids: async () => [...kept.keys()],
-    get: async (id, key) => kept.get(id)?.get(key) ?? null,
-    put: async (id, key, bytes) => {
-      const pieces = kept.get(id) ?? new Map<string, Uint8Array>();
-      pieces.set(key, bytes);
-      kept.set(id, pieces);
-    },
-  };
-}
 
 const noOcr: OcrEngine = {
   name: "none",
@@ -37,18 +23,7 @@ const noOcr: OcrEngine = {
 
 const app = createApp(createDocuments({ store: memoryStore(), openPdf, ocr: noOcr }));
 
-async function upload(name: string): Promise<Reading> {
-  const added = await app.request(`/api/documents?name=${name}`, { method: "POST", body: await readFile(path.join(OUT, name)) });
-  assert.equal(added.status, 201);
-  const { id } = (await added.json()) as { id: string };
-  for (;;) {
-    const reading = (await (await app.request(`/api/documents/${id}/reading`)).json()) as Reading;
-    if (reading.status !== "reading") return reading;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-}
-
-const invoice = await upload("invoice-digital.pdf");
+const invoice = await upload(app, "invoice-digital.pdf");
 const page = invoice.pages[0];
 assert.ok(page, "the invoice has a first page");
 const base = `/api/documents/${invoice.id}/pages/0`;
@@ -226,6 +201,10 @@ test("nothing to mark gives the page as it is", async () => {
   const marked = await picture(response);
   const plain = await picture(await app.request(`${base}/image?scale=1`));
   assert.deepEqual([marked.width, marked.height], [plain.width, plain.height]);
+  assert.ok(page);
+  for (const { box } of page.lines) assert.ok(drift(colour(plain, box, 1), colour(marked, box, 1)) < UNTOUCHED, `the line at ${box.y} is as it was`);
+  const whole = { x: 0, y: 0, width: page.width, height: page.height };
+  assert.ok(drift(colour(plain, whole, 1), colour(marked, whole, 1)) < UNTOUCHED, "and so is the page around them");
 });
 
 test("a request that makes no sense is refused with a reason", async () => {
@@ -269,8 +248,31 @@ test("a page or a document that is not there is not found", async () => {
   }
 });
 
+test("several quotes are looked for at once, and a document's outline comes first and its words a few pages at a time", async () => {
+  const agreement = await upload(app, "agreement-digital.pdf");
+  const found = await app.request(`/api/documents/${agreement.id}/find`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quotes: ["hourly rate", "not in this file"] }) });
+  assert.deepEqual(
+    ((await found.json()) as Array<{ quote: string; matches: Match[] }>).map((entry) => [entry.quote, entry.matches.length]),
+    [
+      ["hourly rate", 3],
+      ["not in this file", 0],
+    ],
+    "each quote is answered in the order asked, one found nowhere too",
+  );
+
+  const outline = (await (await app.request(`/api/documents/${agreement.id}`)).json()) as Reading;
+  assert.deepEqual(
+    outline.pages.map((entry) => [entry.width, entry.height, entry.words.length]),
+    agreement.pages.map((entry) => [entry.width, entry.height, 0]),
+    "the outline carries every page's size and none of its words",
+  );
+  const pages = (await (await app.request(`/api/documents/${agreement.id}/pages?from=1&count=2`)).json()) as Reading["pages"];
+  assert.deepEqual(pages.map((entry) => [entry.index, entry.words.length > 100]), [[1, true], [2, true]], "the pages asked for come with their words");
+  assert.deepEqual(pages, agreement.pages.slice(1, 3), "the same words the whole reading has");
+});
+
 test("what a document hides is listed with where and why, and its outline says how much", async () => {
-  const hidden = await upload("resume-hidden.pdf");
+  const hidden = await upload(app, "resume-hidden.pdf");
   const response = await app.request(`/api/documents/${hidden.id}/hidden`);
   assert.equal(response.status, 200);
   const runs = (await response.json()) as Array<{ page: number; text: string; hidden: string; rects: Box[] }>;
@@ -303,7 +305,7 @@ test("what a document hides is listed with where and why, and its outline says h
 });
 
 test("a quote over a page break is answered with both parts, and each page's image carries its part", async () => {
-  const letter = await upload("letter-page-breaks.pdf");
+  const letter = await upload(app, "letter-page-breaks.pdf");
   const quote = "should continue through the winter season";
   const found = await app.request(`/api/documents/${letter.id}/find`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quotes: [quote] }) });
   const [entry] = (await found.json()) as Array<{ matches: Match[] }>;
@@ -318,7 +320,7 @@ test("a quote over a page break is answered with both parts, and each page's ima
 });
 
 test("two versions are compared by paragraph, each difference with both wordings and both places", async () => {
-  const [before, after] = [await upload("profile-before.pdf"), await upload("profile-after.pdf")];
+  const [before, after] = [await upload(app, "profile-before.pdf"), await upload(app, "profile-after.pdf")];
   const told = paragraphs(before.pages[0] ?? assert.fail("the page was read"));
   assert.equal(told.length, 22, "the page's paragraphs are told apart: headings, a heading with its dates, list items, labelled lines");
   assert.deepEqual(
@@ -365,4 +367,10 @@ test("two versions are compared by paragraph, each difference with both wordings
   const refused = await app.request(`/api/compare?before=${before.id}&after=${after.id}&by=sentence`);
   assert.equal(refused.status, 400);
   assert.match(((await refused.json()) as { error: string }).error, /`word` or `paragraph`/);
+});
+
+test("two versions of a resume compared by words differ in six places", async () => {
+  const [before, after] = [await upload(app, "resume-before.pdf"), await upload(app, "resume-after.pdf")];
+  const changes = (await (await app.request(`/api/compare?before=${before.id}&after=${after.id}`)).json()) as Change[];
+  assert.equal(changes.length, 6);
 });

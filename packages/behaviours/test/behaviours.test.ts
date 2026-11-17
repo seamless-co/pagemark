@@ -49,19 +49,25 @@ test("a search marks every place and keeps the focus inside what was found", () 
   assert.equal(stepFocus(0, 1, 0), 0);
 });
 
-test("a match that runs over a page break is marked on both pages, and either mark leads back to it", () => {
+test("a match that runs over a page break is marked on both pages, either mark leads back to it, and a reader's keyboard stops at it once", () => {
   const rects = [{ x: 50, y: 50, width: 90, height: 12 }];
   const overBreak = { page: 0, firstWord: 4, lastWord: 5, rects, continued: { page: 1, firstWord: 0, lastWord: 1, rects } };
   const onePage = { page: 1, firstWord: 6, lastWord: 7, rects };
   const matches = [overBreak, onePage];
   const marks = matchMarks(matches, "match", "quote");
   assert.deepEqual(
-    marks.map(({ id, page: on, tone }) => [id, on, tone]),
+    marks.map(({ id, page: on, tone, label }) => [id, on, tone, label]),
     [
-      ["match-0", 0, "quote"],
-      ["match-0-next", 1, "quote"],
-      ["match-1", 1, "quote"],
+      ["match-0", 0, "quote", "Match 1 of 2"],
+      ["match-0-next", 1, "quote", undefined],
+      ["match-1", 1, "quote", "Match 2 of 2"],
     ],
+    "only the first mark of a match is labelled, with what it is",
+  );
+  assert.deepEqual(
+    quoteMarks([{ quote: "Total due", matches: [onePage, overBreak] }]).map((mark) => mark.label),
+    ['Quote "Total due", place 1 of 2', 'Quote "Total due", place 2 of 2', undefined],
+    "and so is a quote's",
   );
   assert.deepEqual(
     marks.map((mark) => [mark.of.kind, mark.of.group, mark.of.order, mark.of.match === matches[mark.of.order]]),
@@ -348,13 +354,4 @@ test("viewers linked for zoom alone do not scroll together", () => {
   before.readerScrolls(0, 120);
   before.readerZooms(3);
   assert.deepEqual(after.told, ["zoom 3"]);
-});
-
-test("a mark a reader can reach by keyboard says what it is, and a match over a page break is one stop", () => {
-  const rects = [{ x: 50, y: 50, width: 90, height: 12 }];
-  const overBreak = { page: 0, firstWord: 4, lastWord: 5, rects, continued: { page: 1, firstWord: 0, lastWord: 1, rects } };
-  const onePage = { page: 1, firstWord: 6, lastWord: 7, rects };
-  assert.deepEqual(matchMarks([overBreak, onePage], "match").map((mark) => mark.label), ["Match 1 of 2", undefined, "Match 2 of 2"]);
-  const located = [{ quote: "Total due", matches: [onePage, overBreak] }];
-  assert.deepEqual(quoteMarks(located).map((mark) => mark.label), ['Quote "Total due", place 1 of 2', 'Quote "Total due", place 2 of 2', undefined]);
 });

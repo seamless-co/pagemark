@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { test } from "vitest";
 
-import type { Box, Reading } from "pagemark-core";
+import type { Box } from "pagemark-core";
 import { openPdf } from "pagemark-engine";
 import type { OcrEngine } from "pagemark-reader";
 import sharp from "sharp";
 
-import { createApp, createDocuments, type Store } from "../src/index.ts";
+import { createApp, createDocuments } from "../src/index.ts";
 
-const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
+import { fixture, memoryStore, upload } from "./support.ts";
+
 /** NOTE: how many times closer a part must be to the whole picture where it belongs than a few pixels to the side. */
 const TIMES_CLOSER = 3;
 const PIXELS_OVER = 6;
@@ -18,31 +17,8 @@ const PIXELS_OVER = 6;
 const readsNothing: OcrEngine = { name: "nothing", recognize: async () => [], close: async () => undefined };
 
 function server() {
-  const kept = new Map<string, Map<string, Uint8Array>>();
-  const store: Store = {
-    ids: async () => [...kept.keys()],
-    get: async (id, key) => kept.get(id)?.get(key) ?? null,
-    put: async (id, key, bytes) => {
-      const pieces = kept.get(id) ?? new Map<string, Uint8Array>();
-      pieces.set(key, bytes);
-      kept.set(id, pieces);
-    },
-  };
-  const app = createApp(createDocuments({ store, openPdf, ocr: readsNothing }));
-  return { app, keysOf: (id: string) => [...(kept.get(id)?.keys() ?? [])].sort() };
-}
-
-type App = ReturnType<typeof createApp>;
-
-async function upload(app: App, name: string, bytes?: Uint8Array): Promise<Reading> {
-  const added = await app.request(`/api/documents?name=${name}`, { method: "POST", body: bytes ? new Uint8Array(bytes) : await readFile(path.join(OUT, name)) });
-  assert.equal(added.status, 201, await added.clone().text());
-  const { id } = (await added.json()) as { id: string };
-  for (;;) {
-    const reading = (await (await app.request(`/api/documents/${id}/reading`)).json()) as Reading;
-    if (reading.status !== "reading") return reading;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  const store = memoryStore();
+  return { app: createApp(createDocuments({ store, openPdf, ocr: readsNothing })), keysOf: store.keysOf };
 }
 
 function partUrl(id: string, page: number, scale: number, box: Partial<Box>): string {
@@ -128,7 +104,7 @@ test("a part of a page is drawn when asked for and not kept", async () => {
 
 test("a box of a photograph is cut from the picture as it is seen", async () => {
   const { app } = server();
-  const upright = await readFile(path.join(OUT, "invoice-photo.jpg"));
+  const upright = await fixture("invoice-photo.jpg");
   const photo = await upload(app, "invoice-photo.jpg");
   const size = photo.pages[0];
   assert.ok(size);

@@ -1,28 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { test } from "vitest";
 
-import type { Reading } from "pagemark-core";
 import { openPdf } from "pagemark-engine";
 import { EngineStopped, type OcrEngine, type PdfEngine } from "pagemark-reader";
 
-import { createApp, createDocuments, type DocumentsOptions, type Store } from "../src/index.ts";
+import { createApp, createDocuments, type DocumentsOptions } from "../src/index.ts";
 
-const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
-
-function memoryStore(): Store {
-  const kept = new Map<string, Map<string, Uint8Array>>();
-  return {
-    ids: async () => [...kept.keys()],
-    get: async (id, key) => kept.get(id)?.get(key) ?? null,
-    put: async (id, key, bytes) => {
-      const pieces = kept.get(id) ?? new Map<string, Uint8Array>();
-      pieces.set(key, bytes);
-      kept.set(id, pieces);
-    },
-  };
-}
+import { fixture, memoryStore, settled, upload } from "./support.ts";
 
 /** NOTE: an OCR that reads nothing, slowly, and counts how many pages it was asked for and how many at the same moment. */
 function countingOcr(waitMs = 0): OcrEngine & { calls: number; mostAtOnce: number } {
@@ -50,27 +34,9 @@ function server(options: Partial<DocumentsOptions> = {}, app: Parameters<typeof 
   return { app: createApp(documents, app), documents, ocr };
 }
 
-function file(name: string) {
-  return readFile(path.join(OUT, name));
-}
-
-async function settled(app: ReturnType<typeof createApp>, id: string): Promise<Reading> {
-  for (;;) {
-    const reading = (await (await app.request(`/api/documents/${id}`)).json()) as Reading;
-    if (reading.status !== "reading") return reading;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
-async function upload(app: ReturnType<typeof createApp>, name: string): Promise<Reading> {
-  const added = await app.request(`/api/documents?name=${name}`, { method: "POST", body: await file(name) });
-  assert.equal(added.status, 201, await added.clone().text());
-  return settled(app, ((await added.json()) as { id: string }).id);
-}
-
 test("a file larger than the limit is refused and nothing of it is kept", async () => {
   const { app, documents } = server({}, { maxUploadBytes: 2000 });
-  const bytes = await file("invoice-digital.pdf");
+  const bytes = await fixture("invoice-digital.pdf");
   assert.ok(bytes.byteLength > 2000);
 
   const declared = await app.request("/api/documents?name=invoice.pdf", { method: "POST", body: bytes, headers: { "Content-Length": String(bytes.byteLength) } });
@@ -132,7 +98,7 @@ test("only so many documents are read at the same moment, and the rest wait thei
     const ocr = countingOcr(40);
     const documents = createDocuments({ store: memoryStore(), openPdf, ocr, limits: { maxReadingsAtOnce: atOnce } });
     const app = createApp(documents);
-    const added = await Promise.all(scans.map(async (name) => app.request(`/api/documents?name=${name}`, { method: "POST", body: await file(name) })));
+    const added = await Promise.all(scans.map(async (name) => app.request(`/api/documents?name=${name}`, { method: "POST", body: await fixture(name) })));
     const ids = await Promise.all(added.map(async (response) => ((await response.json()) as { id: string }).id));
     assert.deepEqual(
       documents.list().map((entry) => entry.status),

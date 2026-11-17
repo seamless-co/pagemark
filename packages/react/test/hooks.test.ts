@@ -1,12 +1,45 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
+import { BoxSelection, LineHover, ParagraphComparison, Search, WordComparison, WordSelection } from "pagemark-behaviours";
 import type { PageReading } from "pagemark-core";
 import { openDocument, type PagemarkDocument, readingSource } from "pagemark-document";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
 import { useBoxSelection, useComparison, useHiddenWords, useLineHover, useParagraphComparison, useSearch, useViewerControls, useWordSelection } from "../src/hooks.ts";
+
+/**
+ * NOTE: every behaviour the hooks make, so a test can hold a hook's commands to be its behaviour's own. Each class is
+ * the real one, which also keeps what it makes.
+ */
+const made = vi.hoisted((): object[] => []);
+vi.mock("pagemark-behaviours", async (original) => {
+  const behaviours = await original<typeof import("pagemark-behaviours")>();
+  // CONSTRAINT: TypeScript lets a class extend a class it is handed only through a constructor of `any[]`.
+  const kept = <Made extends new (...args: any[]) => object>(Type: Made) =>
+    class extends Type {
+      constructor(...args: any[]) {
+        super(...args);
+        made.push(this);
+      }
+    };
+  return {
+    ...behaviours,
+    Search: kept(behaviours.Search),
+    LineHover: kept(behaviours.LineHover),
+    WordSelection: kept(behaviours.WordSelection),
+    BoxSelection: kept(behaviours.BoxSelection),
+    WordComparison: kept(behaviours.WordComparison),
+    ParagraphComparison: kept(behaviours.ParagraphComparison),
+  };
+});
+
+function lastMade<T>(Type: abstract new (...args: never[]) => T): T {
+  const behaviour = made.at(-1);
+  assert.ok(behaviour instanceof Type, `the hook made a ${Type.name}`);
+  return behaviour;
+}
 
 /** NOTE: a page of one line, its words laid side by side. */
 function page(index: number, line: string, hidden: ReadonlyArray<number> = []): PageReading {
@@ -49,18 +82,21 @@ test("a search has what its quote finds in the very render that gives it the quo
   const search = firstRender(() => useSearch(document, "hourly rate"));
   assert.deepEqual([search.quote, search.matches.map((match) => match.page), search.focused, search.focusedMarkIds, search.isPartial], ["hourly rate", [0, 2], 0, ["match-0"], false]);
   assert.equal(search.marks.length, 2);
-  assert.deepEqual([typeof search.next, typeof search.previous, typeof search.focus], ["function", "function", "function"]);
+  const behaviour = lastMade(Search);
+  assert.deepEqual([search.next, search.previous, search.focus], [behaviour.next, behaviour.previous, behaviour.focus]);
   document.close();
 });
 
-test("each behaviour's hook gives its state and its commands as one object", async () => {
+test("each behaviour's hook gives its state and its behaviour's own commands as one object", async () => {
   const document = await opened(PAGES);
   const hover = firstRender(() => useLineHover(document));
-  assert.deepEqual([hover.line, hover.marks, typeof hover.onPointer], [null, [], "function"]);
+  assert.deepEqual([hover.line, hover.marks, hover.onPointer], [null, [], lastMade(LineHover).onPointer]);
   const words = firstRender(() => useWordSelection(document));
-  assert.deepEqual([words.range, words.text, words.marks, typeof words.onDrag, typeof words.clear], [null, "", [], "function", "function"]);
+  const selection = lastMade(WordSelection);
+  assert.deepEqual([words.range, words.text, words.marks, words.onDrag, words.clear], [null, "", [], selection.onDrag, selection.clear]);
   const box = firstRender(() => useBoxSelection(document));
-  assert.deepEqual([box.region, box.read, box.marks, typeof box.onDrag, typeof box.clear], [null, null, [], "function", "function"]);
+  const region = lastMade(BoxSelection);
+  assert.deepEqual([box.region, box.read, box.marks, box.onDrag, box.clear], [null, null, [], region.onDrag, region.clear]);
   const hidden = firstRender(() => useHiddenWords(document));
   assert.deepEqual([hidden.count, hidden.runs.map((run) => run.page), hidden.marks.length], [1, [2], 1]);
   document.close();
@@ -83,9 +119,12 @@ test("a comparison's hooks give the changes, the marks of each side, the change 
   const after = await opened([page(0, "The daily rate applies"), page(1, "Nothing here")]);
   const words = firstRender(() => useComparison(before, after));
   assert.deepEqual([words.changes.map((change) => [change.beforeText, change.afterText]), words.isPartial, words.focused, words.focusedAfter], [[["hourly", "daily"]], false, 0, ["change-0-0"]]);
-  assert.deepEqual([typeof words.next, typeof words.previous, typeof words.focus], ["function", "function", "function"]);
+  const byWords = lastMade(WordComparison);
+  assert.deepEqual([words.next, words.previous, words.focus], [byWords.next, byWords.previous, byWords.focus]);
   const paragraphs = firstRender(() => useParagraphComparison(before, after));
   assert.deepEqual([paragraphs.changes.length, paragraphs.marksBefore[0]?.of.kind, paragraphs.focusedBefore], [1, "paragraph", ["paragraph-0-0"]]);
+  const byParagraphs = lastMade(ParagraphComparison);
+  assert.deepEqual([paragraphs.next, paragraphs.previous, paragraphs.focus], [byParagraphs.next, byParagraphs.previous, byParagraphs.focus]);
   assert.deepEqual(firstRender(() => useParagraphComparison(null, after)).changes, []);
   before.close();
   after.close();

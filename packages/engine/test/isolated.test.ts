@@ -87,7 +87,10 @@ test("pages waiting their turn are not mistaken for one slow page", async () => 
 
 test("an engine that dies tells its callers instead of leaving them waiting", async () => {
   const pdf = await isolatedEngine({ timeoutMs: 5000, worker: stub("dying") })(new Uint8Array([1]));
-  await assert.rejects(Promise.resolve(pdf.readPage(0)), (error: unknown) => error instanceof EngineStopped && /stopped/.test(error.message));
+  const started = performance.now();
+  await assert.rejects(Promise.resolve(pdf.readPage(0)), (error: unknown) => error instanceof EngineStopped && /before it answered/.test(error.message));
+  const took = performance.now() - started;
+  assert.ok(took < 1000, `they were told as it died, not when its time was up: ${Math.round(took)} ms`);
 });
 
 test("only the answer to the question asked is taken for an answer", async () => {

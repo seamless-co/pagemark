@@ -17,6 +17,10 @@ async function opened(pages: PageReading[], batch = 10): Promise<PagemarkDocumen
   return document;
 }
 
+function hide(reading: PageReading, ...words: number[]): PageReading {
+  return { ...reading, hiddenWords: words.length, words: reading.words.map((word, order) => (words.includes(order) ? { ...word, hidden: "unseen" } : word)) };
+}
+
 const FIVE = [page(0, ["The hourly rate applies", "from the first day"]), page(1, ["Nothing here"]), page(2, ["Nor here"]), page(3, ["An hourly rate again"]), page(4, ["The last hourly rate"])];
 
 test("a search looks in the words that have arrived, says it is not done, and ends with the whole document", async () => {
@@ -211,11 +215,15 @@ test("a drag across words selects them in reading order, whichever way it went, 
   const pages = [page(0, ["Total due today", "Net thirty days"])];
   const document = await opened(pages);
   const selection = new WordSelection(document);
-  const [from, to] = [middleOf(pages[0] as PageReading, 4), middleOf(pages[0] as PageReading, 1)];
-  selection.onDrag({ phase: "move", page: 0, from, to });
-  assert.deepEqual(selection.get().range, { page: 0, first: 1, last: 4 });
-  assert.equal(selection.get().text, "due today\nNet thirty");
-  assert.deepEqual(selection.get().marks.map((mark) => [mark.id, mark.tone, mark.rects.length]), [["selection", "selection", 2]]);
+  for (const [from, to] of [
+    [1, 4],
+    [4, 1],
+  ] as const) {
+    selection.onDrag({ phase: "move", page: 0, from: middleOf(pages[0] as PageReading, from), to: middleOf(pages[0] as PageReading, to) });
+    assert.deepEqual(selection.get().range, { page: 0, first: 1, last: 4 }, `from word ${from} to word ${to}`);
+    assert.equal(selection.get().text, "due today\nNet thirty", `from word ${from} to word ${to}`);
+    assert.deepEqual(selection.get().marks.map((mark) => [mark.id, mark.tone, mark.rects.length]), [["selection", "selection", 2]], `from word ${from} to word ${to}`);
+  }
   selection.clear();
   assert.deepEqual([selection.get().range, selection.get().text, selection.get().marks], [null, "", []]);
   document.close();
@@ -240,7 +248,6 @@ test("a dragged box reads the words inside it, and is final once the drag ends",
 });
 
 test("words a reader cannot see are gathered from every page, which listening fetches once the screen is idle", async () => {
-  const hide = (reading: PageReading, ...words: number[]): PageReading => ({ ...reading, hiddenWords: words.length, words: reading.words.map((word, order) => (words.includes(order) ? { ...word, hidden: "unseen" } : word)) });
   const pages = [page(0, ["All seen"]), page(1, ["Seen too"]), hide(page(2, ["tiny print here"]), 0)];
   const document = await opened(pages, 1);
   const hidden = new HiddenWords(document);
@@ -255,7 +262,6 @@ test("words a reader cannot see are gathered from every page, which listening fe
 });
 
 test("words a reader cannot see are gathered from every page as its words arrive", async () => {
-  const hide = (reading: PageReading, ...words: number[]): PageReading => ({ ...reading, hiddenWords: words.length, words: reading.words.map((word, order) => (words.includes(order) ? { ...word, hidden: "unseen" } : word)) });
   const pages = [hide(page(0, ["Seen words and unseen ones"]), 3, 4), page(1, ["All seen"]), hide(page(2, ["tiny print here"]), 0)];
   const document = await opened(pages, 2);
   const hidden = new HiddenWords(document);

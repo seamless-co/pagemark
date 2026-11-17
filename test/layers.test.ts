@@ -54,7 +54,7 @@ async function readPackage(dir: string): Promise<Package> {
   for (const folder of ["src", "scripts", "test"]) {
     for (const file of await sourceFiles(path.join(dir, folder))) {
       const source = await readFile(file, "utf8");
-      for (const [, specifier = ""] of source.matchAll(/(?:from|import)\s+"([^".][^"]*)"/g)) {
+      for (const [, specifier = ""] of source.matchAll(/(?:(?:from|import)\s+|import\s*\(\s*)"([^".][^"]*)"/g)) {
         imported.set(packageOf(specifier), path.relative(ROOT, file));
         if (folder === "src") shipped.set(packageOf(specifier), path.relative(ROOT, file));
       }
