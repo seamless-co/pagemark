@@ -11,7 +11,7 @@ function counted() {
   const reads: Array<[number, number]> = [];
   return {
     reads,
-    readSlice: (blob: Blob, start: number, end: number) => {
+    readSlice: (_blob: Blob, start: number, end: number) => {
       reads.push([start, end]);
       return BYTES.slice(start, end);
     },

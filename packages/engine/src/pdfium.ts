@@ -88,6 +88,9 @@ export type FilePieces = { size: number; read(offset: number, length: number): U
 /** NOTE: the bytes PDFium's file access takes in its memory: the file's length, the function that reads a piece, and a value handed back to it. */
 const FILE_ACCESS_BYTES = 12;
 
+/** NOTE: a PDF open in PDFium in the caller's own thread, which always lends a drawn page. */
+export type LendingPdf = OpenPdf & Required<Pick<OpenPdf, "withDrawnPage">>;
+
 export type OpenPdfOptions = {
   /** NOTE: the engine's WebAssembly file, which a browser has to fetch and pass in; Node finds it in the package. */
   wasmBinary?: ArrayBuffer;
@@ -139,7 +142,7 @@ function loadDocument(raw: Raw, file: Uint8Array | FilePieces): { document: numb
   };
 }
 
-export async function openPdf(data: Uint8Array | FilePieces, options: OpenPdfOptions = {}): Promise<OpenPdf> {
+export async function openPdf(data: Uint8Array | FilePieces, options: OpenPdfOptions = {}): Promise<LendingPdf> {
   const raw = await pdfium(options);
   const scratch = raw._malloc(SCRATCH_BYTES);
   const { document, release } = loadDocument(raw, data);
@@ -289,7 +292,7 @@ export async function openPdf(data: Uint8Array | FilePieces, options: OpenPdfOpt
 
     drawPage: (index, scale, part) => lend(index, scale, part, (raster) => ({ ...raster, rgba: raster.rgba.slice() })),
 
-    withDrawnPage: (index, scale, part, use) => lend(index, scale, part, use),
+    withDrawnPage: lend,
 
     close: () => {
       raw._FPDF_CloseDocument(document);

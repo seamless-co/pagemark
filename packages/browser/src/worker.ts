@@ -1,6 +1,6 @@
-import { openPdf } from "pagemark-engine";
+import { type LendingPdf, openPdf } from "pagemark-engine";
 import { serve, webPort } from "pagemark-engine/remote";
-import { type OpenPdf, type PdfRaster, readLayerPage } from "pagemark-reader";
+import { type PdfRaster, readLayerPage } from "pagemark-reader";
 
 import { blobPieces } from "./blob-pieces.ts";
 import type { WorkerEngine } from "./worker-engine.ts";
@@ -9,9 +9,9 @@ import type { WorkerEngine } from "./worker-engine.ts";
  * NOTE: PDFium's calls block until they finish, so the engine lives here, off the page's own thread, and the page stays
  * responsive while a page is drawn.
  */
-let pdf: OpenPdf | null = null;
+let pdf: LendingPdf | null = null;
 
-const opened = (): OpenPdf => {
+const opened = (): LendingPdf => {
   if (!pdf) throw new Error("No document is open.");
   return pdf;
 };
@@ -39,13 +39,12 @@ const engine: WorkerEngine = {
     return pages;
   },
 
-  async draw(page, scale, part) {
-    const drawn = opened();
+  draw(page, scale, part) {
     /**
-     * NOTE: painted from the engine's own memory where it lends the page, so no copy of its pixels is left for the
-     * worker to collect: a busy worker puts that off, and a reader zooming or scrolling would leave dozens waiting.
+     * NOTE: painted from the engine's own memory, which lends the page, so no copy of its pixels is left for the worker
+     * to collect: a busy worker puts that off, and a reader zooming or scrolling would leave dozens waiting.
      */
-    const canvas = drawn.withDrawnPage ? drawn.withDrawnPage(page, scale, part, paint) : paint(await drawn.drawPage(page, scale, part));
+    const canvas = opened().withDrawnPage(page, scale, part, paint);
     /** NOTE: a browser that cannot write WebP, as Safari, writes PNG, which for a page of text is smaller than JPEG and loses nothing. */
     return canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
   },
