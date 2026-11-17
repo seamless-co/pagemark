@@ -105,7 +105,7 @@ export function App() {
     [refreshDocuments],
   );
 
-  /** NOTE: once the pages on screen are sharp, the thumbnails may load. The document is told by the viewer, and fetches the rest of its words. */
+  /** NOTE: once the pages on screen are sharp, the thumbnails may load. The document is told by the viewer, and hidden words then fetch the rest of its words. */
   const onIdle = useCallback(() => setIsSettled(true), []);
 
   const searching = useSearch(document, query);

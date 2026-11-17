@@ -25,7 +25,7 @@ source.
 
 A long document is never read further than it is used. The words past the first run never compete with the first
 page images for a slow connection, and in a browser that draws its own pages, reading a page costs a drawing of it
-too. A search, a comparison and hidden words ask for the whole document themselves.
+too. A search and a comparison ask for the whole document themselves, and hidden words do once the screen is idle.
 
 ## State
 
@@ -55,6 +55,7 @@ keeps its identity until something changes, and so does each of its lists.
 | `pageImage`, `tile`, `release` | As the [source's](sources.md#what-every-source-has) | They fit the viewer's `imageUrl`, `tileUrl` and `releaseImage` |
 | `near(page)` | Nothing | Says a reader is at a page, from 0. The document fetches the words of the pages around it, half a run either side, when they are not here. |
 | `whenIdle()` | Nothing | Says the pages on screen are sharp, and tells the source, for what it kept back so the first page came first |
+| `idle` | A promise | Resolves the first time `whenIdle()` is called, for work of your own that should wait for the first pictures |
 | `source` | The source | For asking the source something of its own, such as how far a handover has come |
 | `close()` | Nothing | Stops fetching and closes the source |
 

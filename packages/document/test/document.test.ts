@@ -74,9 +74,14 @@ test("a document opens with its pages' sizes and its first run of words, and fet
   assert.equal(first.pages[0]?.text, "page 0");
   assert.equal(first.pages[4]?.text, "", "a page whose words have not arrived is there with none");
 
+  let rested = false;
+  document.idle.then(() => (rested = true));
+  await later();
+  assert.equal(rested, false, "the screen is not idle until the document is told so");
   document.whenIdle();
   document.whenIdle();
   await later();
+  assert.equal(rested, true, "and then it is, once");
   assert.deepEqual(from.asked, [[0, 2]], "the screen being idle fetches no more words");
   assert.equal(from.calls.filter((call) => call === "idle").length, 2, "the source is told the screen is idle, for what it keeps for then");
 

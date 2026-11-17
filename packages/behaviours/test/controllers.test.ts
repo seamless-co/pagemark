@@ -239,7 +239,7 @@ test("a dragged box reads the words inside it, and is final once the drag ends",
   document.close();
 });
 
-test("words a reader cannot see are gathered from every page, which listening fetches", async () => {
+test("words a reader cannot see are gathered from every page, which listening fetches once the screen is idle", async () => {
   const hide = (reading: PageReading, ...words: number[]): PageReading => ({ ...reading, hiddenWords: words.length, words: reading.words.map((word, order) => (words.includes(order) ? { ...word, hidden: "unseen" } : word)) });
   const pages = [page(0, ["All seen"]), page(1, ["Seen too"]), hide(page(2, ["tiny print here"]), 0)];
   const document = await opened(pages, 1);
@@ -247,7 +247,10 @@ test("words a reader cannot see are gathered from every page, which listening fe
   assert.deepEqual([hidden.get().count, document.get().pagesLoaded], [0, 1], "asking for its state fetched nothing");
   hidden.subscribe(() => undefined);
   await later();
-  assert.deepEqual([hidden.get().count, document.get().pagesLoaded], [1, 3], "listening fetched every page, and the hidden word on the last");
+  assert.deepEqual([hidden.get().count, document.get().pagesLoaded], [0, 1], "listening fetches nothing while the first pictures are drawn");
+  document.whenIdle();
+  await later();
+  assert.deepEqual([hidden.get().count, document.get().pagesLoaded], [1, 3], "once the screen is idle it fetched every page, and the hidden word on the last");
   document.close();
 });
 

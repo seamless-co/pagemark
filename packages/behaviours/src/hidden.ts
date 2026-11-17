@@ -32,7 +32,8 @@ const NONE_HIDDEN: HiddenWordsState = { runs: [], marks: [], count: 0 };
 
 /**
  * NOTE: the words a document carries that a reader cannot see, gathered from every page as its words arrive. Hidden
- * words may be on any page, so once someone listens it asks for the whole document.
+ * words may be on any page, so once someone listens it asks for the whole document, as soon as the screen is idle:
+ * a list shown beside a document should not hold up its first pictures.
  */
 export class HiddenWords extends Behaviour<HiddenWordsState> {
   constructor(document: PagemarkDocument | null) {
@@ -40,7 +41,8 @@ export class HiddenWords extends Behaviour<HiddenWordsState> {
   }
 
   protected override watched(): void {
-    this.document?.whole().catch(() => undefined);
+    const document = this.document;
+    document?.idle.then(() => document.whole()).catch(() => undefined);
   }
 
   protected follow(): HiddenWordsState {

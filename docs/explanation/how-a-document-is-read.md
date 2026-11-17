@@ -73,8 +73,9 @@ An upload is answered at once with the document's id. Reading goes on afterwards
 time. The application asks for the outline, which is the reading without its words, until the document is ready.
 
 Words then arrive on demand. The outline carries every page's size, so the viewer can lay the pages out before any
-word arrives. The words of the first ten pages follow, and the rest only when the application asks, which the demo
-does once the pages on screen are sharp. Words never compete with the page images a reader is waiting for.
+word arrives. The words of the first ten pages follow. After that come the words of the pages around the one the
+reader is at, and every page's words only for what needs the whole document: a search as soon as it is asked, and
+hidden words once the pages on screen are sharp. Words never hold up the page images a reader is waiting for.
 
 ## The states of a document
 

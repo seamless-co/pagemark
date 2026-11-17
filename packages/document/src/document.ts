@@ -47,6 +47,11 @@ export const NOT_OPEN: DocumentState = { status: "opening", error: null, summary
 export class PagemarkDocument implements Readable<DocumentState> {
   /** NOTE: resolves once the pages' sizes are known. It rejects, with the reason, when the document fails or is closed first. */
   readonly opened: Promise<void>;
+  /**
+   * NOTE: resolves the first time the screen is said to be idle, the moment for work that should not compete with the
+   * first pictures, as fetching every page's words for hidden words does.
+   */
+  readonly idle: Promise<void>;
   /** NOTE: what the document reads from, for a caller that asks the source something of its own, as how far a handover has come. */
   readonly source: DocumentSource;
 
@@ -62,6 +67,7 @@ export class PagemarkDocument implements Readable<DocumentState> {
   #rest: Promise<void> | null = null;
   #isClosed = false;
   #settle: { resolve: () => void; reject: (problem: Error) => void } = { resolve: () => undefined, reject: () => undefined };
+  #rested: () => void = () => undefined;
 
   constructor(source: DocumentSource, options: OpenDocumentOptions = {}) {
     this.source = source;
@@ -72,6 +78,9 @@ export class PagemarkDocument implements Readable<DocumentState> {
     });
     /** NOTE: a caller that never waits for `opened` reads the failure from the state instead. */
     this.opened.catch(() => undefined);
+    this.idle = new Promise<void>((resolve) => {
+      this.#rested = resolve;
+    });
     this.#poll(options.all ?? false).catch((problem: unknown) => this.#fail(problem));
   }
 
@@ -123,6 +132,7 @@ export class PagemarkDocument implements Readable<DocumentState> {
   /** NOTE: says the pages on screen are sharp, the moment for whatever the source kept back so the first page came first. */
   readonly whenIdle = (): void => {
     if (this.#isClosed) return;
+    this.#rested();
     this.source.whenIdle?.();
   };
 
