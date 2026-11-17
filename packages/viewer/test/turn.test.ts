@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 
 import { turnedBox, turnedPoint, turnedSize, unturnedBox, unturnedPoint } from "../src/turn.ts";
 import type { ViewerRotation } from "../src/types.ts";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -26,6 +26,8 @@ const MAY_USE: Record<string, ReadonlyArray<string>> = {
 /** NOTE: packages that must run with no framework, so any binding can wrap them. */
 const FRAMEWORK_FREE = ["pagemark-core", "pagemark-document", "pagemark-reader", "pagemark-viewer", "pagemark-behaviours", "pagemark-browser"];
 const FRAMEWORKS = ["react", "react-dom", "vue", "@angular/core", "svelte", "solid-js"];
+/** NOTE: the workspace's test runner, which every package's tests import and no package ships. */
+const TEST_RUNNER = "vitest";
 
 /** NOTE: `imported` is every package named anywhere in the package; `shipped` only what its `src` names, which is what a caller receives. */
 type Package = { name: string; dir: string; declared: string[]; imported: Map<string, string>; shipped: Map<string, string> };
@@ -101,7 +103,7 @@ test("core depends on nothing", () => {
   assert.deepEqual(core.declared, []);
   assert.deepEqual([...core.shipped.keys()], [], "not even something built into Node, since core also runs in a browser");
   assert.deepEqual(
-    [...core.imported.keys()].filter((used) => !used.startsWith("node:")),
+    [...core.imported.keys()].filter((used) => !used.startsWith("node:") && used !== TEST_RUNNER),
     [],
   );
 });

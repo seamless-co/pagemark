@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 
 import { type Box, type Change, type Match, type ParagraphChange, paragraphs, type Reading } from "pagemark-core";
 import { openPdf } from "pagemark-engine";

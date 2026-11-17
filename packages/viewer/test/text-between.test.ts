@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 
 import { textBetween } from "../src/text-between.ts";
 import type { ViewerTextLine } from "../src/types.ts";

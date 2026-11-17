@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { after, test } from "node:test";
+import { afterAll, test } from "vitest";
 
 import { type Box, compareReadings, findQuote, fold, lineAt, type Match, type PageReading, readRegion } from "pagemark-core";
 
@@ -16,7 +16,7 @@ const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 const OCR_TOLERANCE = 4;
 
 const ocr = tesseractEngine();
-after(() => ocr.close());
+afterAll(() => ocr.close());
 
 const cache = new Map<string, Promise<PageReading[]>>();
 function read(name: string, options: Partial<ReadOptions> = {}): Promise<PageReading[]> {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 
 import { compareParagraphs, compareReadings } from "../src/compare.ts";
 import { pageOf, stacked } from "./layout.ts";

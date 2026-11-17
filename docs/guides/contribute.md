@@ -20,8 +20,8 @@ pnpm fixtures    # the made-up documents, in fixtures/out
 | `pnpm check:browser` | A reader sees the right thing: marks on their words, sharp pages, a working comparison | `pnpm dev` running |
 | `pnpm check:package` | The package installs and runs in a project elsewhere | Nothing |
 
-Run all four before you commit a change that touches code. To run only some browser checks, pass words from their
-names:
+Run all four before you commit a change that touches code. While you work, `pnpm vitest` runs the unit tests again
+each time a file they cover changes. To run only some browser checks, pass words from their names:
 
 ```sh
 node scripts/browser-check.ts "zoomed"

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 
 import { paragraphs } from "../src/paragraphs.ts";
 import type { PageReading } from "../src/types.ts";
