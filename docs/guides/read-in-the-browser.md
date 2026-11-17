@@ -9,35 +9,30 @@ no words and the reason, which this guide shows you how to handle.
 ## Before you start
 
 - The package in your project. Follow [Install the package](install-the-package.md).
-- A way to serve one extra file: `pdfium.wasm`, from the `@hyzyla/pdfium` package. It is 5.3 MB, and 2.5 MB
-  compressed.
+- A bundler that copies the engine's file, `pdfium.wasm`, to your output, as Vite and webpack 5 do. The file is
+  5.3 MB, and 2.5 MB compressed. With another bundler, refer to
+  [Serve the engine's file](install-the-package.md#serve-the-engines-file).
 
 ## Open and show a PDF
 
-1. Get the address your bundler gives the engine's file. With Vite:
+Open the file as a document and show it.
 
-   ```ts
-   import wasmUrl from "@hyzyla/pdfium/pdfium.wasm?url";
-   ```
+```tsx
+import { browserSource } from "pagemark/browser";
+import { PagemarkViewer, useDocument, useDocumentState } from "pagemark/react";
 
-2. Open the file as a document and show it.
+const document = useDocument(file.name, () => browserSource(file));
+const { pages, error } = useDocumentState(document);
 
-   ```tsx
-   import { browserSource } from "pagemark/browser";
-   import { PagemarkViewer, useDocument, useDocumentState } from "pagemark/react";
+<PagemarkViewer document={document} />;
+```
 
-   const document = useDocument(file.name, () => browserSource(file, { wasmUrl }));
-   const { pages, error } = useDocumentState(document);
+The source starts a worker that holds the engine and the file, when it is first asked for anything. `useDocument`
+closes it when the key changes or the component goes. `error` says why a file could not be opened, as with a
+password.
 
-   <PagemarkViewer document={document} />;
-   ```
-
-   The source starts a worker that holds the engine and the file, when it is first asked for anything. `useDocument`
-   closes it when the key changes or the component goes. `error` says why a file could not be opened, as with a
-   password.
-
-   `file` can be a `File`, a `Blob` or the bytes. With no React, call `document.close()` yourself when the reader
-   leaves the document.
+`file` can be a `File`, a `Blob` or the bytes. With no React, call `document.close()` yourself when the reader leaves
+the document.
 
 From here, everything that works on a reading works unchanged: `findQuote`, `compareParagraphs`, `hiddenRuns`, and
 the behaviours built on them.
@@ -49,7 +44,7 @@ that needs the whole document first asks for every page at once and waits for `i
 fetch what they need themselves.
 
 ```tsx
-const document = useDocument(file.name, () => browserSource(file, { wasmUrl }), { all: true });
+const document = useDocument(file.name, () => browserSource(file), { all: true });
 const { pages, isComplete } = useDocumentState(document);
 ```
 
@@ -69,6 +64,8 @@ Show such a document with no marks and say why, or send it to a server that has 
 
 - In the browser's network panel, the page fetches your own files and `pdfium.wasm`, and nothing else.
 - A PDF with a text layer is searchable. A scan shows its pages and the reason it has no words.
+- A document that fails with a `CompileError` did not get the engine's file. Look for the request for `pdfium.wasm`
+  in the network panel. If it failed, pass the file's address as `wasmUrl`.
 
 `apps/demo/src/local.tsx` is a complete page built this way. Open `http://localhost:5183/local.html` while
 `pnpm dev` runs to try it.

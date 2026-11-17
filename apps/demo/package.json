@@ -7,7 +7,6 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@hyzyla/pdfium": "3.0.0",
     "pagemark-behaviours": "workspace:*",
     "pagemark-browser": "workspace:*",
     "pagemark-core": "workspace:*",

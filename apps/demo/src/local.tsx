@@ -1,7 +1,6 @@
 import "pagemark-viewer/viewer.css";
 import "./app.css";
 
-import engineUrl from "@hyzyla/pdfium/pdfium.wasm?url";
 import { hiddenReason, markIds } from "pagemark-behaviours";
 import { browserSource } from "pagemark-browser";
 import type { PageReading } from "pagemark-core";
@@ -29,7 +28,7 @@ function LocalApp() {
   }, []);
 
   /** NOTE: a file is told from the last one by what a browser knows of it, so choosing the same file again opens nothing new. */
-  const document = useDocument(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob(), { wasmUrl: engineUrl }));
+  const document = useDocument(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob()));
 
   const { status, pages: read, sizes, error } = useDocumentState(document);
   const words = status === "ready" ? read : NO_WORDS;

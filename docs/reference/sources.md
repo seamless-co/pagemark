@@ -24,8 +24,9 @@ their address, so they carry only what the browser sends by itself.
 
 `file` is a `Blob`, a `File`, an `ArrayBuffer` or a `Uint8Array`. It can also be a function that returns one, or a
 promise of one, for a file that should be fetched only if the source is used. `wasmUrl` is the address of the
-engine's file. `id` and `name` are for an application that shows or tells apart several documents. Left out, they
-are a `File`'s own name.
+engine's file, for a bundler that does not copy it. Left out, the engine finds the file beside its own code.
+[Serve the engine's file](../guides/install-the-package.md#serve-the-engines-file) says when to pass it. `id` and
+`name` are for an application that shows or tells apart several documents. Left out, they are a `File`'s own name.
 
 The file is opened when the source is first asked for anything, and once. A file that cannot be opened, as with a
 password, rejects every call with the reason. A page with no usable text layer has no words, and its `unread` says

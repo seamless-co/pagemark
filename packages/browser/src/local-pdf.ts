@@ -19,8 +19,8 @@ export type LocalPdf = {
 };
 
 export type OpenLocalPdfOptions = {
-  /** NOTE: where the engine's WebAssembly file is served from; a browser caches it after the first document. */
-  wasmUrl: string;
+  /** NOTE: where the engine's WebAssembly file is served from, for a bundler that does not copy it from beside the engine's code. A browser caches it after the first document. */
+  wasmUrl?: string;
 };
 
 /**
@@ -50,7 +50,7 @@ export async function openLocalPdf(file: Blob, options: OpenLocalPdfOptions): Pr
   };
 
   /** NOTE: a file that cannot be opened leaves no thread behind it. */
-  const pages = await engine.call.open(file, new URL(options.wasmUrl, window.location.href).href).catch((error: unknown) => {
+  const pages = await engine.call.open(file, options.wasmUrl ? new URL(options.wasmUrl, window.location.href).href : undefined).catch((error: unknown) => {
     worker.terminate();
     throw error;
   });

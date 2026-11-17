@@ -177,7 +177,7 @@ const url = `/api/documents/${id}`;
 const document = useDocument(id, () =>
   handoverSource(
     serverSource(url),
-    browserSource(async () => (await fetch(`${url}/file`)).blob(), { wasmUrl }),
+    browserSource(async () => (await fetch(`${url}/file`)).blob()),
   ),
 );
 ```

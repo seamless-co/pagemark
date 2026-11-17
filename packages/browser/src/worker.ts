@@ -29,8 +29,7 @@ function round(value: number): number {
 
 const engine: WorkerEngine = {
   async open(file, wasmUrl) {
-    const wasmBinary = await (await fetch(wasmUrl)).arrayBuffer();
-    pdf = await openPdf(blobPieces(file), { wasmBinary });
+    pdf = await openPdf(blobPieces(file), wasmUrl ? { wasmBinary: await (await fetch(wasmUrl)).arrayBuffer() } : {});
     const pages = [];
     for (let index = 0; index < pdf.pageCount; index += 1) {
       const size = await pdf.pageSize(index);

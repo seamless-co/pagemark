@@ -74,7 +74,7 @@ function blobOf(file: BrowserFile): Blob {
  * engine draws the pages. A page whose text cannot be trusted has no words and says why, since a browser has no OCR.
  * `file` may be a function that gets the file, for one that should be fetched only if the source is ever used.
  */
-export function browserSource(file: BrowserFile | (() => BrowserFile | Promise<BrowserFile>), options: BrowserSourceOptions): DocumentSource {
+export function browserSource(file: BrowserFile | (() => BrowserFile | Promise<BrowserFile>), options: BrowserSourceOptions = {}): DocumentSource {
   const named = typeof File !== "undefined" && file instanceof File ? { id: file.name, name: file.name } : {};
   const document = { ...named, ...(options.id === undefined ? {} : { id: options.id }), ...(options.name === undefined ? {} : { name: options.name }) };
   return sourceFrom(async () => openLocalPdf(blobOf(typeof file === "function" ? await file() : file), options), document);

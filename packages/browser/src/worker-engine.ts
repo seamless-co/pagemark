@@ -13,8 +13,8 @@ export type LocalPageRead = {
  * answers in what a page can use at once: a picture ready to show, and a page's words already read and judged.
  */
 export type WorkerEngine = {
-  /** NOTE: opens the file with the engine fetched from `wasmUrl`, reading it a piece at a time, and gives every page's size. */
-  open(file: Blob, wasmUrl: string): Promise<Array<{ width: number; height: number }>>;
+  /** NOTE: opens the file with the engine, fetched from `wasmUrl` when there is one, reading it a piece at a time, and gives every page's size. */
+  open(file: Blob, wasmUrl?: string): Promise<Array<{ width: number; height: number }>>;
   draw(page: number, scale: number, part?: Box): Promise<Blob>;
   read(page: number): Promise<LocalPageRead>;
 };

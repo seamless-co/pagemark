@@ -92,7 +92,7 @@ const FILE_ACCESS_BYTES = 12;
 export type LendingPdf = OpenPdf & Required<Pick<OpenPdf, "withDrawnPage">>;
 
 export type OpenPdfOptions = {
-  /** NOTE: the engine's WebAssembly file, which a browser has to fetch and pass in; Node finds it in the package. */
+  /** NOTE: the engine's WebAssembly file, for a caller that fetched it. Left out, PDFium finds it beside its own code, where a bundler copies it. */
   wasmBinary?: ArrayBuffer;
 };
 

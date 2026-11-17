@@ -23,13 +23,12 @@ file in a fresh project elsewhere, type-checks and builds that project, and runs
 
 1. Copy the file into your project, for example into `vendor/`.
 
-2. Add it to your `package.json`, with the engine at the exact version the package depends on.
+2. Add it to your `package.json`.
 
    ```json
    {
      "dependencies": {
-       "pagemark": "file:vendor/pagemark-0.4.0.tgz",
-       "@hyzyla/pdfium": "3.0.0"
+       "pagemark": "file:vendor/pagemark-0.4.0.tgz"
      }
    }
    ```
@@ -73,14 +72,20 @@ import "pagemark/viewer.css";
 
 ## Serve the engine's file
 
-Only `pagemark/browser` needs this. The engine is a WebAssembly file, `pdfium.wasm`, in `@hyzyla/pdfium`. Your
-bundler has to copy it to your output and give you its address. With Vite:
+Only `pagemark/browser` needs this. The engine is a WebAssembly file, `pdfium.wasm`, that installs with the package.
+A bundler that follows `new URL(…, import.meta.url)`, as Vite and webpack 5 do, copies it to your output beside the
+engine, and the engine finds it there. You write nothing.
+
+Pass the file's address as `wasmUrl` when your bundler does not copy it, as esbuild does not, or to serve the file
+from somewhere else. Take the file from the `@hyzyla/pdfium` package, at the exact version this package depends on,
+since the engine runs only the file built with it.
 
 ```ts
-import wasmUrl from "@hyzyla/pdfium/pdfium.wasm?url";
+browserSource(file, { wasmUrl: "/engine/pdfium.wasm" });
 ```
 
-The worker fetches it as plain bytes, so any static file server will do. Follow
+A server that gives `.wasm` files the type `application/wasm`, as most do, lets the browser compile the engine while
+it downloads. Under another type, the engine still loads, more slowly, and the browser logs an error. Follow
 [Read a PDF in the browser](read-in-the-browser.md) to use it.
 
 ## Move to a newer version

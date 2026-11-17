@@ -27,8 +27,9 @@ import "pagemark/viewer.css";
 Parts: \`pagemark/core\`, \`pagemark/document\`, \`pagemark/browser\`, \`pagemark/viewer\`, \`pagemark/behaviours\`,
 \`pagemark/react\`, and \`pagemark/reader\` and \`pagemark/engine\`, which the browser part is built on.
 
-\`browserSource\` needs the address of \`pdfium.wasm\`. The file is in the \`@hyzyla/pdfium\` package at
-\`dist/pdfium.wasm\`, at the exact version this package depends on; serve that file and pass its address.
+\`browserSource\` finds the engine's file, \`pdfium.wasm\`, beside the engine's code, where a bundler that follows
+\`new URL(…, import.meta.url)\` copies it. With another bundler, serve the file from the \`@hyzyla/pdfium\` package, at
+the exact version this package depends on, and pass its address as \`wasmUrl\`.
 `;
 
 /**

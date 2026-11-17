@@ -41,7 +41,7 @@ try {
       name: "pagemark-consumer",
       private: true,
       type: "module",
-      dependencies: { pagemark: installAs, ...pick(demo.dependencies, ["@hyzyla/pdfium", "react", "react-dom"]) },
+      dependencies: { pagemark: installAs, ...pick(demo.dependencies, ["react", "react-dom"]) },
       devDependencies: { ...pick(demo.devDependencies, ["@types/react", "@types/react-dom", "@vitejs/plugin-react", "vite"]), ...pick(workspace.devDependencies, ["typescript"]) },
     }),
   );

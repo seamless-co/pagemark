@@ -187,9 +187,6 @@ importers:
 
   apps/demo:
     dependencies:
-      '@hyzyla/pdfium':
-        specifier: 3.0.0
-        version: 3.0.0
       pagemark-behaviours:
         specifier: workspace:*
         version: link:../../packages/behaviours
