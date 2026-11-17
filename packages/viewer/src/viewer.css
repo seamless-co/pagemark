@@ -16,6 +16,24 @@
   background: var(--pm-backdrop, #e8e9ed);
 }
 
+.pm-scroll[data-hand] {
+  cursor: grab;
+}
+
+.pm-scroll[data-hand="moving"] {
+  cursor: grabbing;
+}
+
+/* CONSTRAINT: a press with Space held moves the pages whatever is under it, so no cursor of a page, a word, a link or an attached element may stand over the hand. */
+.pm-scroll[data-hand] * {
+  cursor: inherit !important;
+}
+
+.pm-scroll[data-hand] .pm-text {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .pm-column {
   box-sizing: border-box;
   display: flex;

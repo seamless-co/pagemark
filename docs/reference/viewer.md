@@ -113,6 +113,22 @@ whole pair, and `pageInView` is the left page of the pair at the middle of the p
 In React, [`useViewerControls`](behaviours-and-hooks.md#viewer-controls) gives a bar of your own these readings and
 calls as one object.
 
+### Moving the pages
+
+A reader moves the pages by scrolling, with one finger on a touch screen, or with the mouse while holding Space, as
+in most PDF readers. A drag on the words selects them, so Space is how a mouse moves the pages without scrolling.
+
+| While the pointer is over the pane and the pane has the keyboard | What happens |
+|---|---|
+| Space is held | The cursor is an open hand, over the pages and over anything on them |
+| Space is held and the reader drags | The pages follow the pointer. Nothing is selected, and the viewer tells no `press` and no `drag`. |
+| Space is held and the reader presses a link or an element of yours | Nothing under the pointer hears the press |
+| Space is tapped | The pane scrolls a screen on, or a screen back with Shift, as the browser's own Space does |
+
+With the pointer away from the pane, Space scrolls as the browser's does, so a reader on the keyboard alone loses
+nothing. While Space is held, the pane carries `data-hand`, which is `ready`, or `moving` while the pages follow
+the pointer.
+
 ### A page that cannot be drawn
 
 A page whose picture fails is tried again once. When it is still left with nothing to show, it is a failed page:
@@ -197,6 +213,9 @@ Do one of these:
 
 - Or keep your overrides in a stylesheet of no layer, read after `viewer.css`.
 
+One rule wins over yours wherever it stands: while Space is held over the pane, everything in it shows the hand's
+cursor. Refer to [Moving the pages](#moving-the-pages).
+
 Leave the `padding` and the `gap` of `.pm-column` as they are. The viewer works out a fit from the 24 pixels it
 keeps around the pages and the 16 between them, not from the stylesheet, so a rule that changes either moves the
 pages and leaves every fit wrong.
@@ -271,7 +290,7 @@ pointer, so an element over a whole page stops a drag from selecting the words u
 | Links | `createLinks(view)` | `setLinks(links)` |
 | Marks | `createMarks(view, { onPress })` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `marksAt(point)`. `onPress(point, marks)` reports a mark pressed with the keyboard. |
 | Attachments | `createAttachments(view)` | `attach(element, place, { placement, gap })` |
-| Pointer | `createPointer(view, { marksAt, onPointer, onPress, onDrag, onPointerMarks })` | Nothing to call. It reports through its options. |
+| Pointer | `createPointer(view, { marksAt, onPointer, onPress, onDrag, onPointerMarks })` | Nothing to call. It reports through its options, and moves the pages with Space held. |
 
 The options and the calls mean what they mean for `createViewer`. `marksAt` is a marks part's own `marksAt`. Left
 out, a press and the pointer are over no mark.

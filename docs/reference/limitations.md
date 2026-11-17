@@ -58,6 +58,8 @@ use depends on.
   copy of a selection made by dragging or with Shift is whole.
 - **A triple click selects one word**, where a web page would select the paragraph.
 - **The zoom stops at 8 screen pixels for each page unit**, about 600% as other readers count it.
+- **A mouse moves the pages only with Space held.** A plain drag selects words or reports a drag, and there is no
+  hand tool to keep. Space reaches the viewer only while its pane has the keyboard.
 - **Touch covers scrolling, zooming and tapping.** A box cannot be dragged with a finger, and selecting text with a
   finger has not been tried. Touch was tried with touches sent to desktop Chromium, not on a phone or a tablet.
 - **Two pages to a row start with the first page.** A cover cannot stand alone, as it does in a printed book.

@@ -1,15 +1,22 @@
-import { clamp } from "./dom.ts";
+import { clamp, glide } from "./dom.ts";
 import type { PagePoint, ViewerDrag, ViewerMark } from "./types.ts";
 import type { Part, View } from "./view.ts";
 
 const DRAG_THRESHOLD_PX = 4;
-/** NOTE: a finger that comes down and lifts again within this distance and this long has tapped; further or longer, it scrolled or rested. */
+/**
+ * NOTE: a finger that comes down and lifts again within this distance and this long has tapped; further or longer, it
+ * scrolled or rested. Space let go within this long, having moved nothing, was tapped too.
+ */
 const TAP_MOVE_PX = 10;
 const TAP_MS = 500;
+/** NOTE: how much of the pane a tap of Space scrolls, as far as Chromium scrolls for it. */
+const SCREEN_STEP = 0.875;
 
 /**
  * NOTE: owns what the pointer does over the pages and reports it in page units: where it is, which marks it is over, a
  * press, and a drag held inside the page it started on. It decides nothing about what those mean.
+ * NOTE: while Space is held with the pointer over the pane, a press is a hand instead: it moves the pages and is not
+ * reported, as in most PDF readers.
  */
 export type Pointer = Part;
 
@@ -39,10 +46,19 @@ export function createPointer(view: View, options: PointerOptions): Pointer {
   let finger: { pointerId: number; clientX: number; clientY: number; downAt: number } | null = null;
   let isLastFromFinger = false;
   let marksUnder = "";
+  /** NOTE: Space held down over the pane, since when, and whether a hand has pressed under it, which makes it no tap. */
+  let space: { downAt: number; isUsed: boolean } | null = null;
+  let hand: { pointerId: number; clientX: number; clientY: number } | null = null;
+
+  const showHand = () => {
+    if (hand) scroll.dataset.hand = "moving";
+    else if (space) scroll.dataset.hand = "ready";
+    else delete scroll.dataset.hand;
+  };
 
   const report = () => {
     frame = 0;
-    if (press?.isDragging) return;
+    if (press?.isDragging || hand) return;
     const point = last ? view.pointAt(last.clientX, last.clientY) : null;
     options.onPointer?.(point);
     const under = point ? marksAt(point) : [];
@@ -77,11 +93,63 @@ export function createPointer(view: View, options: PointerOptions): Pointer {
     if (!isOnText) scroll.setPointerCapture(event.pointerId);
   };
 
+  /**
+   * NOTE: heard before any element under the pointer, so a press with Space held reaches no word, link or attachment.
+   * The pane then holds the pointer, so the click that ends the press is the pane's and follows nothing under it.
+   */
+  const onHandDown = (event: PointerEvent) => {
+    if (!space || event.pointerType === "touch" || event.button !== 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    space.isUsed = true;
+    hand = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+    scroll.setPointerCapture(event.pointerId);
+    options.onPointer?.(null);
+    showHand();
+  };
+
+  const onHandUp = (event: PointerEvent) => {
+    hand = null;
+    if (scroll.hasPointerCapture(event.pointerId)) scroll.releasePointerCapture(event.pointerId);
+    showHand();
+    reportSoon();
+  };
+
+  /** NOTE: with the pointer away from the pane, as for a reader on the keyboard alone, Space scrolls as it always has. */
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== " " || event.target !== scroll || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!space && (!last || isLastFromFinger)) return;
+    event.preventDefault();
+    if (space) return;
+    space = { downAt: event.timeStamp, isUsed: false };
+    showHand();
+  };
+
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (event.key !== " " || !space) return;
+    const held = space;
+    space = null;
+    showHand();
+    if (held.isUsed || event.timeStamp - held.downAt > TAP_MS) return;
+    scroll.scrollBy({ top: (event.shiftKey ? -1 : 1) * scroll.clientHeight * SCREEN_STEP, behavior: glide() });
+  };
+
+  /** NOTE: Space let go while the pane had lost the keyboard is never heard, so losing it lets Space go. */
+  const onBlur = () => {
+    space = null;
+    showHand();
+  };
+
   const onMove = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
     isLastFromFinger = false;
+    if (hand?.pointerId === event.pointerId) {
+      scroll.scrollBy({ left: hand.clientX - event.clientX, top: hand.clientY - event.clientY, behavior: "instant" });
+      hand.clientX = event.clientX;
+      hand.clientY = event.clientY;
+    }
     last = { clientX: event.clientX, clientY: event.clientY };
-    if (isSelectingText) return;
+    if (isSelectingText || hand) return;
     if (!press || press.pointerId !== event.pointerId) {
       reportSoon();
       return;
@@ -119,6 +187,10 @@ export function createPointer(view: View, options: PointerOptions): Pointer {
       onTap(event);
       return;
     }
+    if (hand?.pointerId === event.pointerId) {
+      onHandUp(event);
+      return;
+    }
     if (!press || press.pointerId !== event.pointerId) return;
     const ended = press;
     press = null;
@@ -145,11 +217,15 @@ export function createPointer(view: View, options: PointerOptions): Pointer {
     reportSoon();
   };
 
+  scroll.addEventListener("pointerdown", onHandDown, { capture: true });
   scroll.addEventListener("pointerdown", onDown);
   scroll.addEventListener("pointermove", onMove);
   scroll.addEventListener("pointerup", onUp);
   scroll.addEventListener("pointercancel", onUp);
   scroll.addEventListener("pointerleave", onLeave);
+  scroll.addEventListener("keydown", onKeyDown);
+  scroll.addEventListener("keyup", onKeyUp);
+  scroll.addEventListener("blur", onBlur);
   window.addEventListener("pointerup", onLift);
   window.addEventListener("pointercancel", onLift);
 
@@ -164,11 +240,16 @@ export function createPointer(view: View, options: PointerOptions): Pointer {
     destroy() {
       unwatch();
       cancelAnimationFrame(frame);
+      delete scroll.dataset.hand;
+      scroll.removeEventListener("pointerdown", onHandDown, { capture: true });
       scroll.removeEventListener("pointerdown", onDown);
       scroll.removeEventListener("pointermove", onMove);
       scroll.removeEventListener("pointerup", onUp);
       scroll.removeEventListener("pointercancel", onUp);
       scroll.removeEventListener("pointerleave", onLeave);
+      scroll.removeEventListener("keydown", onKeyDown);
+      scroll.removeEventListener("keyup", onKeyUp);
+      scroll.removeEventListener("blur", onBlur);
       window.removeEventListener("pointerup", onLift);
       window.removeEventListener("pointercancel", onLift);
     },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { findQuote, type Reading, wordRangeText } from "../../packages/core/src/index.ts";
-import { BEHAVIOURS_SOURCE, boxOf, boxesOf, check, copiedText, DOCUMENT_SOURCE, drag, ids, onScreen, open, openBlank, panel, panelWith, placeOnScreen, reading, selectedText, squash, VIEWER_SOURCE, VIEWER_STYLES, waitForCount } from "./harness.ts";
+import { BEHAVIOURS_SOURCE, boxOf, boxesOf, check, copiedText, DOCUMENT_SOURCE, drag, ids, onScreen, open, openBare, openBlank, panel, panelWith, placeOnScreen, reading, selectedText, squash, VIEWER_SOURCE, VIEWER_STYLES, waitForCount } from "./harness.ts";
 
 /** NOTE: the element holding one word of a page's selectable text, named by its line and its place on that line. */
 const wordNode = (pageIndex: number, line: number, word: number) => `.pm-page[data-page="${pageIndex}"] .pm-word[data-line="${line}"][data-word="${word}"]`;
@@ -154,6 +154,115 @@ check("where text can be selected, a press on a marked word still acts on its ma
   assert.equal(under, "pm-word", "the press lands on a word of the page's text");
   await page.mouse.click(place.x + 4, place.y + place.height / 2);
   await waitForCount(page, "2 of 3");
+});
+
+check("with Space held over the pages, a drag moves them and selects or presses nothing, and a tap of Space still scrolls", async (page) => {
+  const id = await open(page, "agreement-digital.pdf");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  await page.waitForSelector(".pm-word");
+  await page.click('button[aria-label="Zoom in"]');
+  await page.click('button[aria-label="Zoom in"]');
+  await page.waitForTimeout(600);
+  const read = await reading(id);
+  const second = findQuote(read.pages, "hourly rate")[1];
+  const rect = second?.rects[0];
+  const on = read.pages[second?.page ?? 0];
+  assert.ok(second && rect && on);
+  const pane = page.locator(".pm-scroll");
+  const at = () => pane.evaluate((scroll) => ({ left: scroll.scrollLeft, top: scroll.scrollTop, maxLeft: scroll.scrollWidth - scroll.clientWidth, maxTop: scroll.scrollHeight - scroll.clientHeight, height: scroll.clientHeight, cursor: getComputedStyle(scroll).cursor }));
+  const paneBox = await boxOf(pane);
+  const far = await onScreen(page, second.page, on.width, rect);
+  await pane.evaluate((scroll, by) => scroll.scrollBy({ left: by.x, top: by.y, behavior: "instant" }), { x: far.x + 4 - (paneBox.x + paneBox.width / 2), y: far.y + far.height / 2 - (paneBox.y + paneBox.height / 2) });
+  await page.waitForSelector(`.pm-page[data-page="${second.page}"] .pm-word`);
+  const place = await onScreen(page, second.page, on.width, rect);
+  const x = place.x + 4;
+  const y = place.y + place.height / 2;
+  const cursorAt = (cx: number, cy: number) => page.evaluate(([px, py]) => { const under = document.elementFromPoint(px ?? 0, py ?? 0); return under ? getComputedStyle(under).cursor : ""; }, [cx, cy]);
+  assert.equal(await cursorAt(x, y), "text", "over a word, the pointer is the text cursor");
+
+  await page.focus(".pm-scroll");
+  await page.mouse.move(x, y);
+  const before = await at();
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(400);
+  assert.equal((await at()).top, before.top, "holding Space over the pages scrolls nothing");
+  assert.equal(await cursorAt(x, y), "grab", "the pointer is a hand while Space is held");
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  assert.equal(squash(await page.locator(".count").innerText()), "1 of 3", "a press on a mark with Space held does not act on it");
+
+  const dx = before.left + 80 <= before.maxLeft ? -80 : 80;
+  const dy = before.top + 120 <= before.maxTop ? -120 : 120;
+  assert.ok(before.maxLeft >= 80 && before.maxTop >= 120, `zoomed in, the pages run past the pane both ways: ${JSON.stringify(before)}`);
+  await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+  assert.equal((await at()).cursor, "grabbing", "the hand closes while it moves the pages");
+  await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  const moved = await at();
+  await page.mouse.up();
+  await page.keyboard.up("Space");
+  await page.waitForTimeout(600);
+  assert.ok(Math.abs(moved.left - before.left + dx) <= 2 && Math.abs(moved.top - before.top + dy) <= 2, `the pages follow the pointer both ways: ${JSON.stringify({ before, moved, dx, dy })}`);
+  assert.equal(await selectedText(page), "", "and nothing is selected");
+  const after = await at();
+  assert.ok(Math.abs(after.top - moved.top) <= 1, `letting Space go after moving the pages scrolls nothing: ${after.top} after ${moved.top}`);
+  assert.notEqual(await cursorAt(x + dx, y + dy), "grab", "and the hand is gone once Space is let go");
+
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(900);
+  const tapped = await at();
+  const wanted = Math.min(after.maxTop, after.top + after.height * 0.875);
+  assert.ok(Math.abs(tapped.top - wanted) <= 3, `a tap of Space scrolls a screen on: ${tapped.top}, wanted ${wanted}`);
+
+  const wordInPane = () =>
+    pane.evaluate((scroll) => {
+      const bounds = scroll.getBoundingClientRect();
+      const inside = [...scroll.querySelectorAll(".pm-word")].map((word) => word.getBoundingClientRect()).find((box) => box.width > 20 && box.top > bounds.top + 40 && box.bottom < bounds.bottom - 40 && box.left > bounds.left + 20 && box.right < bounds.right - 20);
+      return inside ? { x: inside.x, y: inside.y, width: inside.width, height: inside.height } : null;
+    });
+  const word = await wordInPane();
+  assert.ok(word, "a word stands inside the pane");
+  await drag(page, { x: word.x + 1, y: word.y + word.height / 2 }, { x: word.x + word.width - 1, y: word.y + word.height / 2 });
+  assert.notEqual(await selectedText(page), "", "once Space is let go, a drag on words selects them again");
+
+  assert.ok(paneBox.y > 20, "there is room above the pane for the pointer");
+  await pane.evaluate((scroll) => scroll.scrollTo({ top: 0, behavior: "instant" }));
+  await page.mouse.move(paneBox.x + paneBox.width / 2, paneBox.y - 20);
+  await page.focus(".pm-scroll");
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(900);
+  const away = await at();
+  await page.keyboard.up("Space");
+  assert.ok(away.top > away.height / 2, `with the pointer away from the pages, Space scrolls as soon as it is down: ${away.top}`);
+});
+
+check("a viewer tells no press and no drag for a hand, and tells them again once Space is let go", async (page) => {
+  await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true });
+  await page.waitForTimeout(800);
+  await page.evaluate(() => {
+    const { viewer } = (window as unknown as { opening: { viewer: { on: (name: string, listener: (drag: { phase: string }) => void) => void } } }).opening;
+    const heard: string[] = [];
+    viewer.on("press", () => heard.push("press"));
+    viewer.on("drag", (drag) => heard.push(`drag ${drag.phase}`));
+    Object.assign(window, { heard });
+  });
+  const top = () => page.evaluate(() => document.querySelector<HTMLElement>(".pm-scroll")?.scrollTop ?? 0);
+  await page.focus(".pm-scroll");
+  await page.mouse.move(450, 400);
+  const before = await top();
+  await page.keyboard.down("Space");
+  await page.mouse.down();
+  await page.mouse.move(450, 300, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up("Space");
+  assert.ok(Math.abs((await top()) - before - 100) <= 2, `the hand moved the pages: ${await top()} from ${before}`);
+  await page.mouse.move(480, 340, { steps: 5 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  assert.deepEqual(await page.evaluate(() => (window as unknown as { heard: string[] }).heard), ["press"], "only the press made after Space was let go is told");
 });
 
 check("a document shown as the reader goes fetches the words of the pages near the pane, and no others", async (page) => {

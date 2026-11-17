@@ -39,6 +39,27 @@ check("a PDF's own links are laid over its pages, lead where the file says, and 
   assert.equal(new URL(page.url()).hash, `#${id}`, "going to a page left the address of the page alone");
 });
 
+check("with Space held, a press on a link moves the pages and follows nothing", async (page) => {
+  await open(page, "handbook-links.pdf");
+  await page.waitForSelector(".pm-link");
+  const opened: string[] = [];
+  page.context().on("page", (tab) => opened.push(tab.url()));
+  await page.focus(".pm-scroll");
+  for (const href of ["#page-2", "https://example.com/terms"]) {
+    const [link] = await boxesOf(page, [`.pm-page[data-page="0"] .pm-link[href="${href}"]`]);
+    assert.ok(link, `the link to ${href} is drawn`);
+    await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2);
+    await page.keyboard.down("Space");
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.keyboard.up("Space");
+  }
+  await page.waitForTimeout(800);
+  assert.match(await page.locator(".readout").first().innerText(), /Page 1 of 2/, "the link to the next page was not followed");
+  assert.deepEqual(opened, [], "and the link out opened no tab");
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("pm-scroll")), true, "the pane keeps the keyboard, so Space is still the hand's");
+});
+
 check("with no server, a chosen PDF's links are read and laid over its pages in this browser", async (page) => {
   await page.goto(`${DEMO}/local.html`);
   await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "handbook-links.pdf"));
