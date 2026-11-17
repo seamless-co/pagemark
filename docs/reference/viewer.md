@@ -59,7 +59,7 @@ the viewer made itself, such as bringing a mark into view.
 |---|---|
 | `zoom` | Reads the zoom: screen pixels for each page unit |
 | `minZoom`, `maxZoom` | Read how far out and how far in the viewer zooms. A zoom asked past either stops there. |
-| `pageInView` | Reads the page at the middle of the pane, from 0 |
+| `pageInView` | Reads the page at the middle of the pane, from 0, or `-1` while the pane has no size |
 | `pageCount` | Reads how many pages there are |
 | `pane` | The element that scrolls the pages and takes the keyboard, to name, describe or listen on |
 | `fit` | Reads what the zoom is held to: `"width"`, `"page"`, or `null` after a zoom the reader chose |
@@ -72,7 +72,7 @@ the viewer made itself, such as bringing a mark into view.
 | `setLinks(links)` | Lays links over the pages |
 | `focusMark(id, { reveal })` | Draws a mark in the focus colour. `id` is one id, a list of ids, or `null`. `reveal` scrolls the first into view. |
 | `revealRect(page, rect)` | Scrolls a box to the middle of the pane |
-| `goToPage(page)` | Scrolls to a page. This and `revealRect` glide, or move at once for a reader whose system asks for less motion. |
+| `goToPage(page)` | Scrolls to a page. This and `revealRect` glide, or move at once for a reader whose system asks for less motion. Asked before the pane is laid out, or while it has no size, as in a dialog that is still opening, either is made at once when the pane has a size. |
 | `attach(element, place, { placement, gap })` | Keeps your element at a place. Returns `{ move(place), remove() }`. |
 | `toScreen(page, box)` | Where a place is on screen now, in the window's coordinates, or `null` |
 | `toPage(clientX, clientY)` | The page point under a screen position, or `null` |

@@ -6,6 +6,7 @@
  * to the run, so they run in the order of the lines below.
  */
 import "./browser-checks/pages.ts";
+import "./browser-checks/opening.ts";
 import "./browser-checks/rotation.ts";
 import "./browser-checks/spread.ts";
 import "./browser-checks/touch.ts";

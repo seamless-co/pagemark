@@ -58,6 +58,14 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   let told = { left: 0, top: 0 };
   let isOwnMove = false;
   let ownMoveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** NOTE: true once the pane has been laid out at a size; until then the pages have no place to scroll to. */
+  let isLaidOut = false;
+  /**
+   * NOTE: a move asked for before the pane was laid out, made at once when it is. A scroll asked of a pane with no
+   * size goes nowhere, and one asked before the first layout is undone by the zoom fitted to the pane, so neither is
+   * tried until then.
+   */
+  let sentTo: { page: number; rect?: Box } | null = null;
 
   const notify = (reason: ViewChange, shift: ViewShift = STILL) => {
     for (const listener of [...listeners]) listener(reason, shift);
@@ -83,6 +91,11 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   const row = (order: number): StagePage[] => pages.slice(order * across(), (order + 1) * across());
 
   const topOf = (order: number) => Math.min(...row(order).map((page) => page.box.offsetTop));
+
+  /** NOTE: where the pane scrolls to for a page: its row a little below the top, so the page's edge shows. */
+  const scrollTopFor = (index: number) => topOf(Math.floor(index / across())) - COLUMN_PADDING / 2;
+
+  const hasSize = () => scroll.clientWidth > 0 && scroll.clientHeight > 0;
 
   /**
    * NOTE: the widest page of each side and the tallest page of all decide, so every row fits at the one zoom the
@@ -159,8 +172,12 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     return unturnedBox(page.size, rotation, turned);
   };
 
-  /** NOTE: of a pair, the page in view is the left one, whichever of the two the middle of the pane is over. */
+  /**
+   * NOTE: of a pair, the page in view is the left one, whichever of the two the middle of the pane is over.
+   * CONSTRAINT: a pane with no size has no middle, and its pages all stand at the top, so it has no page in view.
+   */
   const reportPageInView = () => {
+    if (!hasSize()) return;
     const index = pageAt(0, scroll.scrollTop + scroll.clientHeight / 2);
     if (index === pageInView) return;
     pageInView = index;
@@ -286,8 +303,28 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     });
   };
 
+  /** NOTE: the move kept for the first layout, made at once, since a reader opening a document there should not watch it glide. */
+  const makeSentMove = (sent: { page: number; rect?: Box }) => {
+    if (fit) zoom = clamp(fittedZoom(fit), MIN_ZOOM, MAX_ZOOM);
+    layout();
+    ownMove();
+    const place = sent.rect ? inContent(sent.page, sent.rect) : null;
+    if (place) {
+      scroll.scrollLeft = place.x + place.width / 2 - scroll.clientWidth / 2;
+      scroll.scrollTop = place.y + place.height / 2 - scroll.clientHeight / 2;
+    } else {
+      scroll.scrollTop = scrollTopFor(sent.page);
+    }
+    settle();
+  };
+
   const resizeObserver = new ResizeObserver(() => {
-    if (fit === "page") fitToPage();
+    if (!hasSize()) return;
+    isLaidOut = true;
+    const sent = sentTo;
+    sentTo = null;
+    if (sent) makeSentMove(sent);
+    else if (fit === "page") fitToPage();
     else if (fit) applyZoom(fittedZoom(fit), { x: 0, y: 0 });
     else notify("resize");
   });
@@ -340,6 +377,11 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     paneBox: () => ({ x: scroll.scrollLeft, y: scroll.scrollTop, width: scroll.clientWidth, height: scroll.clientHeight }),
 
     revealRect(index, rect) {
+      if (!pages[index]) return;
+      if (!isLaidOut || !hasSize()) {
+        sentTo = { page: index, rect };
+        return;
+      }
       const place = inContent(index, rect);
       if (!place) return;
       ownMove();
@@ -351,10 +393,13 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     },
 
     goToPage(index) {
-      const page = pages[index];
-      if (!page) return;
+      if (!pages[index]) return;
+      if (!isLaidOut || !hasSize()) {
+        sentTo = { page: index };
+        return;
+      }
       ownMove();
-      scroll.scrollTo({ top: topOf(Math.floor(page.index / across())) - COLUMN_PADDING / 2, behavior: glide() });
+      scroll.scrollTo({ top: scrollTopFor(index), behavior: glide() });
     },
 
     moveBy(x, y) {
