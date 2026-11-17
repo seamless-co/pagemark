@@ -6,7 +6,7 @@ import { lineText } from "../packages/core/src/index.ts";
 import { test } from "./support/test.ts";
 import { reading } from "./support/server.ts";
 import { assertMarkOnWords, open, panel } from "./support/demo.ts";
-import { boxesOf, boxOf, onScreen, seenBoxOf } from "./support/geometry.ts";
+import { boxesOf, onScreen, seenBoxOf } from "./support/geometry.ts";
 import { squash } from "./support/text.ts";
 import { GAP, pageAt, ROOM } from "./support/layout.ts";
 

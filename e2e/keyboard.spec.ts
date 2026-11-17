@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { test } from "./support/test.ts";
 import { open, waitForCount } from "./support/demo.ts";
-import { isInPane } from "./support/geometry.ts";
+import { isInPane, restingBoxOf } from "./support/geometry.ts";
 
 /** NOTE: what a screen reader would say of the element that holds the keyboard, or null when that is no mark. */
 const held = (page: Page) => page.evaluate(() => (document.activeElement instanceof HTMLElement && document.activeElement.dataset.markId !== undefined ? document.activeElement.getAttribute("aria-label") : null));
@@ -33,7 +33,7 @@ test("marks are reached with the keyboard: one stop for Tab, arrows between them
 
   await page.keyboard.press("ArrowDown");
   assert.equal(await held(page), "Match 2 of 3", "an arrow steps to the next mark");
-  await page.waitForTimeout(900);
+  await restingBoxOf(page, '.pm-mark[aria-label="Match 2 of 3"]');
   assert.ok(await isInPane(page.locator('.pm-mark[aria-label="Match 2 of 3"]')), "and brings it into view");
   await waitForCount(page, "1 of 3");
   assert.deepEqual(await stops(page), ["Match 2 of 3"], "the mark in hand is now the one Tab comes back to");

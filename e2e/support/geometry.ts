@@ -41,6 +41,48 @@ export async function boxesOf(page: Page, selectors: ReadonlyArray<string>): Pro
   });
 }
 
+/**
+ * NOTE: the box of an element once it is drawn and has come to rest, in the same place for several frames in a row,
+ * as it is once a glide has ended. A glide starts a frame or two after it is asked for, so one still frame is not enough.
+ */
+export async function restingBoxOf(page: Page, selector: string): Promise<Box> {
+  const found = await page.evaluate(
+    (wanted) =>
+      new Promise<Box | null>((resolve) => {
+        const giveUpAt = performance.now() + 15_000;
+        let last = "";
+        let still = 0;
+        const look = () => {
+          const bounds = document.querySelector(wanted)?.getBoundingClientRect();
+          const seen = bounds ? [bounds.x, bounds.y, bounds.width, bounds.height].join(" ") : "";
+          still = seen !== "" && seen === last ? still + 1 : 0;
+          last = seen;
+          if (bounds && still >= 6) resolve({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height });
+          else if (performance.now() > giveUpAt) resolve(null);
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }),
+    selector,
+  );
+  assert.ok(found, `${selector} is drawn and comes to rest`);
+  return found;
+}
+
+/** NOTE: each edge of a box drawn on screen lies within `within` pixels of the same edge of the box it was meant for. */
+export function assertSameBox(drawn: Box, wanted: Box, within: number, what: string): void {
+  const edges = [
+    ["left", drawn.x, wanted.x],
+    ["top", drawn.y, wanted.y],
+    ["right", drawn.x + drawn.width, wanted.x + wanted.width],
+    ["bottom", drawn.y + drawn.height, wanted.y + wanted.height],
+  ] as const;
+  for (const [edge, at, meant] of edges) assert.ok(Math.abs(at - meant) <= within, `${what}: its ${edge} edge is at ${at.toFixed(1)}, and should be at ${meant.toFixed(1)}`);
+}
+
+/** NOTE: how far down the viewer's pane has scrolled, of the first pane on the page. */
+export const scrollTopOf = (page: Page) => page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTop ?? 0);
+
 /** NOTE: the box of a word of the pages that lies well inside a pane, clear of its edges, so a press on it lands on it. */
 export async function wordInside(pane: Locator): Promise<Box> {
   const found = await pane.evaluate((scroll) => {

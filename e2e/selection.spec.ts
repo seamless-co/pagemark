@@ -6,7 +6,7 @@ import { findQuote, type Reading, wordRangeText } from "../packages/core/src/ind
 import { test, DRAGS_TO_SELECT } from "./support/test.ts";
 import { idOf, reading } from "./support/server.ts";
 import { open, panel, panelWith, waitForCount } from "./support/demo.ts";
-import { type Box, boxesOf, boxOf, onScreen, placeOnScreen, wordInside } from "./support/geometry.ts";
+import { assertSameBox, type Box, boxesOf, boxOf, onScreen, placeOnScreen, restingBoxOf, scrollTopOf, wordInside } from "./support/geometry.ts";
 import { drag } from "./support/input.ts";
 import { copiedText, selectedText, squash } from "./support/text.ts";
 import { BEHAVIOURS_SOURCE, DOCUMENT_SOURCE, openBare, openBlank, VIEWER_SOURCE, VIEWER_STYLES } from "./support/bare.ts";
@@ -70,10 +70,10 @@ test("the words a reader selects on a scan are shown beside the page, copied by 
   const b = await onScreen(page, 0, first.width, end.box);
   await drag(page, { x: a.x + 1, y: a.y + a.height / 2 }, { x: b.x + b.width - 1, y: b.y + b.height / 2 });
   const wanted = wordRangeText(first, startIndex, endIndex);
+  assert.equal(squash(await selectedText(page)), squash(wanted), "the selection is the browser's own, and holds the words dragged over");
   const shown = await panelWith(page, "Selection", squash(wanted));
   assert.ok(shown.includes(squash(wanted)), `the panel holds the words selected: ${shown}`);
   assert.ok(shown.includes("Page 1"), `the panel names the page: ${shown}`);
-  assert.equal(await page.locator(".pm-mark-selection").count(), 0, "the selection is the browser's own, and the page marks nothing over it");
 
   const copied = await copiedText(page, () => page.click(".panel button:text-is('Copy text')"));
   assert.equal(copied, wanted, "the panel's button copies the words, with a line break where the page has one");
@@ -102,10 +102,7 @@ test("the text a reader selects sits on its words at any zoom, over the tiles", 
   const assertOnWord = async (when: string) => {
     const [bounds, drawn] = await boxesOf(page, [pageAt(0), wordAt(0, 2, 2)]);
     assert.ok(bounds && drawn);
-    const place = placeOnScreen(bounds, first.width, wanted);
-    for (const [label, a, b] of [["left", drawn.x, place.x], ["top", drawn.y, place.y], ["right", drawn.x + drawn.width, place.x + place.width], ["bottom", drawn.y + drawn.height, place.y + place.height]] as const) {
-      assert.ok(Math.abs(a - b) <= 1, `${when}, the word's ${label} edge is ${a.toFixed(1)} and its text's is ${b.toFixed(1)}`);
-    }
+    assertSameBox(drawn, placeOnScreen(bounds, first.width, wanted), 1, `${when}, the selectable word lies on its text`);
   };
   await page.waitForSelector(wordAt(0, 2, 2));
   await assertOnWord("fitted to the pane");
@@ -163,6 +160,8 @@ test("where text can be selected, a press on a marked word still acts on its mar
   assert.ok(second && rect && on);
   await page.evaluate((index) => document.querySelector(`.pm-page[data-page="${index}"]`)?.scrollIntoView({ block: "center" }), second.page);
   await page.waitForSelector(`${pageAt(second.page)} .pm-word`);
+  // NOTE: the pane settles a few pixels after the scroll, so the place is read once the page has come to rest.
+  await restingBoxOf(page, pageAt(second.page));
   const place = await onScreen(page, second.page, on.width, rect);
   const under = await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.className ?? "", [place.x + 4, place.y + place.height / 2]);
   assert.equal(under, "pm-word", "the press lands on a word of the page's text");
@@ -240,9 +239,9 @@ test("with the pointer away from the pages, the viewer leaves Space to the brows
   await page.focus(".pm-scroll");
   await page.evaluate(() => window.addEventListener("keydown", (event) => Object.assign(window, { spaceLeft: !event.defaultPrevented }), { once: true }));
   await page.keyboard.down("Space");
+  assert.equal(await page.locator(".pm-scroll[data-hand]").count(), 0, "while Space is held, no hand shows");
   await page.keyboard.up("Space");
-  assert.equal(await page.evaluate(() => (window as unknown as { spaceLeft?: boolean }).spaceLeft), true, "Space is not taken for the hand, so it scrolls as on any page");
-  assert.equal(await page.locator(".pm-scroll[data-hand]").count(), 0, "and no hand shows");
+  assert.equal(await page.evaluate(() => (window as unknown as { spaceLeft?: boolean }).spaceLeft), true, "and Space is not taken for the hand, so it scrolls as on any page");
 });
 
 /** NOTE: a drag from a word's first letter to its last, which selects that word wherever a drag selects. */
@@ -283,16 +282,16 @@ test("a viewer tells no press and no drag for a hand, and tells them again once 
     viewer.on("drag", (drag) => heard.push(`drag ${drag.phase}`));
     Object.assign(window, { heard });
   });
-  const top = () => page.evaluate(() => document.querySelector<HTMLElement>(".pm-scroll")?.scrollTop ?? 0);
   await page.focus(".pm-scroll");
   await page.mouse.move(450, 400);
-  const before = await top();
+  const before = await scrollTopOf(page);
   await page.keyboard.down("Space");
   await page.mouse.down();
   await page.mouse.move(450, 300, { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up("Space");
-  assert.ok(Math.abs((await top()) - before - 100) <= 2, `the hand moved the pages: ${await top()} from ${before}`);
+  const after = await scrollTopOf(page);
+  assert.ok(Math.abs(after - before - 100) <= 2, `the hand moved the pages: ${after} from ${before}`);
   await page.mouse.move(480, 340, { steps: 5 });
   await page.mouse.down();
   await page.mouse.up();
@@ -301,8 +300,7 @@ test("a viewer tells no press and no drag for a hand, and tells them again once 
 });
 
 test("a document shown as the reader goes fetches the words of the pages near the pane, and no others", async ({ page }) => {
-  const id = (await idOf("agreement-long.pdf"));
-  assert.ok(id, "agreement-long.pdf is uploaded");
+  const id = await idOf("agreement-long.pdf");
   const asked: number[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());

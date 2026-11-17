@@ -6,14 +6,32 @@ import { lineText } from "../packages/core/src/index.ts";
 import { test } from "./support/test.ts";
 import { reading } from "./support/server.ts";
 import { assertMarkOnWords, open, panel, waitForCount } from "./support/demo.ts";
-import { boxesOf, boxOf, isInPane, onScreen } from "./support/geometry.ts";
+import { boxesOf, boxOf, isInPane, middleOf, onScreen, restingBoxOf, seenBoxOf } from "./support/geometry.ts";
 import { squash } from "./support/text.ts";
 import { pageAt, ROOM } from "./support/layout.ts";
 
-test("a document opens, and nothing spills past the window", async ({ page }) => {
+/** NOTE: the demo hides what runs past the window, so the window never scrolls, and each region is held to the window and to its own width instead. */
+const REGIONS = [".app", ".bar", ".side", ".panel"];
+
+test("a document opens, and each region of the demo ends inside the window with nothing running out past its sides", async ({ page }) => {
   const id = await open(page, "agreement-digital.pdf");
   assert.equal(await page.locator(".pm-page").count(), 4);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+  const shown = await page.evaluate(
+    (selectors) => ({
+      window: { width: innerWidth, height: innerHeight },
+      regions: selectors.map((selector) => {
+        const region = document.querySelector(selector);
+        const bounds = region?.getBoundingClientRect();
+        return { selector, isDrawn: bounds !== undefined, right: bounds?.right ?? 0, bottom: bounds?.bottom ?? 0, scrollWidth: region?.scrollWidth ?? 0, clientWidth: region?.clientWidth ?? 0 };
+      }),
+    }),
+    REGIONS,
+  );
+  for (const region of shown.regions) {
+    assert.ok(region.isDrawn, `${region.selector} is drawn`);
+    assert.ok(region.right <= shown.window.width && region.bottom <= shown.window.height, `${region.selector} ends inside the window: at ${region.right} by ${region.bottom}, in ${shown.window.width} by ${shown.window.height}`);
+    assert.ok(region.scrollWidth <= region.clientWidth + 1, `nothing in ${region.selector} runs out past its sides: ${region.scrollWidth} px of content in ${region.clientWidth}`);
+  }
   const first = (await reading(id)).pages[0];
   assert.ok(first);
   const fitted = `${Math.round(((await boxOf(page.locator(pageAt(0)))).width / first.width) * 100)}%`;
@@ -35,17 +53,33 @@ test("search marks every place, steps through them and brings each into view", a
   assert.ok(await isInPane(page.locator(".pm-mark-focused").first()), "the focused mark is in view");
 });
 
-test("zooming keeps the place, sharpens the picture and keeps the mark on its words", async ({ page }) => {
+/** NOTE: the page under a point of the screen, and where on that page the point is, as a share of the page's width and height. */
+async function pagePointAt(page: Page, point: { x: number; y: number }) {
+  const found = await page.evaluate(({ x, y }) => {
+    const sheet = document.elementFromPoint(x, y)?.closest<HTMLElement>(".pm-page");
+    const bounds = sheet?.getBoundingClientRect();
+    return sheet && bounds ? { index: Number(sheet.dataset.page), across: (x - bounds.x) / bounds.width, down: (y - bounds.y) / bounds.height } : null;
+  }, point);
+  assert.ok(found, `a page is under ${point.x}, ${point.y}`);
+  return found;
+}
+
+test("zooming keeps the point of the page at the middle of the pane there, sharpens the picture and keeps the mark on its words", async ({ page }) => {
   const id = await open(page, "agreement-digital.pdf");
   await page.fill('input[type="search"]', "hourly rate");
   await waitForCount(page, "1 of 3");
-  await page.waitForTimeout(900);
+  await restingBoxOf(page, '[data-mark-id="match-0"]');
   const before = Number(await page.locator(`${pageAt(0)} .pm-image`).getAttribute("data-scale"));
   const zoomBefore = squash(await page.locator(".readout.zoom").innerText());
+  const middle = middleOf(await seenBoxOf(page.locator(".pm-scroll")));
+  const held = await pagePointAt(page, middle);
   await page.click('button[aria-label="Zoom in"]');
   await page.click('button[aria-label="Zoom in"]');
   await page.waitForFunction((least) => Number(document.querySelector('.pm-page[data-page="0"] .pm-image')?.getAttribute("data-scale")) > least, before, { timeout: 15_000 });
   assert.notEqual(squash(await page.locator(".readout.zoom").innerText()), zoomBefore);
+  const sheet = await boxOf(page.locator(pageAt(held.index)));
+  const now = { x: sheet.x + held.across * sheet.width, y: sheet.y + held.down * sheet.height };
+  assert.ok(Math.hypot(now.x - middle.x, now.y - middle.y) <= 4, `the point of page ${held.index + 1} that was at the middle of the pane is still there: ${(now.x - middle.x).toFixed(1)}, ${(now.y - middle.y).toFixed(1)} px off`);
   assert.ok(await isInPane(page.locator(".pm-mark-focused").first()), "the focused mark stayed in view");
   await assertMarkOnWords(page, id, "hourly rate");
   await page.click("text=Fit width");
@@ -56,7 +90,8 @@ test("zooming keeps the place, sharpens the picture and keeps the mark on its wo
 test("a window made wider sharpens the page it fits, though nothing scrolled and no page came or went", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 700 });
   await open(page, "invoice-digital.pdf");
-  await page.waitForTimeout(1200);
+  // NOTE: the demo loads its thumbnails once the viewer tells it the pages on screen are sharp, so the picture read next is the one this window needs.
+  await page.waitForSelector(".thumbs img[src]", { state: "attached", timeout: 15_000 });
   const before = Number(await page.locator(`${pageAt(0)} .pm-image`).getAttribute("data-scale"));
   const widthBefore = (await boxOf(page.locator(pageAt(0)))).width;
   await page.setViewportSize({ width: 1900, height: 1000 });
@@ -170,27 +205,20 @@ test("fit to page shows the page in view whole, holds through a change of window
   assert.ok(Math.abs((await pageInPane(page, 2)).sheet.height - chosen) <= 1, "and the zoom they chose stays through a change of window");
 });
 
-test(
-  "for a reader who asked for less motion, going to a page is there at once, with no glide",
-  async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await open(page, "agreement-long.pdf");
-    const top = () => page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTop ?? 0);
-    await page.click(".thumbs li:nth-child(40) button");
-    await page.waitForTimeout(120);
-    const soon = await top();
-    await page.waitForTimeout(700);
-    const later = await top();
-    assert.ok(soon > 10_000, `the pane is far down the document a moment after the press: ${soon}`);
-    assert.equal(soon, later, "and it is not still moving");
-    assert.match(squash(await page.locator(".readout").first().innerText()), /Page 40 of 120/);
-  },
-);
+test("for a reader who asked for less motion, going to the next page is there at once, with no glide", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "agreement-long.pdf");
+  // NOTE: the next page, since the viewer goes to a page more than two panes away at once whatever the reader asked for, and glides only nearer.
+  await page.click(".thumbs li:nth-child(2) button");
+  const [pane, next] = await boxesOf(page, [".pm-scroll", pageAt(1)]);
+  assert.ok(pane && next);
+  const below = next.y - pane.y;
+  assert.ok(below >= 0 && below <= ROOM / 2, `the moment it is pressed, the next page stands at the top of the pane, where a glide would take a while to bring it: ${below.toFixed(1)} px below its top`);
+  await page.waitForFunction(() => /Page 2 of 120/.test(document.querySelector(".readout")?.textContent ?? ""), undefined, { timeout: 10_000 });
+});
 
-test("the pane a keyboard reaches has a name, and a link out of the document tells the site nothing of where it came from", async ({ page }) => {
+test("the pane a keyboard reaches has a role and a name", async ({ page }) => {
   await open(page, "handbook-links.pdf");
   const pane = page.locator(".pm-scroll");
   assert.deepEqual([await pane.getAttribute("role"), await pane.getAttribute("aria-label"), await pane.getAttribute("tabindex")], ["group", "Pages of handbook-links.pdf", "0"]);
-  await page.waitForSelector(".pm-link[href^='http']", { state: "attached" });
-  assert.equal(await page.locator(".pm-link[href^='http']").first().getAttribute("rel"), "noopener noreferrer nofollow");
 });

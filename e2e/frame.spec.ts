@@ -6,14 +6,17 @@ import { lineText, wordRangeText } from "../packages/core/src/index.ts";
 import { test, DRAGS_TO_SELECT } from "./support/test.ts";
 import { DEMO, idOf, reading } from "./support/server.ts";
 import { assertMarkOnWords } from "./support/demo.ts";
-import { boxesOf, boxOf, placeOnScreen } from "./support/geometry.ts";
+import { boxesOf, boxOf, placeOnScreen, restingBoxOf } from "./support/geometry.ts";
 import { framePageAt } from "./support/layout.ts";
 import { drag } from "./support/input.ts";
 import { copiedText, selectedText, squash } from "./support/text.ts";
+import { until } from "./support/wait.ts";
+
+/** NOTE: tile pixels for each pixel of the page on screen that count as sharp on a screen of two pixels to the point, with room for rounding. */
+const SHARP = 2 * 0.85;
 
 async function openFrame(page: Page, name: string): Promise<string> {
-  const id = (await idOf(name));
-  assert.ok(id, `${name} is uploaded`);
+  const id = await idOf(name);
   await page.goto(`${DEMO}/frame.html?name=${encodeURIComponent(name)}`);
   await page.waitForSelector(".frame-page .pm-image[data-scale]", { timeout: 30_000 });
   return id;
@@ -44,23 +47,22 @@ test("in a frame that is not pagemark's, its parts fill the pages, mark the word
 
   const widthBefore = (await boxOf(page.locator(framePageAt(0)))).width;
   for (let step = 0; step < 4; step += 1) await page.click("#zoom-in");
-  await page.waitForSelector(".pm-tile", { timeout: 15_000 });
-  await page.waitForTimeout(1500);
+  const sharpness = await until(
+    () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".pm-tile")].map((tile) => tile.naturalWidth / tile.getBoundingClientRect().width)),
+    (each) => each.length > 0 && Math.min(...each) >= SHARP,
+  );
+  assert.ok(sharpness.length > 0 && Math.min(...sharpness) >= SHARP, `tiles keep the zoomed page as sharp as the screen: ${Math.min(...sharpness).toFixed(2)}`);
   const zoomed = await boxOf(page.locator(framePageAt(0)));
   assert.ok(zoomed.width > widthBefore * 2, "the frame zoomed its own pages");
   const told = Number(await page.locator(framePageAt(0)).evaluate((node) => (node as HTMLElement).style.getPropertyValue("--pm-zoom")));
   assert.ok(Math.abs(told - zoomed.width / first.width) < 0.01, `the view saw the zoom without being told: ${told} for ${zoomed.width / first.width}`);
   await assertMarkOnWords(page, id, "hourly rate", framePageAt);
-  const sharpness = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLImageElement>(".pm-tile")].map((tile) => tile.naturalWidth / tile.getBoundingClientRect().width),
-  );
-  assert.ok(sharpness.length > 0 && Math.min(...sharpness) >= 2 * 0.85, `tiles keep the zoomed page as sharp as the screen: ${Math.min(...sharpness).toFixed(2)}`);
   const atZoom = await labelOver();
   assert.ok(atZoom.gap > 0 && atZoom.gap < 14 && atZoom.apart < 3, `the label followed the zoom: ${JSON.stringify(atZoom)}`);
 
   await page.press("#quote", "Enter");
   await page.waitForFunction(() => document.querySelector("#count")?.textContent === "2 of 3", undefined, { timeout: 15_000 });
-  await page.waitForTimeout(1200);
+  await restingBoxOf(page, ".pm-mark-focused");
   const [pane, focused] = await boxesOf(page, ["#pane", ".pm-mark-focused"]);
   assert.ok(pane && focused && focused.y > pane.y && focused.y + focused.height < pane.y + pane.height, "the next match was brought into the frame's pane");
 

@@ -11,7 +11,7 @@ export const FIXTURES = path.resolve(import.meta.dirname, "../../fixtures/out");
 
 type Summary = { id: string; name: string; status: string };
 
-export async function documents(): Promise<Summary[]> {
+async function documents(): Promise<Summary[]> {
   return (await (await fetch(`${API}/api/documents`)).json()) as Summary[];
 }
 

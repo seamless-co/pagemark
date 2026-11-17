@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import type { Page } from "@playwright/test";
 
-import { type Box, lineText, wordRangeText } from "../packages/core/src/index.ts";
+import { lineText, wordRangeText } from "../packages/core/src/index.ts";
 import { turnedSize } from "../packages/viewer/src/turn.ts";
 import type { ViewerRotation } from "../packages/viewer/src/types.ts";
 import { test, DRAGS_TO_SELECT } from "./support/test.ts";
@@ -12,6 +12,7 @@ import { boxOf, middleOf, placeTurned, seenBoxOf } from "./support/geometry.ts";
 import { drag } from "./support/input.ts";
 import { selectedText, squash } from "./support/text.ts";
 import { pageAt, ROOM } from "./support/layout.ts";
+import { until } from "./support/wait.ts";
 
 const FIRST = pageAt(0);
 
@@ -82,15 +83,16 @@ test("on a page turned a quarter, a reader drags a box, selects text, and zooms 
   assert.ok(shown.includes(squash(lineText(first, 3))), `the box read the line in the middle of it: ${shown}`);
 
   for (let press = 0; press < 10; press += 1) await page.click('button[aria-label="Zoom in"]');
-  await page.waitForSelector(".pm-tile", { timeout: 20_000 });
-  await page.waitForTimeout(1500);
   const pane = await seenBoxOf(page.locator(".pm-scroll"));
-  const covered = await page.evaluate(
-    (points) => {
-      const tiles = [...document.querySelectorAll(".pm-tile")].map((tile) => tile.getBoundingClientRect());
-      return points.map((point) => tiles.some((tile) => point.x >= tile.left && point.x <= tile.right && point.y >= tile.top && point.y <= tile.bottom));
-    },
-    [0.25, 0.5, 0.75].flatMap((across) => [0.25, 0.5, 0.75].map((down) => ({ x: pane.x + pane.width * across, y: pane.y + pane.height * down }))),
+  const points = [0.25, 0.5, 0.75].flatMap((across) => [0.25, 0.5, 0.75].map((down) => ({ x: pane.x + pane.width * across, y: pane.y + pane.height * down })));
+  const covered = await until(
+    () =>
+      page.evaluate((wanted) => {
+        const tiles = [...document.querySelectorAll(".pm-tile")].map((tile) => tile.getBoundingClientRect());
+        return wanted.map((point) => tiles.some((tile) => point.x >= tile.left && point.x <= tile.right && point.y >= tile.top && point.y <= tile.bottom));
+      }, points),
+    (each) => each.every(Boolean),
+    20_000,
   );
   assert.deepEqual(covered, covered.map(() => true), "zoomed all the way in, tiles lie over every part of the turned page that is in the pane");
 });

@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
 import { settledSharpness } from "../scripts/sharpness.ts";
 import { test } from "./support/test.ts";
-import { DEMO, FIXTURES } from "./support/server.ts";
-import { assertMarkOnWords, open, waitForCount } from "./support/demo.ts";
+import { assertMarkOnWords, open, openLocal, waitForCount } from "./support/demo.ts";
 import { boxOf, isInPane } from "./support/geometry.ts";
 import { openBare } from "./support/bare.ts";
 import { pageAt } from "./support/layout.ts";
+import { until } from "./support/wait.ts";
 
 test("pages drawn by this browser carry the same marks", async ({ page }) => {
   const id = await open(page, "agreement-digital.pdf", "browser");
@@ -170,9 +169,7 @@ test("with no server, turning the wheel far in keeps the page sharp", async ({ p
     const address = new URL(request.url());
     if (address.pathname.startsWith("/api/")) asked.push(address.pathname);
   });
-  await page.goto(`${DEMO}/local.html`);
-  await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "agreement-digital.pdf"));
-  await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
+  await openLocal(page, "agreement-digital.pdf");
   const pane = await boxOf(page.locator(".pm-scroll"));
   await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
   await page.keyboard.down("Control");
@@ -190,11 +187,14 @@ test("with no server, turning the wheel far in keeps the page sharp", async ({ p
 
 test("a page whose picture cannot be had is told of and marked, and a retry draws it once it can be", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { failing: [0] });
-  await page.waitForTimeout(1500);
-  const failed = await page.evaluate(() => {
-    const { viewer, container, failures } = (window as unknown as { opening: { viewer: { failedPages: number[] }; container: HTMLElement; failures: number[][] } }).opening;
-    return { failedPages: [...viewer.failedPages], failures: [...failures], marked: [...container.querySelectorAll("[data-failed]")].map((node) => node.closest(".pm-page")?.getAttribute("data-page")), drawn: container.querySelectorAll('.pm-page[data-page="1"] .pm-image[data-scale]').length };
-  });
+  const failed = await until(
+    () =>
+      page.evaluate(() => {
+        const { viewer, container, failures } = (window as unknown as { opening: { viewer: { failedPages: number[] }; container: HTMLElement; failures: number[][] } }).opening;
+        return { failedPages: [...viewer.failedPages], failures: [...failures], marked: [...container.querySelectorAll("[data-failed]")].map((node) => node.closest(".pm-page")?.getAttribute("data-page")), drawn: container.querySelectorAll('.pm-page[data-page="1"] .pm-image[data-scale]').length };
+      }),
+    (now) => now.failures.length > 0 && now.drawn > 0,
+  );
   assert.deepEqual(failed.failedPages, [0], "the first page is the one that failed");
   assert.deepEqual(failed.failures, [[0]], "and it was told of once");
   assert.deepEqual(failed.marked, ["0"], "its element says so, for a stylesheet");

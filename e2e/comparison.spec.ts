@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
 
 import { test } from "./support/test.ts";
-import { open, waitForCount } from "./support/demo.ts";
+import { open, openComparison, waitForCount } from "./support/demo.ts";
 import { boxesOf, boxOf, isInPane } from "./support/geometry.ts";
 import { squash } from "./support/text.ts";
 import { pageAt } from "./support/layout.ts";
 
 test("two versions are compared by paragraph, and a change says what it replaced", async ({ page }) => {
   await open(page, "resume-after.pdf");
-  await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "resume-before.pdf" });
-  await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
-  await page.waitForTimeout(600);
+  await openComparison(page, "resume-before.pdf");
   assert.equal(await page.locator(".changes li").count(), 5);
   assert.ok((await page.locator(".pane:nth-child(1) .pm-mark-place.pm-mark-focused").count()) > 0, "a paragraph that only gained words is lit on the earlier side too, where no word differs");
 
@@ -38,9 +36,7 @@ test("two versions are compared by paragraph, and a change says what it replaced
 
 test("a reworded sentence is one change, and a line that moved is lit where it was and where it is", async ({ page }) => {
   await open(page, "profile-after.pdf");
-  await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "profile-before.pdf" });
-  await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
-  await page.waitForTimeout(600);
+  await openComparison(page, "profile-before.pdf");
   assert.deepEqual(
     (await page.locator(".changes li .meta").allInnerTexts()).map((kind) => kind.toLowerCase()),
     ["changed", "changed", "changed", "removed", "added", "changed", "moved", "changed"],
@@ -73,9 +69,7 @@ test("a reworded sentence is one change, and a line that moved is lit where it w
 
 test("side by side, a zoom or a scroll in one pane is the same in the other, and each keeps its own place", async ({ page }) => {
   await open(page, "profile-after.pdf");
-  await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "profile-before.pdf" });
-  await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
-  await page.waitForTimeout(600);
+  await openComparison(page, "profile-before.pdf");
   const widths = () => page.locator(`.pane ${pageAt(0)}`).evaluateAll((pages) => pages.map((each) => each.getBoundingClientRect().width));
   const tops = () => page.locator(".pane .pm-scroll").evaluateAll((panes) => panes.map((pane) => pane.scrollTop));
   const fitted = await widths();

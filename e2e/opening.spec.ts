@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "./support/test.ts";
 import { bareState as state, openBare } from "./support/bare.ts";
+import { until } from "./support/wait.ts";
 
 test("a viewer made in a pane not yet shown tells of no page until it is, then goes to the page it was sent to", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: false }, { sendTo: 59 });
@@ -13,8 +14,7 @@ test("a viewer made in a pane not yet shown tells of no page until it is, then g
   await page.evaluate(() => {
     (window as unknown as { opening: { container: HTMLElement } }).opening.container.style.display = "block";
   });
-  await page.waitForTimeout(1200);
-  const shown = await state(page, 59);
+  const shown = await until(() => state(page, 59), (now) => now.pageInView === 59);
   assert.ok(shown.isOnScreen, "page 60 is in the pane once it is shown");
   assert.equal(shown.pageInView, 59);
   assert.deepEqual(shown.told, [59], `the one page told of is the one it went to: ${JSON.stringify(shown.told)}`);
@@ -22,21 +22,23 @@ test("a viewer made in a pane not yet shown tells of no page until it is, then g
 
 test("a viewer sent to a page before it has drawn goes there", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { sendTo: 59 });
-  await page.waitForTimeout(1500);
-  const went = await state(page, 59);
+  const went = await until(() => state(page, 59), (now) => now.pageInView === 59);
   assert.ok(went.isOnScreen, `page 60 is in the pane: ${JSON.stringify(went)}`);
   assert.equal(went.pageInView, 59);
 });
 
 test("a viewer asked to bring a place into view before it has drawn brings it to the middle of the pane", async ({ page }) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { reveal: { page: 89, rect: { x: 100, y: 500, width: 200, height: 20 } } });
-  await page.waitForTimeout(1500);
-  const shown = await page.evaluate(() => {
-    const { viewer, container } = (window as unknown as { opening: { viewer: { toScreen: (page: number, box: object) => { top: number; height: number } | null }; container: HTMLElement } }).opening;
-    const place = viewer.toScreen(89, { x: 100, y: 500, width: 200, height: 20 });
-    const pane = container.getBoundingClientRect();
-    return place ? place.top + place.height / 2 - (pane.top + pane.height / 2) : null;
-  });
+  const shown = await until(
+    () =>
+      page.evaluate(() => {
+        const { viewer, container } = (window as unknown as { opening: { viewer: { toScreen: (page: number, box: object) => { top: number; height: number } | null }; container: HTMLElement } }).opening;
+        const place = viewer.toScreen(89, { x: 100, y: 500, width: 200, height: 20 });
+        const pane = container.getBoundingClientRect();
+        return place ? place.top + place.height / 2 - (pane.top + pane.height / 2) : null;
+      }),
+    (off) => off !== null && Math.abs(off) < 2,
+  );
   assert.ok(shown !== null && Math.abs(shown) < 2, `the place is at the middle of the pane: ${shown} px off`);
 });
 
@@ -71,6 +73,6 @@ test("a jump far down the document lands at once, and one to the next page glide
   assert.ok(jumped, "the pane is there");
   assert.ok(Math.abs(jumped.far.at - jumped.far.wanted) < 20, `sixty pages on, the pane is there at once: ${JSON.stringify(jumped.far)}`);
   assert.ok(jumped.near.wanted - jumped.near.at > 200, `one page on, it is still on its way: ${JSON.stringify(jumped.near)}`);
-  await page.waitForTimeout(1200);
-  assert.equal((await state(page, 60)).pageInView, 60, "and it arrives");
+  const arrived = await until(() => state(page, 60), (now) => now.pageInView === 60);
+  assert.equal(arrived.pageInView, 60, "and it arrives");
 });

@@ -6,8 +6,8 @@ import { lineText } from "../packages/core/src/index.ts";
 import { test } from "./support/test.ts";
 import { reading } from "./support/server.ts";
 import { open, panel, waitForCount } from "./support/demo.ts";
-import { boxesOf, boxOf, middleOf, onScreen, placeTurned } from "./support/geometry.ts";
-import { squash } from "./support/text.ts";
+import { boxOf, middleOf, onScreen, placeTurned, restingBoxOf, scrollTopOf } from "./support/geometry.ts";
+import { selectedText, squash } from "./support/text.ts";
 import { pageAt } from "./support/layout.ts";
 
 test.use({ hasTouch: true });
@@ -25,9 +25,27 @@ async function touch(page: Page, type: "touchStart" | "touchMove" | "touchEnd", 
   await (await session).send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map((finger, id) => ({ x: Math.round(finger.x), y: Math.round(finger.y), id })) });
 }
 
-async function scrollTop(page: Page): Promise<number> {
-  return page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTop ?? 0);
+/** NOTE: two fingers that start 80 pixels apart about a place and end twice as far apart, which doubles the zoom. */
+async function pinchOut(page: Page, centre: { x: number; y: number }): Promise<void> {
+  const fingers = (by: number) => [
+    { x: centre.x - 40 - by, y: centre.y },
+    { x: centre.x + 40 + by, y: centre.y },
+  ];
+  await touch(page, "touchStart", fingers(0));
+  for (let step = 1; step <= 8; step += 1) await touch(page, "touchMove", fingers(step * 5));
+  await touch(page, "touchEnd", []);
+  await page.waitForTimeout(600);
 }
+
+/** NOTE: one finger drawn 300 pixels up the pages, as a reader scrolls on a touch screen. */
+async function swipeUp(page: Page): Promise<void> {
+  await touch(page, "touchStart", [{ x: 700, y: 650 }]);
+  for (let step = 1; step <= 10; step += 1) await touch(page, "touchMove", [{ x: 700, y: 650 - step * 30 }]);
+  await touch(page, "touchEnd", []);
+  await page.waitForTimeout(500);
+}
+
+const zoomShown = async (page: Page) => Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10);
 
 test(
   "on a touch screen, a tap shows what was read there and presses the mark under it",
@@ -46,9 +64,8 @@ test(
 
     await page.fill(".panel textarea", "twelve months");
     await page.hover(".quotes li:nth-child(1) button");
-    await page.waitForTimeout(900);
-    const second = await boxOf(page.locator('[data-mark-id="quote-0-1"]').first());
-    await page.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
+    const second = middleOf(await restingBoxOf(page, '[data-mark-id="quote-0-1"]'));
+    await page.touchscreen.tap(second.x, second.y);
     await page.waitForTimeout(400);
     assert.match(squash(await page.locator(".quotes li:nth-child(1) button").innerText()), /2 of 4/, "tapping a quote's second place makes it the one in hand");
   },
@@ -61,50 +78,22 @@ test(
     await page.fill('input[type="search"]', "hourly rate");
     await waitForCount(page, "1 of 3");
     await page.waitForTimeout(900);
-    const [before] = await boxesOf(page, ['[data-mark-id="match-0"]']);
-    assert.ok(before);
-    const centre = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-    const zoomBefore = Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10);
-
-    const spread = (by: number) => [
-      { x: centre.x - 40 - by, y: centre.y },
-      { x: centre.x + 40 + by, y: centre.y },
-    ];
-    await touch(page, "touchStart", spread(0));
-    for (let step = 1; step <= 8; step += 1) await touch(page, "touchMove", spread(step * 5));
-    await touch(page, "touchEnd", []);
-    await page.waitForTimeout(600);
-    const zoomAfter = Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10);
+    const centre = middleOf(await boxOf(page.locator('[data-mark-id="match-0"]')));
+    const zoomBefore = await zoomShown(page);
+    await pinchOut(page, centre);
+    const zoomAfter = await zoomShown(page);
     assert.ok(zoomAfter > zoomBefore * 1.7 && zoomAfter < zoomBefore * 2.3, `fingers twice as far apart double the zoom: ${zoomBefore}% to ${zoomAfter}%`);
-    const [after] = await boxesOf(page, ['[data-mark-id="match-0"]']);
-    assert.ok(after);
-    const moved = Math.hypot(after.x + after.width / 2 - centre.x, after.y + after.height / 2 - centre.y);
+    const after = middleOf(await boxOf(page.locator('[data-mark-id="match-0"]')));
+    const moved = Math.hypot(after.x - centre.x, after.y - centre.y);
     assert.ok(moved <= 12, `the words between the fingers stayed between them: moved ${Math.round(moved)} px`);
 
-    const top = await scrollTop(page);
-    await touch(page, "touchStart", [{ x: 700, y: 650 }]);
-    for (let step = 1; step <= 10; step += 1) await touch(page, "touchMove", [{ x: 700, y: 650 - step * 30 }]);
-    await touch(page, "touchEnd", []);
-    await page.waitForTimeout(500);
-    assert.ok((await scrollTop(page)) > top + 150, "one finger moved the pages");
-    assert.equal(await page.locator(".pm-mark-selection").count(), 0, "and selected nothing");
-    assert.equal(Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10), zoomAfter, "nor zoomed");
+    const top = await scrollTopOf(page);
+    await swipeUp(page);
+    assert.ok((await scrollTopOf(page)) > top + 150, "one finger moved the pages");
+    assert.equal(await selectedText(page), "", "and selected nothing");
+    assert.equal(await zoomShown(page), zoomAfter, "nor zoomed");
   },
 );
-
-/** NOTE: two fingers that start 80 pixels apart about a place and end twice as far apart, which doubles the zoom. */
-async function pinchOut(page: Page, centre: { x: number; y: number }): Promise<void> {
-  const fingers = (by: number) => [
-    { x: centre.x - 40 - by, y: centre.y },
-    { x: centre.x + 40 + by, y: centre.y },
-  ];
-  await touch(page, "touchStart", fingers(0));
-  for (let step = 1; step <= 8; step += 1) await touch(page, "touchMove", fingers(step * 5));
-  await touch(page, "touchEnd", []);
-  await page.waitForTimeout(600);
-}
-
-const zoomShown = async (page: Page) => Number.parseInt(squash(await page.locator(".readout.zoom").innerText()), 10);
 
 test(
   "on a touch screen, turned pages are read where a finger taps, press their marks, and zoom about two fingers",
@@ -125,8 +114,7 @@ test(
 
     await page.fill(".panel textarea", "twelve months");
     await page.hover(".quotes li:nth-child(1) button");
-    await page.waitForTimeout(900);
-    const second = middleOf(await boxOf(page.locator('[data-mark-id="quote-0-1"]').first()));
+    const second = middleOf(await restingBoxOf(page, '[data-mark-id="quote-0-1"]'));
     await page.touchscreen.tap(second.x, second.y);
     await page.waitForTimeout(400);
     assert.match(squash(await page.locator(".quotes li:nth-child(1) button").innerText()), /2 of 4/, "a tap on a quote's second place, on a turned page, makes it the one in hand");
@@ -143,12 +131,9 @@ test(
     const moved = Math.hypot(after.x - centre.x, after.y - centre.y);
     assert.ok(moved <= 12, `the turned words between the fingers stayed between them: moved ${Math.round(moved)} px`);
 
-    const top = await scrollTop(page);
-    await touch(page, "touchStart", [{ x: 700, y: 650 }]);
-    for (let step = 1; step <= 10; step += 1) await touch(page, "touchMove", [{ x: 700, y: 650 - step * 30 }]);
-    await touch(page, "touchEnd", []);
-    await page.waitForTimeout(500);
-    assert.ok((await scrollTop(page)) > top + 150, "one finger moved the turned pages");
+    const top = await scrollTopOf(page);
+    await swipeUp(page);
+    assert.ok((await scrollTopOf(page)) > top + 150, "one finger moved the turned pages");
     assert.equal(await page.locator('.pm-scroll[data-rotation="90"]').count(), 1, "and they stayed turned");
   },
 );

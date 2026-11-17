@@ -5,8 +5,8 @@ import type { Page } from "@playwright/test";
 import { lineText } from "../packages/core/src/index.ts";
 import { test } from "./support/test.ts";
 import { reading } from "./support/server.ts";
-import { open, panel, waitForCount } from "./support/demo.ts";
-import { boxesOf, boxOf, onScreen } from "./support/geometry.ts";
+import { open, openComparison, panel, waitForCount } from "./support/demo.ts";
+import { boxesOf, onScreen, restingBoxOf } from "./support/geometry.ts";
 import { drag } from "./support/input.ts";
 import { squash } from "./support/text.ts";
 
@@ -28,8 +28,7 @@ test("a caller's note and pins sit at their marks and follow a zoom", async ({ p
   await page.waitForTimeout(600);
   await page.fill(".panel textarea", "twelve months");
   await page.hover(".quotes li:nth-child(1) button");
-  await page.waitForTimeout(900);
-  const mark = await boxOf(page.locator(".pm-mark-quote").first());
+  const mark = await restingBoxOf(page, ".pm-mark-quote");
   await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
   await page.waitForTimeout(400);
   const note = squash(await page.locator(".tip").first().innerText());
@@ -85,8 +84,7 @@ test("a quote's mark in focus takes the focus colour, as a match does", async ({
 test("a change in focus keeps the colour of its kind, with the ring to say it is the one in hand", async ({ page }) => {
   const added = ".pane:nth-child(2) .pm-mark-added";
   await open(page, "resume-after.pdf");
-  await page.selectOption('select[aria-label="Compare with an earlier version"]', { label: "resume-before.pdf" });
-  await page.waitForSelector(".pane:nth-child(2) .pm-page .pm-image[data-scale]");
+  await openComparison(page, "resume-before.pdf");
   await page.waitForSelector(`${added}:not(.pm-mark-focused)`, { state: "attached" });
   const atRest = await colourOf(page, `${added}:not(.pm-mark-focused)`);
   await page.click(".changes li:nth-child(2) button");

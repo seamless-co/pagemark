@@ -69,12 +69,13 @@ Take what checks share from `e2e/support` before you write it again:
 | Module | Holds |
 |---|---|
 | `server.ts` | Where the demo and the server are, a made-up file's id by its name, and its reading |
-| `demo.ts` | Opening a file in the demo, its panels, its count of matches, and a mark checked against its words |
+| `demo.ts` | Opening a file in the demo, in its page with no server, or beside an earlier version; its panels, its count of matches, and a mark checked against its words |
 | `layout.ts` | The viewer's own room and gaps, and the names of a page and a word |
-| `geometry.ts` | Boxes on screen, the seen part of a pane, and where a place on a page lies, upright or turned |
+| `geometry.ts` | Boxes on screen, read once they come to rest or held to another box edge by edge, the seen part of a pane and how far it has scrolled, and where a place on a page lies, upright or turned |
 | `input.ts` | A drag, as a reader makes it |
 | `text.ts` | The selection, a copy, and text with its spaces squashed |
 | `bare.ts` | A blank page at the demo's address, and a viewer built on it by hand |
+| `wait.ts` | A value read again until it holds, in place of a fixed wait |
 
 A helper that only one file uses stays in that file. Once a second file needs it, move it to `e2e/support`.
 

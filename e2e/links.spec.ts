@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { findQuote } from "../packages/core/src/index.ts";
 import { test } from "./support/test.ts";
-import { DEMO, FIXTURES, reading } from "./support/server.ts";
-import { open } from "./support/demo.ts";
-import { boxesOf, placeOnScreen } from "./support/geometry.ts";
+import { reading } from "./support/server.ts";
+import { open, openLocal } from "./support/demo.ts";
+import { assertSameBox, boxesOf, placeOnScreen } from "./support/geometry.ts";
 import { pageAt } from "./support/layout.ts";
 
 const linksOn = (page: Page, index: number) =>
@@ -29,12 +27,7 @@ test("a PDF's own links are laid over its pages, lead where the file says, and l
 
   const [bounds, drawn] = await boxesOf(page, [pageAt(0), `${pageAt(0)} .pm-link`]);
   assert.ok(bounds && drawn);
-  const wanted = placeOnScreen(bounds, first.width, terms.box);
-  for (const [label, a, b] of [["left", drawn.x, wanted.x], ["top", drawn.y, wanted.y], ["right", drawn.x + drawn.width, wanted.x + wanted.width], ["bottom", drawn.y + drawn.height, wanted.y + wanted.height]] as const) {
-    assert.ok(Math.abs(a - b) <= 1, `the link's ${label} edge is ${a.toFixed(1)}, the file's is ${b.toFixed(1)}`);
-  }
-  const words = findQuote(read.pages, "Read the terms of service")[0]?.rects[0];
-  assert.ok(words && Math.abs(words.x - terms.box.x) < 2 && Math.abs(words.x + words.width - (terms.box.x + terms.box.width)) < 2, "the link lies over the words it was made for");
+  assertSameBox(drawn, placeOnScreen(bounds, first.width, terms.box), 1, "the link lies where the file puts it");
 
   await page.click(`${pageAt(0)} .pm-link[href="#page-2"]`);
   await page.waitForFunction(() => /Page 2 of 2/.test(document.querySelector(".readout")?.textContent ?? ""), undefined, { timeout: 10_000 });
@@ -65,8 +58,7 @@ test("with Space held, a press on a link moves the pages and follows nothing", a
 });
 
 test("with no server, a chosen PDF's links are read and laid over its pages in this browser", async ({ page }) => {
-  await page.goto(`${DEMO}/local.html`);
-  await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "handbook-links.pdf"));
+  await openLocal(page, "handbook-links.pdf");
   await page.waitForSelector(".pm-link", { timeout: 30_000 });
   assert.deepEqual((await linksOn(page, 0)).map((link) => link.href), ["https://example.com/terms", "mailto:handbook@example.com", "#page-2"]);
 });

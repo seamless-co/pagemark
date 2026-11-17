@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { test } from "./support/test.ts";
 import { DEMO, FIXTURES, idOf } from "./support/server.ts";
-import { assertMarkOnWords, panel, waitForCount } from "./support/demo.ts";
+import { assertMarkOnWords, openLocal, panel, waitForCount } from "./support/demo.ts";
 import { squash } from "./support/text.ts";
 import { pageAt } from "./support/layout.ts";
 
@@ -13,9 +13,7 @@ test("with no server at all, a chosen PDF is drawn, read, searched and marked in
     const address = new URL(request.url());
     if (address.pathname.startsWith("/api/")) asked.push(address.pathname);
   });
-  await page.goto(`${DEMO}/local.html`);
-  await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "resume-hidden.pdf"));
-  await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
+  await openLocal(page, "resume-hidden.pdf");
   await page.waitForSelector(".runs li button");
   assert.equal(await page.locator(".runs li button").count(), 6);
   assert.match(await panel(page, "Hidden words"), /19 words a reader cannot see/);
@@ -23,16 +21,12 @@ test("with no server at all, a chosen PDF is drawn, read, searched and marked in
 
   await page.fill('input[type="search"]', "contract tests");
   await waitForCount(page, "1 of 1");
-  const id = (await idOf("resume-hidden.pdf"));
-  assert.ok(id);
-  await assertMarkOnWords(page, id, "contract tests");
+  await assertMarkOnWords(page, await idOf("resume-hidden.pdf"), "contract tests");
   assert.deepEqual(asked, [], "the page asked the server for nothing");
 });
 
 test("with no server, a scan says it could not be read instead of showing nothing to find", async ({ page }) => {
-  await page.goto(`${DEMO}/local.html`);
-  await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "agreement-scan.pdf"));
-  await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
+  await openLocal(page, "agreement-scan.pdf");
   await page.waitForSelector(".unread");
   assert.match(await panel(page, "Not read"), /4 of 4 pages could not be read here \(no text layer\)/);
   await page.fill('input[type="search"]', "hourly rate");
@@ -53,9 +47,7 @@ test("with no server, a file that cannot be opened says why and leaves no engine
 });
 
 test("with no server, a quote over a page break and a scan's earlier OCR are handled as on the server", async ({ page }) => {
-  await page.goto(`${DEMO}/local.html`);
-  await page.setInputFiles('input[type="file"]', path.join(FIXTURES, "letter-page-breaks.pdf"));
-  await page.waitForSelector(".pm-page .pm-image[data-scale]", { timeout: 30_000 });
+  await openLocal(page, "letter-page-breaks.pdf");
   await page.fill('input[type="search"]', "should continue through the winter season");
   await waitForCount(page, "1 of 1");
   assert.ok((await page.locator(`${pageAt(1)} [data-mark-id="match-0-next"]`).count()) >= 1);
