@@ -164,6 +164,15 @@ check("a page whose picture cannot be had is told of and marked, and a retry dra
   assert.deepEqual(failed.marked, ["0"], "its element says so, for a stylesheet");
   assert.equal(failed.drawn, 1, "the page after it was drawn as usual");
 
+  const retriedInVain = await page.evaluate(async () => {
+    const { viewer, failures } = (window as unknown as { opening: { viewer: { retry: () => void; failedPages: number[] }; failures: number[][] } }).opening;
+    viewer.retry();
+    const atOnce = [...viewer.failedPages];
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return { atOnce, after: [...viewer.failedPages], failures: [...failures] };
+  });
+  assert.deepEqual(retriedInVain, { atOnce: [0], after: [0], failures: [[0]] }, "a retry that fails again leaves the page failed throughout, with nothing told in between");
+
   await page.evaluate(() => {
     const { viewer, broken } = (window as unknown as { opening: { viewer: { retry: () => void }; broken: { failing: number[] } } }).opening;
     broken.failing = [];

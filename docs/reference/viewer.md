@@ -116,8 +116,9 @@ calls as one object.
 ### A page that cannot be drawn
 
 A page whose picture fails is tried again once. When it is still left with nothing to show, it is a failed page:
-its element carries `data-failed`, `failedPages` holds it, and `failures` is told. It stays failed until `retry()`
-draws it, or until the page goes far from view and comes back, which tries it again.
+its element carries `data-failed`, `failedPages` holds it, and `failures` is told. `retry()` tries it again, and
+the page stays failed meanwhile, so a retry that fails again tells nothing. It stops being failed once a picture
+arrives, or once it goes far from view, and it is tried again when it comes back.
 
 To show a message and a button over a failed page, follow `failures` and [attach](#attachments) your own element
 over each page in the list. Call `retry()` from the button.

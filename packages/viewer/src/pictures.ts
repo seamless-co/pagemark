@@ -81,12 +81,17 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     options.onFailures?.(failedPages);
   };
 
-  /** NOTE: a page is failed once it has nothing to show and no try is left. */
+  /**
+   * NOTE: a page is failed once it has nothing to show and no try is left. It stays so through a retry, until a
+   * picture arrives or the page goes far from view, so a retry that fails again is no change to tell.
+   */
   const judge = (index: number) => {
     const picture = pictures[index];
     const page = view.pages[index];
     if (!picture || !page) return;
-    const isFailed = picture.loadedScale === 0 && picture.failures >= MAX_LOAD_FAILURES;
+    let isFailed = failed.has(index);
+    if (picture.loadedScale > 0 || !isHeld(index)) isFailed = false;
+    else if (picture.failures >= MAX_LOAD_FAILURES) isFailed = true;
     if (isFailed === failed.has(index)) return;
     if (isFailed) {
       failed.add(index);
@@ -303,8 +308,6 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
         if (!picture || !failed.has(index)) continue;
         picture.failures = 0;
         picture.hasAskedPreview = false;
-        picture.requestedScale = picture.loadedScale;
-        judge(index);
       }
       sharpen();
     },
