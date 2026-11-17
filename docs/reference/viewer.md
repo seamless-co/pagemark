@@ -47,6 +47,7 @@ stop();
 | `view` | `move` | After each zoom, scroll and resize |
 | `idle` | Nothing | Each time every page on screen has become as sharp as it needs to be |
 | `failures` | `pages` | Each time a page is left with no picture after its tries failed, or stops being so. `pages` is every such page. |
+| `pagesNear` | `pages` | Each time the pages on screen and within a pane's height of it change, in page order. A document fetches their words. |
 
 An event tells of a change. Read where the viewer starts from `viewer.zoom` and `viewer.pageInView`.
 
@@ -260,7 +261,7 @@ Refer to [Behaviours and hooks](behaviours-and-hooks.md#functions-that-stand-alo
 
 | Part | Made by | Gives |
 |---|---|---|
-| Pictures | `createPictures(view, { imageUrl, tileUrl, releaseImage, scales, onIdle, onFailures })` | `failedPages` and `retry(page)`. It fills the pages near the pane, sharpens the ones on screen, and tells `onFailures(pages)` of [pages that cannot be drawn](#a-page-that-cannot-be-drawn). |
+| Pictures | `createPictures(view, { imageUrl, tileUrl, releaseImage, scales, onIdle, onFailures, onNear })` | `failedPages` and `retry(page)`. It fills the pages near the pane, sharpens the ones on screen, and tells `onFailures(pages)` of [pages that cannot be drawn](#a-page-that-cannot-be-drawn). |
 | Text | `createText(view)` | `setText(lines)` |
 | Links | `createLinks(view)` | `setLinks(links)` |
 | Marks | `createMarks(view, { onPress })` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `marksAt(point)`. `onPress(point, marks)` reports a mark pressed with the keyboard. |
@@ -323,12 +324,12 @@ The view reads the zoom from the size of the page elements, so you never tell it
 
 The React component takes an open document, or the options above as props. It takes a prop for each
 [event](#events), named `on` and the event: `onZoom`, `onPageInView`, `onPointer`, `onPointerMarks`, `onPress`,
-`onDrag`, `onView`, `onIdle` and `onFailures`. `onZoom` and `onPageInView` are also called once when the viewer is built, with
+`onDrag`, `onView`, `onIdle`, `onFailures` and `onPagesNear`. `onZoom` and `onPageInView` are also called once when the viewer is built, with
 where it starts. It takes these as well:
 
 | Prop | Type | Meaning |
 |---|---|---|
-| `document` | `PagemarkDocument` or `null` | The [document](document.md) to show. It brings `pages`, `imageUrl`, `tileUrl`, `releaseImage`, `text` and `links`, and is told when the screen is idle and which page is in view. |
+| `document` | `PagemarkDocument` or `null` | The [document](document.md) to show. It brings `pages`, `imageUrl`, `tileUrl`, `releaseImage`, `text` and `links`, and is told when the screen is idle and which pages are near the pane. |
 | `marks` | `ViewerMark[]` | The default layer |
 | `layers` | `Record<string, ViewerMark[]>` | Further named layers, each replaced on its own when its list changes |
 | `focusedMarkId` | string, string[] or `null` | The mark, or marks, in focus. The first is scrolled into view. |

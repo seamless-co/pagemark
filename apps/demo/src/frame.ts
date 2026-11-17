@@ -67,7 +67,7 @@ const attachments = createAttachments(view);
 const search = new Search(opened);
 const hover = new LineHover(opened);
 const pointer = createPointer(view, { marksAt: marks.marksAt, onPointer: hover.onPointer });
-const pictures = createPictures(view, { imageUrl: opened.pageImage, tileUrl: opened.tile, releaseImage: opened.release, onIdle: opened.whenIdle });
+const pictures = createPictures(view, { imageUrl: opened.pageImage, tileUrl: opened.tile, releaseImage: opened.release, onIdle: opened.whenIdle, onNear: opened.near });
 
 const showWords = () => {
   text.setText(textLines(opened.pages));
@@ -115,13 +115,10 @@ quote.addEventListener("keydown", (event) => {
   if (event.key === "Enter") (event.shiftKey ? search.previous : search.next)();
 });
 
-/** NOTE: the page at the middle of the pane is shown in the bar, and told to the document, which fetches the words around it. */
 const showPage = () => {
   const bounds = pane.getBoundingClientRect();
   const middle = view.pointAt(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-  if (!middle) return;
-  byId("page").textContent = `${middle.page + 1} / ${pages.length}`;
-  opened.near(middle.page);
+  if (middle) byId("page").textContent = `${middle.page + 1} / ${pages.length}`;
 };
 view.onChange(showPage);
 showPage();

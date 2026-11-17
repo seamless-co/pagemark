@@ -67,14 +67,14 @@ misread. Set scan layers to `reread` to set them aside and read the page image a
 
 ## From an upload to words on screen
 
-![The application uploads a file and gets an id at once while the server reads the pages. It asks for the outline until the document is ready, fetches the words of the first pages, and builds the viewer. The viewer fetches page images. As the reader moves on, it tells the application which page is in view, and the application fetches the words of the pages around it.](../assets/open-document-sequence.svg)
+![The application uploads a file and gets an id at once while the server reads the pages. It asks for the outline until the document is ready, fetches the words of the first pages, and builds the viewer. The viewer fetches page images. As the reader moves on, it tells the application which pages are near the pane, and the application fetches the words of those pages.](../assets/open-document-sequence.svg)
 
 An upload is answered at once with the document's id. Reading goes on afterwards, since OCR on a long scan takes
 time. The application asks for the outline, which is the reading without its words, until the document is ready.
 
 Words then arrive on demand. The outline carries every page's size, so the viewer can lay the pages out before any
-word arrives. The words of the first ten pages follow. After that come the words of the pages around the one the
-reader is at, and every page's words only for what needs the whole document: a search as soon as it is asked, and
+word arrives. The words of the first ten pages follow. After that come the words of the pages near the pane as the
+reader moves, and every page's words only for what needs the whole document: a search as soon as it is asked, and
 hidden words once the pages on screen are sharp. Words never hold up the page images a reader is waiting for.
 
 ## The states of a document

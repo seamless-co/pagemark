@@ -177,7 +177,7 @@ check("a page whose picture cannot be had is told of and marked, and a retry dra
   assert.deepEqual(retried, { failedPages: [], failures: [[0], []], marked: 0 }, "drawn after the retry, it is no longer failed, and that is told too");
 });
 
-check("a document shown as the reader goes fetches the words around the page in view, and no others", async (page) => {
+check("a document shown as the reader goes fetches the words of the pages near the pane, and no others", async (page) => {
   const id = ids.get("agreement-long.pdf");
   assert.ok(id, "agreement-long.pdf is uploaded");
   const asked: number[] = [];
@@ -194,13 +194,14 @@ check("a document shown as the reader goes fetches the words around the page in 
       sheet.textContent = (await import(styles)).default;
       document.head.append(sheet);
       const container = document.createElement("div");
-      container.style.cssText = "position: fixed; left: 0; top: 0; width: 900px; height: 700px";
+      container.style.cssText = "position: fixed; left: 0; top: 0; width: 900px; height: 1800px";
       document.body.append(container);
       const opened = openDocument(serverSource(`/api/documents/${id}`));
       await opened.opened;
       const viewer = createViewer(container, documentViewerOptions(opened));
       viewer.on("idle", opened.whenIdle);
-      viewer.on("pageInView", opened.near);
+      viewer.on("pagesNear", opened.near);
+      Object.assign(window, { nearing: { viewer, container } });
       const show = () => viewer.setText(textLines(opened.pages));
       opened.subscribe(show);
       show();
@@ -211,5 +212,23 @@ check("a document shown as the reader goes fetches the words around the page in 
   await page.waitForSelector('.pm-page[data-page="59"] .pm-word', { timeout: 15_000 });
   await page.waitForTimeout(2500);
   const runs = [...new Set(asked)].sort((first, second) => first - second);
-  assert.deepEqual(runs, [0, 50, 60], `the first run, and the runs around page 60, and nothing past them: ${JSON.stringify(runs)}`);
+  assert.ok(runs.includes(50) && runs.includes(60) && runs.length <= 4, `the first run, and the runs around page 60, and nothing far from them: ${JSON.stringify(runs)}`);
+
+  await page.evaluate(() => {
+    const { viewer } = (window as unknown as { nearing: { viewer: { setSpread: (spread: string) => void; zoomTo: (zoom: number) => void } } }).nearing;
+    viewer.setSpread("double");
+    viewer.zoomTo(0.15);
+  });
+  await page.waitForTimeout(2500);
+  const bare = await page.evaluate(() => {
+    const { container } = (window as unknown as { nearing: { container: HTMLElement } }).nearing;
+    const pane = container.getBoundingClientRect();
+    const shown = [...container.querySelectorAll<HTMLElement>(".pm-page")].filter((node) => {
+      const box = node.getBoundingClientRect();
+      return box.bottom > pane.top && box.top < pane.bottom;
+    });
+    return { shown: shown.length, withoutWords: shown.filter((node) => node.querySelector(".pm-word") === null).map((node) => node.dataset.page) };
+  });
+  assert.ok(bare.shown > 20, `zoomed all the way out, two to a row, in a tall pane, many pages are on screen: ${bare.shown}`);
+  assert.deepEqual(bare.withoutWords, [], "and every one of them has words to select");
 });

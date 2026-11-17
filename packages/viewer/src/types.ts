@@ -130,6 +130,8 @@ export type ViewerEvents = {
   idle: [];
   /** NOTE: every page left with no picture after its tries failed, each time one fails or stops being failed. */
   failures: [pages: ReadonlyArray<number>];
+  /** NOTE: the pages on screen and within a pane's height of it, in page order, each time they change: the pages a reader can reach soon, whose words a document fetches. */
+  pagesNear: [pages: ReadonlyArray<number>];
 };
 
 export type Viewer = {

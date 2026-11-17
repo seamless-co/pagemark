@@ -52,6 +52,8 @@ export type PictureOptions = Pick<ViewerOptions, "imageUrl" | "tileUrl" | "relea
   onIdle?: () => void;
   /** NOTE: called with every failed page each time a page fails or stops being failed. */
   onFailures?: (pages: ReadonlyArray<number>) => void;
+  /** NOTE: called with the pages on screen and within a pane's height of it, in page order, each time they change. */
+  onNear?: (pages: ReadonlyArray<number>) => void;
 };
 
 export function createPictures(view: View, options: PictureOptions): Pictures {
@@ -254,16 +256,22 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     judge(index);
   };
 
-  const watch = (pages: Set<number>, rootMargin: string, onLeave?: (index: number) => void) => {
+  const watch = (pages: Set<number>, rootMargin: string, told: { onLeave?: (index: number) => void; onChange?: () => void } = {}) => {
     const observer = new IntersectionObserver(
       (entries) => {
         if (pages === visible) knowsWhatIsOnScreen = true;
+        const before = pages.size;
+        let isChanged = false;
         for (const entry of entries) {
           const page = pageIn(entry.target);
           if (!page) continue;
           if (entry.isIntersecting) pages.add(page.index);
-          else if (pages.delete(page.index)) onLeave?.(page.index);
+          else if (pages.delete(page.index)) {
+            isChanged = true;
+            told.onLeave?.(page.index);
+          }
         }
+        if (isChanged || pages.size !== before) told.onChange?.();
         sharpen();
       },
       { root: view.pane, rootMargin },
@@ -271,7 +279,8 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     for (const page of view.pages) observer.observe(page.node);
     return observer;
   };
-  const observers = [watch(visible, "0px"), watch(near, "100% 0px"), watch(kept, "300% 0px", unload)];
+  const tellNear = () => options.onNear?.([...near].sort((first, second) => first - second));
+  const observers = [watch(visible, "0px"), watch(near, "100% 0px", { onChange: tellNear }), watch(kept, "300% 0px", { onLeave: unload })];
 
   /** NOTE: a scroll sharpens at once, since `sharpen` itself waits for the pane to rest. A zoom or a resize waits a moment, so several steps draw the last one only. */
   const unwatch = view.onChange((reason) => {

@@ -477,8 +477,8 @@ def open_document_sequence():
         "The application uploads a file and the server answers at once with an id while it goes on reading the pages "
         "with the engine and OCR. The application asks for the outline until the document is ready, then for the "
         "words of the first pages, and builds the viewer. The viewer fetches a small page image and then a sharp "
-        "one. As the reader moves on, it tells the application which page is in view, and the application fetches "
-        "the words of the pages around it.",
+        "one. As the reader moves on, it tells the application which pages are near the pane, and the application "
+        "fetches the words of those pages.",
         [
             participant("external", 20, 170, "Your application", "[External system]", bottom),
             participant("container", 270, 170, "Viewer", "[Container]", bottom),
@@ -496,7 +496,7 @@ def open_document_sequence():
             message(468, app, viewer, "createViewer(pages, imageUrl, …)"),
             message(510, viewer, server, "GET …/pages/0/image?scale=0.5"),
             message(548, server, viewer, "A small page image, then a sharp one", True),
-            message(590, viewer, app, "onPageInView: the reader is at page 60"),
+            message(590, viewer, app, "onPagesNear: pages 58 to 62"),
             message(632, app, server, "GET …/pages?from=50, then 60", at=between),
         ],
     )

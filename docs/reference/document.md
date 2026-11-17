@@ -20,8 +20,8 @@ source.
 
 1. The outline arrives: the document's status and every page's size. The pages can be shown now.
 2. The words of the first run of pages follow.
-3. After that, a page's words arrive only when something needs them: the pages around the one a reader is at, once
-   `near(page)` is called, or every page, when `find`, `whole` or `page` needs them.
+3. After that, a page's words arrive only when something needs them: the pages near the pane, once `near(pages)` is
+   called, or every page, when `find`, `whole` or `page` needs them.
 
 A long document is never read further than it is used. The words past the first run never compete with the first
 page images for a slow connection, and in a browser that draws its own pages, reading a page costs a drawing of it
@@ -53,7 +53,7 @@ keeps its identity until something changes, and so does each of its lists.
 | `page(index)` | A promise of a `PageReading` | One page with its words, fetched with its run when they are not here yet |
 | `whole()` | A promise of `PageReading[]` | Every page with its words |
 | `pageImage`, `tile`, `release` | As the [source's](sources.md#what-every-source-has) | They fit the viewer's `imageUrl`, `tileUrl` and `releaseImage` |
-| `near(page)` | Nothing | Says a reader is at a page, from 0. The document fetches the words of the pages around it, half a run either side, when they are not here. |
+| `near(pages)` | Nothing | Says a reader is at a page, or near several, from 0. The document fetches the words of the pages around them, half a run either side, when they are not here. It fits the viewer's `pagesNear` event. |
 | `whenIdle()` | Nothing | Says the pages on screen are sharp, and tells the source, for what it kept back so the first page came first |
 | `idle` | A promise | Resolves the first time `whenIdle()` is called, for work of your own that should wait for the first pictures |
 | `source` | The source | For asking the source something of its own, such as how far a handover has come |
@@ -77,7 +77,7 @@ makes the source. `<PagemarkViewer document={document} />` shows the document. R
 `documentViewerOptions(document)`, exported from `pagemark/behaviours`, gives what `createViewer` needs of a
 document: `pages`, `imageUrl`, `tileUrl` and `releaseImage`. Call it once the document has opened, since the sizes
 are not known before. Then tell the document when the screen is idle, with `viewer.on("idle", document.whenIdle)`,
-and which page the reader is at, with `viewer.on("pageInView", document.near)`. `PagemarkViewer` does both itself.
+and which pages are near the pane, with `viewer.on("pagesNear", document.near)`. `PagemarkViewer` does both itself.
 
 ## Related
 

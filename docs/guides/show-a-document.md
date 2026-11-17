@@ -48,7 +48,7 @@ at a place. It uses React first and shows the same thing with no framework at th
    ```
 
 The pages appear as soon as the outline arrives, before any word does. The words past the first ten pages are
-fetched for the pages around the one the reader is at, as they read. The document brings everything the viewer
+fetched for the pages near the pane, as the reader moves. The document brings everything the viewer
 needs, so there is nothing to keep in `useMemo`.
 
 ## Show pages from addresses of your own
@@ -201,7 +201,7 @@ const document = openDocument(serverSource(`/api/documents/${id}`));
 await document.opened;
 const viewer = createViewer(element, documentViewerOptions(document));
 viewer.on("idle", document.whenIdle);
-viewer.on("pageInView", document.near);
+viewer.on("pagesNear", document.near);
 document.subscribe(() => {
   viewer.setText(textLines(document.pages));
   viewer.setLinks(viewerLinks(document.pages));
@@ -217,7 +217,7 @@ viewer.destroy();
 document.close();
 ```
 
-`viewer.on("pageInView", document.near)` lets the document fetch the words around the page the reader is at, so
+`viewer.on("pagesNear", document.near)` lets the document fetch the words of the pages near the pane, so
 the text they select is there when they arrive. Call `destroy()` and `close()` when the element goes away. `destroy()` stops every listener.
 
 ## Check that it works

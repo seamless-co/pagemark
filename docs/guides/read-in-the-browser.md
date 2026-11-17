@@ -44,7 +44,7 @@ the behaviours built on them.
 
 ## Get every word before anything else
 
-Words arrive ten pages at a time: the first ten, then those around the page the reader is at. Code of your own
+Words arrive ten pages at a time: the first ten, then those near the pane as the reader moves. Code of your own
 that needs the whole document first asks for every page at once and waits for `isComplete`. A search and a comparison
 fetch what they need themselves.
 

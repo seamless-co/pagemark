@@ -100,7 +100,7 @@ test("a document opens with its pages' sizes and its first run of words, and fet
   document.close();
 });
 
-test("the words of the pages around the one a reader is at are fetched, and no others", async () => {
+test("the words of the pages around the ones a reader is near are fetched, and no others", async () => {
   const from = source();
   const document = openDocument(from, { batch: 1 });
   await document.opened;
@@ -114,6 +114,9 @@ test("the words of the pages around the one a reader is at are fetched, and no o
   document.near(-5);
   await later();
   assert.equal(from.asked.length, 4, "a page the document does not have fetches nothing");
+  document.near([0, 1]);
+  await later();
+  assert.deepEqual([...from.asked].sort(([first], [second]) => first - second), [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1]], "several pages at once, each with the pages around it");
   document.close();
 });
 

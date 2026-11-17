@@ -39,9 +39,9 @@ export const NOT_OPEN: DocumentState = { status: "opening", error: null, summary
  * are needed, answers questions about the whole document, and hands on the source's pictures. A viewer, a search and
  * a comparison are all given this, so none of them is wired to another by hand.
  * NOTE: words on demand. The pages' sizes arrive first, so the pages can be shown at once; the words of the first run
- * follow. After that a page's words are fetched only when something needs them: the pages around the one a reader is
- * at, told with `near`, or the whole document, for a search, a comparison or hidden words. A long document is never
- * read further than it is used, and reading a page in a browser costs a drawing of it as well.
+ * follow. After that a page's words are fetched only when something needs them: the pages near the pane, told with
+ * `near`, or the whole document, for a search, a comparison or hidden words. A long document is never read further
+ * than it is used, and reading a page in a browser costs a drawing of it as well.
  * INVARIANT: every member that is a function works when handed on by itself, as `document.pageImage`.
  */
 export class PagemarkDocument implements Readable<DocumentState> {
@@ -137,19 +137,24 @@ export class PagemarkDocument implements Readable<DocumentState> {
   };
 
   /**
-   * NOTE: says a reader is at a page, counted from 0, so the words of the pages around it are fetched, if they are not
-   * here, before the reader reaches them: half a run either side, in the runs they are in.
+   * NOTE: says a reader is at a page, or near several, counted from 0, so the words of the pages around them are
+   * fetched, if they are not here, before the reader reaches them: half a run either side, in the runs they are in.
+   * It fits a viewer's `pagesNear` event as it is.
    */
-  readonly near = (page: number): void => {
+  readonly near = (pages: number | ReadonlyArray<number>): void => {
     if (this.#isClosed) return;
     this.opened.then(
       () => {
         const count = this.#outline?.pages.length ?? 0;
-        if (!Number.isInteger(page) || page < 0 || page >= count) return;
         const reach = Math.ceil(this.#batch / 2);
-        const first = Math.max(0, page - reach);
-        const last = Math.min(count - 1, page + reach);
-        for (let from = Math.floor(first / this.#batch) * this.#batch; from <= last; from += this.#batch) this.#run(from).catch(() => undefined);
+        const runs = new Set<number>();
+        for (const page of typeof pages === "number" ? [pages] : pages) {
+          if (!Number.isInteger(page) || page < 0 || page >= count) continue;
+          const first = Math.max(0, page - reach);
+          const last = Math.min(count - 1, page + reach);
+          for (let from = Math.floor(first / this.#batch) * this.#batch; from <= last; from += this.#batch) runs.add(from);
+        }
+        for (const from of runs) this.#run(from).catch(() => undefined);
       },
       () => undefined,
     );

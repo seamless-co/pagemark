@@ -57,6 +57,7 @@ const pictures = createPictures(view, {
   tileUrl: document.tile,
   releaseImage: document.release,
   onIdle: document.whenIdle,
+  onNear: document.near,
 });
 const text = createText(view);
 const links = createLinks(view);
@@ -70,8 +71,8 @@ document.subscribe(showWords);
 showWords();
 ```
 
-Tell the document which page your frame shows at the middle of its pane, with `document.near(page)`, each time it
-changes. The document then fetches the words around it, which the text and the links need.
+`onNear` tells the document which pages are near the pane, so it fetches their words, which the text and the
+links need.
 
 The pages now show their images, sharp at any zoom, and a reader can select and copy their text and follow their
 links.

@@ -61,10 +61,10 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
     ...events,
     onViewer,
     releaseImage: events.releaseImage ?? document?.release,
-    /** NOTE: the document fetches the words around the page in view, so the text a reader selects is there when they arrive. */
-    onPageInView: (page: number) => {
-      if (page >= 0) document?.near(page);
-      events.onPageInView?.(page);
+    /** NOTE: the document fetches the words of the pages near the pane, so the text a reader selects is there when they arrive. */
+    onPagesNear: (pages: ReadonlyArray<number>) => {
+      document?.near(pages);
+      events.onPagesNear?.(pages);
     },
     onIdle: () => {
       document?.whenIdle();
@@ -89,6 +89,7 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
     created.on("view", (move) => handlers.current.onView?.(move));
     created.on("idle", () => handlers.current.onIdle?.());
     created.on("failures", (pages) => handlers.current.onFailures?.(pages));
+    created.on("pagesNear", (pages) => handlers.current.onPagesNear?.(pages));
     /** NOTE: an event tells of a change, so where the viewer starts is told to these two props here. */
     handlers.current.onZoom?.(created.zoom);
     handlers.current.onPageInView?.(created.pageInView);

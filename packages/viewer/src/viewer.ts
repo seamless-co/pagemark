@@ -39,7 +39,12 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     if (reason === "zoom") events.emit("zoom", view.zoom);
     events.emit("view", { zoom: view.zoom, ...shift });
   });
-  const pictures = createPictures(view, { ...options, onIdle: () => events.emit("idle"), onFailures: (pages) => events.emit("failures", pages) });
+  const pictures = createPictures(view, {
+    ...options,
+    onIdle: () => events.emit("idle"),
+    onFailures: (pages) => events.emit("failures", pages),
+    onNear: (pages) => events.emit("pagesNear", pages),
+  });
   view.reportPageInView();
 
   return {
