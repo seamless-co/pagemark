@@ -117,3 +117,24 @@ check("a viewer asked to open fitted whole shows its first page whole, and keeps
   const smaller = await state(page, 0);
   assert.ok(smaller.pageHeight <= smaller.paneHeight && smaller.pageHeight > smaller.paneHeight * 0.8, `fitted again to the smaller pane: ${smaller.pageHeight} px in ${smaller.paneHeight} px`);
 });
+
+check("a jump far down the document lands at once, and one to the next page glides", async (page) => {
+  await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true });
+  await page.waitForTimeout(800);
+  const jumped = await page.evaluate(() => {
+    const { viewer, container } = (window as unknown as { opening: { viewer: { goToPage: (page: number) => void }; container: HTMLElement } }).opening;
+    const scroll = container.querySelector<HTMLElement>(".pm-scroll");
+    const top = (index: number) => container.querySelector<HTMLElement>(`.pm-page[data-page="${index}"]`)?.offsetTop ?? 0;
+    if (!scroll) return null;
+    viewer.goToPage(59);
+    const far = { at: scroll.scrollTop, wanted: top(59) };
+    viewer.goToPage(60);
+    const near = { at: scroll.scrollTop, wanted: top(60) };
+    return { far, near };
+  });
+  assert.ok(jumped, "the pane is there");
+  assert.ok(Math.abs(jumped.far.at - jumped.far.wanted) < 20, `sixty pages on, the pane is there at once: ${JSON.stringify(jumped.far)}`);
+  assert.ok(jumped.near.wanted - jumped.near.at > 200, `one page on, it is still on its way: ${JSON.stringify(jumped.near)}`);
+  await page.waitForTimeout(1200);
+  assert.equal((await state(page, 60)).pageInView, 60, "and it arrives");
+});

@@ -14,6 +14,11 @@ const COLUMN_PADDING = 24;
 const PAGE_GAP = 16;
 /** NOTE: a move the viewer makes itself is over once no scroll has been heard for this long. */
 const OWN_MOVE_REST_MS = 200;
+/**
+ * NOTE: a move of the viewer's own further than this many panes lands at once. Gliding past dozens of pages shows
+ * the reader nothing, and the page they asked for is not drawn sharp until the glide ends.
+ */
+const GLIDE_WITHIN_PANES = 2;
 
 /**
  * NOTE: the view of pagemark's own viewer. It owns where the pages are: their layout, the zoom, the scroll position,
@@ -96,6 +101,13 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   const scrollTopFor = (index: number) => topOf(Math.floor(index / across())) - COLUMN_PADDING / 2;
 
   const hasSize = () => scroll.clientWidth > 0 && scroll.clientHeight > 0;
+
+  /** NOTE: the viewer's own move to a place in the content: a glide when it is near, at once when it is far. */
+  const moveTo = (place: { left?: number; top: number }) => {
+    ownMove();
+    const isFar = Math.abs(place.top - scroll.scrollTop) > scroll.clientHeight * GLIDE_WITHIN_PANES;
+    scroll.scrollTo({ ...place, behavior: isFar ? "instant" : glide() });
+  };
 
   /**
    * NOTE: the widest page of each side and the tallest page of all decide, so every row fits at the one zoom the
@@ -384,12 +396,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       }
       const place = inContent(index, rect);
       if (!place) return;
-      ownMove();
-      scroll.scrollTo({
-        left: place.x + place.width / 2 - scroll.clientWidth / 2,
-        top: place.y + place.height / 2 - scroll.clientHeight / 2,
-        behavior: glide(),
-      });
+      moveTo({ left: place.x + place.width / 2 - scroll.clientWidth / 2, top: place.y + place.height / 2 - scroll.clientHeight / 2 });
     },
 
     goToPage(index) {
@@ -398,8 +405,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
         sentTo = { page: index };
         return;
       }
-      ownMove();
-      scroll.scrollTo({ top: scrollTopFor(index), behavior: glide() });
+      moveTo({ top: scrollTopFor(index) });
     },
 
     moveBy(x, y) {
