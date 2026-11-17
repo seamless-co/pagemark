@@ -7,6 +7,9 @@ type Raw = {
   _free(pointer: number): void;
   _FPDF_InitLibrary(): void;
   _FPDF_LoadMemDocument(data: number, size: number, password: number): number;
+  _FPDF_LoadCustomDocument(access: number, password: number): number;
+  addFunction(use: (...values: number[]) => number, signature: string): number;
+  removeFunction(pointer: number): void;
   _FPDF_CloseDocument(document: number): void;
   _FPDF_GetLastError(): number;
   _FPDF_GetPageCount(document: number): number;
@@ -76,6 +79,15 @@ const LINK_RECT = 48;
 const ACTION_GOTO = 1;
 const ACTION_URI = 3;
 
+/**
+ * NOTE: a file the engine reads a piece at a time, as it needs them, so the file never sits whole in the engine's
+ * memory. `read` answers at once with the bytes from `offset` on; fewer than asked means the file ended.
+ */
+export type FilePieces = { size: number; read(offset: number, length: number): Uint8Array };
+
+/** NOTE: the bytes PDFium's file access takes in its memory: the file's length, the function that reads a piece, and a value handed back to it. */
+const FILE_ACCESS_BYTES = 12;
+
 export type OpenPdfOptions = {
   /** NOTE: the engine's WebAssembly file, which a browser has to fetch and pass in; Node finds it in the package. */
   wasmBinary?: ArrayBuffer;
@@ -92,15 +104,48 @@ function pdfium(options: OpenPdfOptions): Promise<Raw> {
   return loading;
 }
 
-export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): Promise<OpenPdf> {
+/**
+ * NOTE: hands PDFium the file: copied whole into its memory, or read through a function of ours a piece at a time.
+ * `release` frees what was made for it, once the document is closed.
+ */
+function loadDocument(raw: Raw, file: Uint8Array | FilePieces): { document: number; release: () => void } {
+  if (file instanceof Uint8Array) {
+    const source = raw._malloc(Math.max(1, file.byteLength));
+    raw.HEAPU8.set(file, source);
+    return { document: raw._FPDF_LoadMemDocument(source, file.byteLength, 0), release: () => raw._free(source) };
+  }
+  /** CONSTRAINT: PDFium's memory may grow while a piece is copied in, so its view is asked for again each time. */
+  const reader = raw.addFunction((_value, offset, into, length) => {
+    try {
+      const piece = file.read(offset, length);
+      if (piece.byteLength !== length) return 0;
+      raw.HEAPU8.set(piece, into);
+      return 1;
+    } catch {
+      return 0;
+    }
+  }, "iiiii");
+  const access = raw._malloc(FILE_ACCESS_BYTES);
+  const fields = new DataView(raw.HEAPU8.buffer, access, FILE_ACCESS_BYTES);
+  fields.setUint32(0, file.size, true);
+  fields.setUint32(4, reader, true);
+  fields.setUint32(8, 0, true);
+  return {
+    document: raw._FPDF_LoadCustomDocument(access, 0),
+    release: () => {
+      raw._free(access);
+      raw.removeFunction(reader);
+    },
+  };
+}
+
+export async function openPdf(data: Uint8Array | FilePieces, options: OpenPdfOptions = {}): Promise<OpenPdf> {
   const raw = await pdfium(options);
-  const source = raw._malloc(Math.max(1, data.byteLength));
   const scratch = raw._malloc(SCRATCH_BYTES);
-  raw.HEAPU8.set(data, source);
-  const document = raw._FPDF_LoadMemDocument(source, data.byteLength, 0);
+  const { document, release } = loadDocument(raw, data);
   if (!document) {
     const code = raw._FPDF_GetLastError();
-    raw._free(source);
+    release();
     raw._free(scratch);
     throw new Error(code === 4 ? "This PDF needs a password." : `PDFium could not open the file (error ${code}).`);
   }
@@ -248,7 +293,7 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
 
     close: () => {
       raw._FPDF_CloseDocument(document);
-      raw._free(source);
+      release();
       raw._free(scratch);
     },
   };

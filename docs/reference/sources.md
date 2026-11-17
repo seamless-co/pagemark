@@ -33,6 +33,10 @@ why, because a browser has no OCR.
 
 Pictures are WebP, or JPEG in a browser that cannot write WebP, such as Safari.
 
+The engine reads the file from a `Blob` a piece at a time, as it needs them, and keeps a few pieces of a megabyte.
+A large file is then not held a second time in the engine's memory. Bytes you pass are copied into a `Blob` of their
+own first, so yours stay yours.
+
 ### `handoverSource`
 
 It has two members of its own.

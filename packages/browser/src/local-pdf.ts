@@ -1,5 +1,5 @@
 import type { Box } from "pagemark-core";
-import { remote, transfer, webPort } from "pagemark-engine/remote";
+import { remote, webPort } from "pagemark-engine/remote";
 
 import type { LocalPageRead, WorkerEngine } from "./worker-engine.ts";
 
@@ -30,7 +30,11 @@ export type OpenLocalPdfOptions = {
  */
 const MAX_PICTURE_PIXELS = 10_000_000;
 
-export async function openLocalPdf(data: ArrayBuffer, options: OpenLocalPdfOptions): Promise<LocalPdf> {
+/**
+ * NOTE: the file is handed to the engine's thread as a Blob, which costs no copy, and the engine reads it from there a
+ * piece at a time, so the file never sits whole in the engine's memory as well as in the Blob.
+ */
+export async function openLocalPdf(file: Blob, options: OpenLocalPdfOptions): Promise<LocalPdf> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   const engine = remote<WorkerEngine>(webPort(worker));
 
@@ -46,7 +50,7 @@ export async function openLocalPdf(data: ArrayBuffer, options: OpenLocalPdfOptio
   };
 
   /** NOTE: a file that cannot be opened leaves no thread behind it. */
-  const pages = await engine.call.open(transfer(data, [data]), new URL(options.wasmUrl, window.location.href).href).catch((error: unknown) => {
+  const pages = await engine.call.open(file, new URL(options.wasmUrl, window.location.href).href).catch((error: unknown) => {
     worker.terminate();
     throw error;
   });

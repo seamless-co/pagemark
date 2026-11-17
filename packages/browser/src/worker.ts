@@ -2,6 +2,7 @@ import { openPdf } from "pagemark-engine";
 import { serve, webPort } from "pagemark-engine/remote";
 import { type OpenPdf, type PdfRaster, readLayerPage } from "pagemark-reader";
 
+import { blobPieces } from "./blob-pieces.ts";
 import { pictureWriter } from "./picture-format.ts";
 import type { WorkerEngine } from "./worker-engine.ts";
 
@@ -30,9 +31,9 @@ function round(value: number): number {
 }
 
 const engine: WorkerEngine = {
-  async open(data, wasmUrl) {
+  async open(file, wasmUrl) {
     const wasmBinary = await (await fetch(wasmUrl)).arrayBuffer();
-    pdf = await openPdf(new Uint8Array(data), { wasmBinary });
+    pdf = await openPdf(blobPieces(file), { wasmBinary });
     const pages = [];
     for (let index = 0; index < pdf.pageCount; index += 1) {
       const size = await pdf.pageSize(index);

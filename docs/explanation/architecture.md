@@ -113,8 +113,9 @@ time and its time limit, and the browser's dropping of a page nobody wants any m
 | On the server | `isolated-worker.ts`: open a file, then a page's size, its characters, its picture | `isolated.ts` |
 | In the browser | `worker.ts`: open a file, then a page's picture ready to show, and its words read and judged | `local-pdf.ts` |
 
-Memory that is large is handed over, not copied: the file's bytes going in, and on the server a page's pixels coming
-out.
+Memory that is large is handed over, not copied. In the browser the file goes in as a `Blob`, which the engine reads
+a piece at a time, so it never sits whole in the engine's memory. On the server the file's bytes go in, and a page's
+pixels come out.
 
 ## One package for other projects
 

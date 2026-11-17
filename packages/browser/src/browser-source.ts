@@ -63,10 +63,10 @@ export function sourceFrom(open: () => Promise<LocalPdf>, document: { id?: strin
   };
 }
 
-async function bytesOf(file: BrowserFile): Promise<ArrayBuffer> {
-  if (file instanceof Blob) return file.arrayBuffer();
-  /** CONSTRAINT: the bytes are handed over to the engine's own thread, which empties what is handed; a caller's own bytes are copied first, so theirs stay whole. */
-  return file instanceof ArrayBuffer ? file.slice(0) : (file.slice().buffer as ArrayBuffer);
+/** NOTE: bytes a caller holds become a Blob of their own, a copy, so the caller's stay theirs to change or let go. */
+function blobOf(file: BrowserFile): Blob {
+  if (file instanceof Blob) return file;
+  return new Blob([file as BlobPart]);
 }
 
 /**
@@ -77,5 +77,5 @@ async function bytesOf(file: BrowserFile): Promise<ArrayBuffer> {
 export function browserSource(file: BrowserFile | (() => BrowserFile | Promise<BrowserFile>), options: BrowserSourceOptions): DocumentSource {
   const named = typeof File !== "undefined" && file instanceof File ? { id: file.name, name: file.name } : {};
   const document = { ...named, ...(options.id === undefined ? {} : { id: options.id }), ...(options.name === undefined ? {} : { name: options.name }) };
-  return sourceFrom(async () => openLocalPdf(await bytesOf(typeof file === "function" ? await file() : file), options), document);
+  return sourceFrom(async () => openLocalPdf(blobOf(typeof file === "function" ? await file() : file), options), document);
 }
