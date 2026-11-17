@@ -27,6 +27,17 @@ names:
 node scripts/browser-check.ts "zoomed"
 ```
 
+The browser checks run in Chromium. To run them in Firefox, WebKit or Safari, set `PAGEMARK_BROWSER`:
+
+```sh
+PAGEMARK_BROWSER=firefox pnpm check:browser
+```
+
+Firefox and WebKit are Playwright's own builds. `safari` is the Safari installed on a Mac, driven through its own
+driver. Allow that once: run `sudo safaridriver --enable`. Then, in Safari, turn on Settings > Advanced > Show
+features for web developers, and Develop > Allow Remote Automation. Each check opens a Safari window of its own.
+A check that needs what a browser cannot give, such as touches outside Chromium, is told as skipped.
+
 ## Write a test first
 
 Write the test, watch it fail, then make it pass. Afterwards, break the code on purpose and check that the test

@@ -5,7 +5,7 @@ import type { Page } from "playwright";
 import { type Box, lineText, wordRangeText } from "../../packages/core/src/index.ts";
 import { turnedSize } from "../../packages/viewer/src/turn.ts";
 import type { ViewerRotation } from "../../packages/viewer/src/types.ts";
-import { assertMarkOnWords, boxOf, check, drag, open, panel, placeTurned, reading, selectedText, squash, waitForCount } from "./harness.ts";
+import { assertMarkOnWords, boxOf, check, drag, open, panel, placeTurned, reading, seenBoxOf, selectedText, squash, waitForCount } from "./harness.ts";
 
 const FIRST = '.pm-page[data-page="0"]';
 
@@ -27,7 +27,7 @@ check("turned a quarter at a time, pages keep their marks on their words and are
   await waitForCount(page, "1 of 3");
   await page.waitForTimeout(600);
   const upright = await boxOf(page.locator(FIRST));
-  const pane = await boxOf(page.locator(".pm-scroll"));
+  const pane = await seenBoxOf(page.locator(".pm-scroll"));
 
   for (const rotation of [90, 180, 270, 0] as const) {
     await turnRight(page, rotation);
@@ -80,7 +80,7 @@ check("on a page turned a quarter, a reader drags a box, selects text, and zooms
   for (let press = 0; press < 10; press += 1) await page.click('button[aria-label="Zoom in"]');
   await page.waitForSelector(".pm-tile", { timeout: 20_000 });
   await page.waitForTimeout(1500);
-  const pane = await boxOf(page.locator(".pm-scroll"));
+  const pane = await seenBoxOf(page.locator(".pm-scroll"));
   const covered = await page.evaluate(
     (points) => {
       const tiles = [...document.querySelectorAll(".pm-tile")].map((tile) => tile.getBoundingClientRect());
@@ -89,7 +89,7 @@ check("on a page turned a quarter, a reader drags a box, selects text, and zooms
     [0.25, 0.5, 0.75].flatMap((across) => [0.25, 0.5, 0.75].map((down) => ({ x: pane.x + pane.width * across, y: pane.y + pane.height * down }))),
   );
   assert.deepEqual(covered, covered.map(() => true), "zoomed all the way in, tiles lie over every part of the turned page that is in the pane");
-});
+}, { selectsByDragging: true });
 
 check("a turn fits the pages to the pane again, and keeps what was at the middle of the pane there", async (page) => {
   const id = await open(page, "newsletter-two-columns.pdf");
@@ -102,7 +102,7 @@ check("a turn fits the pages to the pane again, and keeps what was at the middle
   });
   const line = first.lines.findIndex((each) => central >= each.firstWord && central <= each.lastWord);
   assert.ok(central >= 0 && line >= 0, "the page has a word near its middle");
-  const pane = await boxOf(page.locator(".pm-scroll"));
+  const pane = await seenBoxOf(page.locator(".pm-scroll"));
   await turnRight(page, 90);
   const turned = await boxOf(page.locator(FIRST));
   assert.ok(Math.abs(turned.width - (pane.width - 48)) <= 2, `held to the width, a page turned on its side is as wide as the pane lets it be: ${turned.width} in ${pane.width}`);

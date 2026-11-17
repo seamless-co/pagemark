@@ -39,7 +39,7 @@ check("a reader selects text as on any web page, and copies exactly those words"
   await page.mouse.up();
   const upTo = squash(wordRangeText(first, startIndex, first.lines[4]?.lastWord ?? endIndex));
   assert.ok(held.length > 0 && upTo.startsWith(held), `dragged out into the margin, the selection stops at the words it passed: ${held.slice(-50)}`);
-});
+}, { selectsByDragging: true });
 
 check("the words a reader selects on a scan are shown beside the page, copied by its button, and put down by Escape", async (page) => {
   const id = await open(page, "agreement-scan.pdf");
@@ -74,7 +74,7 @@ check("the words a reader selects on a scan are shown beside the page, copied by
   await page.waitForTimeout(200);
   assert.ok((await selectedText(page)).length > 0, "words beside the pages are selected");
   assert.ok((await panel(page, "Selection")).includes("Select words on the page"), "words selected beside the pages are not shown as the page's");
-});
+}, { selectsByDragging: true });
 
 check("the text a reader selects sits on its words at any zoom, over the tiles", async (page) => {
   const id = await open(page, "agreement-digital.pdf");
@@ -108,7 +108,7 @@ check("the text a reader selects sits on its words at any zoom, over the tiles",
   assert.ok(a.x > pane.x && b.x + b.width < pane.x + pane.width, "the three words are inside the pane, so the drag stays on the page");
   await drag(page, { x: a.x + 1, y: a.y + a.height / 2 }, { x: b.x + b.width - 1, y: b.y + b.height / 2 });
   assert.equal(squash(await selectedText(page)), squash(wordRangeText(first, line.firstWord + 2, line.firstWord + 4)), "three words are selected while zoomed in");
-});
+}, { selectsByDragging: true });
 
 check("a selection over several pages copies the pages between, though they are no longer drawn", async (page) => {
   const id = await open(page, "agreement-long.pdf");
@@ -236,7 +236,7 @@ check("with Space held over the pages, a drag moves them and selects or presses 
   const away = await at();
   await page.keyboard.up("Space");
   assert.ok(away.top > away.height / 2, `with the pointer away from the pages, Space scrolls as soon as it is down: ${away.top}`);
-});
+}, { selectsByDragging: true });
 
 check("a viewer tells no press and no drag for a hand, and tells them again once Space is let go", async (page) => {
   await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true });

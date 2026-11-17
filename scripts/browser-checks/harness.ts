@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { type Browser, chromium, type Locator, type Page } from "playwright";
+import { type BrowserType, chromium, firefox, type Locator, type Page, webkit } from "playwright";
 
 import { type Box, findQuote, type Reading } from "../../packages/core/src/index.ts";
 import { turnedBox, turnedSize } from "../../packages/viewer/src/turn.ts";
 import type { ViewerRotation } from "../../packages/viewer/src/types.ts";
+import { NotInSafari, startSafari } from "./safari.ts";
 
 /**
  * NOTE: what the browser checks share: where the demo and the server are, the made-up files, how a check is added
@@ -15,6 +16,11 @@ import type { ViewerRotation } from "../../packages/viewer/src/types.ts";
 export const DEMO = process.env.PAGEMARK_DEMO ?? "http://localhost:5183";
 export const API = process.env.PAGEMARK_API ?? "http://localhost:8787";
 export const FIXTURES = path.resolve(import.meta.dirname, "../../fixtures/out");
+export const BROWSER = process.env.PAGEMARK_BROWSER ?? "chromium";
+const VIEWPORT = { width: 1440, height: 900 };
+const BLANK = `${DEMO}/@fs${path.resolve(import.meta.dirname, "blank.html")}`;
+
+const BROWSERS: Record<string, BrowserType> = { chromium, firefox, webkit };
 
 type Summary = { id: string; name: string; status: string };
 
@@ -47,6 +53,14 @@ export async function boxOf(locator: Locator): Promise<Box> {
   const bounds = await locator.boundingBox();
   assert.ok(bounds, "the element is on screen");
   return bounds;
+}
+
+/** NOTE: the part of a scrolling pane its content shows in, leaving out a scroll bar that takes room, as a Mac's does with a mouse attached. */
+export async function seenBoxOf(locator: Locator): Promise<Box> {
+  return locator.evaluate((pane) => {
+    const bounds = pane.getBoundingClientRect();
+    return { x: bounds.x + pane.clientLeft, y: bounds.y + pane.clientTop, width: pane.clientWidth, height: pane.clientHeight };
+  });
 }
 
 /** NOTE: read in one step, so a scroll or a zoom that is still settling cannot move one element between two readings. */
@@ -107,8 +121,11 @@ export async function drag(page: Page, from: { x: number; y: number }, to: { x: 
 }
 
 
-/** NOTE: what a check asks of the device it runs on: a touch screen, or a reader who has asked for less motion. */
-type Device = { hasTouch?: boolean; reducedMotion?: "reduce" };
+/**
+ * NOTE: what a check asks of the device it runs on: a touch screen, a reader who has asked for less motion, or a
+ * mouse that selects text by dragging, which Safari's driver cannot do.
+ */
+type Device = { hasTouch?: boolean; reducedMotion?: "reduce"; selectsByDragging?: boolean };
 
 type Check = { name: string; run: (page: Page) => Promise<void>; device: Device };
 
@@ -122,40 +139,92 @@ export function check(name: string, run: (page: Page) => Promise<void>, device: 
   checks.push({ name, run, device });
 }
 
+/** NOTE: a window a check runs in, and the errors its page reported. */
+type CheckWindow = { page: Page; problems: () => Promise<string[]>; close: () => Promise<void> };
+type Runner = { version: string; open: (device: Device) => Promise<CheckWindow>; close: () => Promise<void> };
+
+async function playwrightRunner(): Promise<Runner> {
+  const browserType = BROWSERS[BROWSER];
+  assert.ok(browserType, `PAGEMARK_BROWSER is chromium, firefox, webkit or safari, not ${BROWSER}`);
+  const browser = await browserType.launch(BROWSER === "chromium" ? { channel: "chromium" } : {});
+  return {
+    version: browser.version(),
+    async open({ selectsByDragging: _, ...device }) {
+      const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, ...device });
+      const page = await context.newPage();
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(String(error)));
+      page.on("console", (message) => {
+        if (message.type() === "error" && !message.text().includes("favicon")) problems.push(message.text());
+      });
+      return { page, problems: async () => problems, close: () => context.close() };
+    },
+    close: () => browser.close(),
+  };
+}
+
+async function safariRunner(): Promise<Runner> {
+  const safari = await startSafari(BLANK, VIEWPORT);
+  return {
+    version: safari.version,
+    async open() {
+      const page = await safari.open();
+      return { page: page as unknown as Page, problems: () => page.problems(), close: () => page.close() };
+    },
+    close: () => safari.close(),
+  };
+}
+
+/** NOTE: why a check cannot run in this browser, or null when it can. */
+function cannotRun({ device }: Check): string | null {
+  if (device.hasTouch && BROWSER !== "chromium") return "the checks send touches through Chromium's own protocol";
+  if (device.reducedMotion && BROWSER === "safari") return "Safari's driver cannot ask for less motion";
+  if (device.selectsByDragging && BROWSER === "safari") return "Safari's driver cannot select text by dragging";
+  return null;
+}
+
+type Outcome = "passed" | "failed" | "skipped";
+
 /** NOTE: each check has a window of its own, and fails if its page reported an error, whatever else it asserted. */
-async function passes(browser: Browser, { name, run, device }: Check): Promise<boolean> {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, ...device });
-  const page = await context.newPage();
-  const problems: string[] = [];
-  page.on("pageerror", (error) => problems.push(String(error)));
-  page.on("console", (message) => {
-    if (message.type() === "error" && !message.text().includes("favicon")) problems.push(message.text());
-  });
+async function outcomeOf(runner: Runner, check: Check): Promise<Outcome> {
+  const reason = cannotRun(check);
+  if (reason) {
+    console.log(`– ${check.name}\n    not in ${BROWSER}: ${reason}`);
+    return "skipped";
+  }
+  let opened: CheckWindow | undefined;
   try {
-    await run(page);
-    assert.deepEqual(problems.filter((text) => !text.includes("404")), [], "the page reported no errors");
-    console.log(`✔ ${name}`);
-    return true;
+    opened = await runner.open(check.device);
+    await check.run(opened.page);
+    assert.deepEqual((await opened.problems()).filter((text) => !text.includes("404")), [], "the page reported no errors");
+    console.log(`✔ ${check.name}`);
+    return "passed";
   } catch (error) {
-    console.log(`✖ ${name}\n    ${error instanceof Error ? error.message.split("\n").slice(0, 6).join("\n    ") : String(error)}`);
-    return false;
+    if (error instanceof NotInSafari) {
+      console.log(`– ${check.name}\n    not in safari: ${error.message}`);
+      return "skipped";
+    }
+    console.log(`✖ ${check.name}\n    ${error instanceof Error ? error.message.split("\n").slice(0, 6).join("\n    ") : String(error)}`);
+    return "failed";
   } finally {
-    await context.close();
+    await opened?.close();
   }
 }
 
 /** NOTE: runs the checks whose names hold `only`, or every check when it is left out, and gives how many failed. */
 export async function runChecks(only?: string): Promise<number> {
   for (const [name, id] of await ensureFixtures()) ids.set(name, id);
-  const browser = await chromium.launch({ channel: "chromium" });
-  let failed = 0;
+  const runner = BROWSER === "safari" ? await safariRunner() : await playwrightRunner();
+  console.log(`in ${BROWSER} ${runner.version}\n`);
+  const counts: Record<Outcome, number> = { passed: 0, failed: 0, skipped: 0 };
   for (const each of checks) {
     if (only && !each.name.includes(only)) continue;
-    if (!(await passes(browser, each))) failed += 1;
+    counts[await outcomeOf(runner, each)] += 1;
   }
-  await browser.close();
-  console.log(failed === 0 ? "\nall browser checks passed" : `\n${failed} browser check(s) failed`);
-  return failed;
+  await runner.close();
+  const skipped = counts.skipped > 0 ? `, ${counts.skipped} skipped in ${BROWSER}` : "";
+  console.log(counts.failed === 0 ? `\nall browser checks passed${skipped}` : `\n${counts.failed} browser check(s) failed${skipped}`);
+  return counts.failed;
 }
 
 export async function open(page: Page, name: string, draw = "server"): Promise<string> {
@@ -225,14 +294,12 @@ export const DOCUMENT_SOURCE = `/@fs${path.resolve(import.meta.dirname, "../../p
 export const BEHAVIOURS_SOURCE = `/@fs${path.resolve(import.meta.dirname, "../../packages/behaviours/src/index.ts")}`;
 /** NOTE: as text, so the page loads none of the demo server's live reloading, which a page it did not serve may not reach. */
 export const VIEWER_STYLES = `/@fs${path.resolve(import.meta.dirname, "../../packages/viewer/src/viewer.css")}?inline`;
-const BLANK = `${DEMO}/bare-check.html`;
 
 /**
  * NOTE: a blank page at the demo's own address, where a check builds pagemark's parts by hand from their source: for
  * what the demo cannot show, as a viewer made in a pane that is not laid out yet.
  */
 export async function openBlank(page: Page): Promise<void> {
-  await page.route(BLANK, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset=utf-8></head><body style=margin:0></body></html>" }));
   await page.goto(BLANK);
 }
 

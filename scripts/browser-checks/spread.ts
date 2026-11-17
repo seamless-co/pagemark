@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
 import { lineText } from "../../packages/core/src/index.ts";
-import { assertMarkOnWords, boxesOf, boxOf, check, onScreen, open, panel, reading, squash } from "./harness.ts";
+import { assertMarkOnWords, boxesOf, boxOf, check, onScreen, open, panel, reading, seenBoxOf, squash } from "./harness.ts";
 
 const PAGE = (index: number) => `.pm-page[data-page="${index}"]`;
 /** NOTE: the space the viewer leaves between two pages, and around them all. */
@@ -23,7 +23,7 @@ check("two pages to a row stand as an open book, fitted to the pane, and each is
   /** NOTE: the page's first line is its number, so the line under it is the first of its words. */
   const line = second?.lines[1];
   assert.ok(second && line);
-  const pane = await boxOf(page.locator(".pm-scroll"));
+  const pane = await seenBoxOf(page.locator(".pm-scroll"));
 
   await twoPages(page, "double");
   const [left, right, last] = await boxesOf(page, [PAGE(0), PAGE(1), PAGE(2)]);
@@ -71,7 +71,7 @@ check("two to a row, pages of two shapes meet in the middle of their row, and th
   const [first, last] = [read.pages[0], read.pages[5]];
   const [line, lastLine] = [first?.lines[0], last?.lines[0]];
   assert.ok(first && last && line && lastLine);
-  const pane = await boxOf(page.locator(".pm-scroll"));
+  const pane = await seenBoxOf(page.locator(".pm-scroll"));
   const readout = () => page.locator(".readout").first().innerText().then(squash);
 
   await page.click(".thumbs li:nth-child(2) button");

@@ -102,7 +102,7 @@ check("in a frame of its own, a reader selects and copies text, follows a link t
   const zoom = (await boxOf(page.locator(FRAME_PAGE(1)))).width / second.width;
   await page.mouse.wheel(0, (below.box.y + below.box.height / 2 - (word.box.y + word.box.height / 2)) * zoom);
   await page.waitForFunction((text) => document.querySelector("#line")?.textContent === text, lineText(second, word.line + 1), { timeout: 10_000 });
-});
+}, { selectsByDragging: true });
 
 check("let go of, the parts leave a frame's own elements as the frame made them", async (page) => {
   await openFrame(page, "handbook-links.pdf");
