@@ -255,6 +255,10 @@ Refer to [Behaviours and hooks](behaviours-and-hooks.md#functions-that-stand-alo
 | `over`, the default | Covers the box and scales with the page |
 | `above`, `below`, `left`, `right` | Sits beside the box at its own size, `gap` pixels away. It flips to the other side when its own side would leave the pane. |
 
+An element placed `over` a box carries the class `pm-attached`, and one beside a box `pm-float`. Both take the
+pointer, so an element over a whole page stops a drag from selecting the words under it. Give it
+`pointer-events: none`, with `auto` again on what inside it should take a press.
+
 ## Parts
 
 `createViewer` is made of six parts, and each is exported for a frame of your own. A part is made over a
