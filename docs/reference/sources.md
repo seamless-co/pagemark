@@ -31,6 +31,8 @@ The file is opened when the source is first asked for anything, and once. A file
 password, rejects every call with the reason. A page with no usable text layer has no words, and its `unread` says
 why, because a browser has no OCR.
 
+Pictures are WebP, or JPEG in a browser that cannot write WebP, such as Safari.
+
 ### `handoverSource`
 
 It has two members of its own.

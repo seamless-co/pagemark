@@ -2,6 +2,7 @@ import { openPdf } from "pagemark-engine";
 import { serve, webPort } from "pagemark-engine/remote";
 import { type OpenPdf, readLayerPage } from "pagemark-reader";
 
+import { pictureWriter } from "./picture-format.ts";
 import type { WorkerEngine } from "./worker-engine.ts";
 
 /**
@@ -9,6 +10,8 @@ import type { WorkerEngine } from "./worker-engine.ts";
  * responsive while a page is drawn.
  */
 let pdf: OpenPdf | null = null;
+
+const writePicture = pictureWriter();
 
 const opened = (): OpenPdf => {
   if (!pdf) throw new Error("No document is open.");
@@ -36,7 +39,7 @@ const engine: WorkerEngine = {
     const canvas = new OffscreenCanvas(raster.width, raster.height);
     const pixels = new ImageData(new Uint8ClampedArray(raster.rgba.buffer as ArrayBuffer, raster.rgba.byteOffset, raster.rgba.byteLength), raster.width, raster.height);
     canvas.getContext("2d")?.putImageData(pixels, 0, 0);
-    return canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
+    return writePicture(canvas);
   },
 
   async read(page) {
