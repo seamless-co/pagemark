@@ -3,7 +3,6 @@ import { serve, webPort } from "pagemark-engine/remote";
 import { type OpenPdf, type PdfRaster, readLayerPage } from "pagemark-reader";
 
 import { blobPieces } from "./blob-pieces.ts";
-import { pictureWriter } from "./picture-format.ts";
 import type { WorkerEngine } from "./worker-engine.ts";
 
 /**
@@ -11,8 +10,6 @@ import type { WorkerEngine } from "./worker-engine.ts";
  * responsive while a page is drawn.
  */
 let pdf: OpenPdf | null = null;
-
-const writePicture = pictureWriter();
 
 const opened = (): OpenPdf => {
   if (!pdf) throw new Error("No document is open.");
@@ -49,7 +46,8 @@ const engine: WorkerEngine = {
      * worker to collect: a busy worker puts that off, and a reader zooming or scrolling would leave dozens waiting.
      */
     const canvas = drawn.withDrawnPage ? drawn.withDrawnPage(page, scale, part, paint) : paint(await drawn.drawPage(page, scale, part));
-    return writePicture(canvas);
+    /** NOTE: a browser that cannot write WebP, as Safari, writes PNG, which for a page of text is smaller than JPEG and loses nothing. */
+    return canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
   },
 
   async read(page) {
