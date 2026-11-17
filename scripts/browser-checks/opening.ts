@@ -16,21 +16,27 @@ type Pane = { width: number; height: number; isShown: boolean };
  * NOTE: `options` are the viewer's own. `sendTo` is a page it is sent to, and `reveal` a place it is asked to bring
  * into view, in the same moment it is made, before it has drawn.
  */
-type Opening = { options?: Record<string, unknown>; sendTo?: number; reveal?: { page: number; rect: { x: number; y: number; width: number; height: number } } };
+type Opening = {
+  options?: Record<string, unknown>;
+  sendTo?: number;
+  reveal?: { page: number; rect: { x: number; y: number; width: number; height: number } };
+  /** NOTE: pages whose pictures fail to load until `window.opening.failing` no longer holds them. */
+  failing?: number[];
+};
 
 /**
  * NOTE: a viewer built by hand over the server's pictures, on a blank page at the demo's own address, so a check can
  * make it in a pane that is not laid out yet, or ask things of it before it has drawn, as an application's dialog does.
  * The viewer, its pane and every page it told of are left on `window` as `opening`.
  */
-async function openBare(page: Page, name: string, pane: Pane, { options = {}, sendTo, reveal }: Opening = {}): Promise<void> {
+async function openBare(page: Page, name: string, pane: Pane, { options = {}, sendTo, reveal, failing = [] }: Opening = {}): Promise<void> {
   const id = ids.get(name);
   assert.ok(id, `${name} is uploaded`);
   const pages = (await reading(id)).pages.map(({ width, height }) => ({ width, height }));
   await page.route(BLANK, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset=utf-8></head><body style=margin:0></body></html>" }));
   await page.goto(BLANK);
   await page.evaluate(
-    async ({ source, styles, id, pages, pane, options, sendTo, reveal }) => {
+    async ({ source, styles, id, pages, pane, options, sendTo, reveal, failing }) => {
       const { createViewer } = await import(source);
       const sheet = document.createElement("style");
       sheet.textContent = (await import(styles)).default;
@@ -38,14 +44,19 @@ async function openBare(page: Page, name: string, pane: Pane, { options = {}, se
       const container = document.createElement("div");
       container.style.cssText = `position: fixed; left: 0; top: 0; width: ${pane.width}px; height: ${pane.height}px; display: ${pane.isShown ? "block" : "none"}`;
       document.body.append(container);
-      const viewer = createViewer(container, { pages, imageUrl: (index: number, scale: number) => `/api/documents/${id}/pages/${index}/image?scale=${scale}`, ...options });
+      const broken = { failing };
+      const imageUrl = (index: number, scale: number) =>
+        broken.failing.includes(index) ? Promise.reject(new Error("The page could not be drawn.")) : `/api/documents/${id}/pages/${index}/image?scale=${scale}`;
+      const viewer = createViewer(container, { pages, imageUrl, ...options });
       const told: number[] = [];
+      const failures: number[][] = [];
       viewer.on("pageInView", (index: number) => told.push(index));
+      viewer.on("failures", (pages: number[]) => failures.push([...pages]));
       if (sendTo !== undefined) viewer.goToPage(sendTo);
       if (reveal) viewer.revealRect(reveal.page, reveal.rect);
-      Object.assign(window, { opening: { viewer, container, told } });
+      Object.assign(window, { opening: { viewer, container, told, failures, broken } });
     },
-    { source: VIEWER_SOURCE, styles: VIEWER_STYLES, id, pages, pane, options, sendTo, reveal },
+    { source: VIEWER_SOURCE, styles: VIEWER_STYLES, id, pages, pane, options, sendTo, reveal, failing },
   );
 }
 
@@ -137,4 +148,29 @@ check("a jump far down the document lands at once, and one to the next page glid
   assert.ok(jumped.near.wanted - jumped.near.at > 200, `one page on, it is still on its way: ${JSON.stringify(jumped.near)}`);
   await page.waitForTimeout(1200);
   assert.equal((await state(page, 60)).pageInView, 60, "and it arrives");
+});
+
+check("a page whose picture cannot be had is told of and marked, and a retry draws it once it can be", async (page) => {
+  await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { failing: [0] });
+  await page.waitForTimeout(1500);
+  const failed = await page.evaluate(() => {
+    const { viewer, container, failures } = (window as unknown as { opening: { viewer: { failedPages: number[] }; container: HTMLElement; failures: number[][] } }).opening;
+    return { failedPages: [...viewer.failedPages], failures: [...failures], marked: [...container.querySelectorAll("[data-failed]")].map((node) => node.closest(".pm-page")?.getAttribute("data-page")), drawn: container.querySelectorAll('.pm-page[data-page="1"] .pm-image[data-scale]').length };
+  });
+  assert.deepEqual(failed.failedPages, [0], "the first page is the one that failed");
+  assert.deepEqual(failed.failures, [[0]], "and it was told of once");
+  assert.deepEqual(failed.marked, ["0"], "its element says so, for a stylesheet");
+  assert.equal(failed.drawn, 1, "the page after it was drawn as usual");
+
+  await page.evaluate(() => {
+    const { viewer, broken } = (window as unknown as { opening: { viewer: { retry: () => void }; broken: { failing: number[] } } }).opening;
+    broken.failing = [];
+    viewer.retry();
+  });
+  await page.waitForSelector('.pm-page[data-page="0"] .pm-image[data-scale]', { timeout: 10_000 });
+  const retried = await page.evaluate(() => {
+    const { viewer, container, failures } = (window as unknown as { opening: { viewer: { failedPages: number[] }; container: HTMLElement; failures: number[][] } }).opening;
+    return { failedPages: [...viewer.failedPages], failures: [...failures], marked: container.querySelectorAll("[data-failed]").length };
+  });
+  assert.deepEqual(retried, { failedPages: [], failures: [[0], []], marked: 0 }, "drawn after the retry, it is no longer failed, and that is told too");
 });

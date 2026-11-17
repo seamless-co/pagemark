@@ -128,6 +128,7 @@ The viewer reports what the reader does in page units, so your code never conver
 | `onZoom`, `onPageInView` | The zoom, or the page in view | Update a toolbar |
 | `onView` | How the pages moved: `{ zoom, x, y, byReader }` | Place drawings of your own with `toScreen` |
 | `onIdle` | Nothing | Start your own downloads once the pages on screen are sharp |
+| `onFailures` | Every page that could not be drawn | Show a message and a retry over those pages |
 
 ## Add a bar of your own
 

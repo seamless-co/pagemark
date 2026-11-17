@@ -37,12 +37,21 @@ type Picture = {
  * NOTE: owns which picture each page shows: a small one at once, a sharp one for pages on screen and then their
  * neighbours, tiles over the part on screen once a whole picture cannot be sharp enough, and none for pages far away.
  * It asks the caller's `imageUrl` and `tileUrl` for every picture and never draws one itself.
+ * NOTE: a page left with no picture after its tries failed is a failed page: its element carries `data-failed`, and
+ * it stays so until a retry, a picture that does arrive, or the page going far from view and coming back.
  */
-export type Pictures = Part;
+export type Pictures = Part & {
+  /** NOTE: the failed pages, counted from 0, in page order. */
+  readonly failedPages: ReadonlyArray<number>;
+  /** NOTE: tries a failed page again, or every failed page when none is named. */
+  retry(page?: number): void;
+};
 
 export type PictureOptions = Pick<ViewerOptions, "imageUrl" | "tileUrl" | "releaseImage" | "scales"> & {
   /** NOTE: called each time every page on screen has become as sharp as it needs to be. */
   onIdle?: () => void;
+  /** NOTE: called with every failed page each time a page fails or stops being failed. */
+  onFailures?: (pages: ReadonlyArray<number>) => void;
 };
 
 export function createPictures(view: View, options: PictureOptions): Pictures {
@@ -62,6 +71,30 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
   const near = new Set<number>();
   const visible = new Set<number>();
   const kept = new Set<number>();
+  const failed = new Set<number>();
+  let failedPages: ReadonlyArray<number> = [];
+
+  const tellFailures = () => {
+    failedPages = [...failed].sort((first, second) => first - second);
+    options.onFailures?.(failedPages);
+  };
+
+  /** NOTE: a page is failed once it has nothing to show and no try is left. */
+  const judge = (index: number) => {
+    const picture = pictures[index];
+    const page = view.pages[index];
+    if (!picture || !page) return;
+    const isFailed = picture.loadedScale === 0 && picture.failures >= MAX_LOAD_FAILURES;
+    if (isFailed === failed.has(index)) return;
+    if (isFailed) {
+      failed.add(index);
+      page.node.dataset.failed = "";
+    } else {
+      failed.delete(index);
+      delete page.node.dataset.failed;
+    }
+    tellFailures();
+  };
   let sharpenTimer: ReturnType<typeof setTimeout> | undefined;
   let sharpLoads = 0;
   let isBusy = true;
@@ -101,7 +134,7 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     return { image, url };
   };
 
-  const show = (picture: Picture, fetched: Fetched, scale: number) => {
+  const show = (index: number, picture: Picture, fetched: Fetched, scale: number) => {
     fetched.image.className = "pm-image";
     fetched.image.alt = picture.image.alt;
     fetched.image.draggable = false;
@@ -111,6 +144,7 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     if (picture.url !== null) options.releaseImage?.(picture.url);
     picture.url = fetched.url;
     picture.loadedScale = scale;
+    judge(index);
   };
 
   /** NOTE: a small image shown at once, so a page is never blank while its sharp image travels. */
@@ -119,12 +153,17 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     const scale = scales[0];
     if (!picture || scale === undefined || picture.loadedScale > 0 || picture.hasAskedPreview) return;
     picture.hasAskedPreview = true;
-    fetchImage(index, scale, picture.loads.signal).then(
+    const loads = picture.loads;
+    fetchImage(index, scale, loads.signal).then(
       (fetched) => {
-        if (picture.loadedScale === 0 && isHeld(index)) show(picture, fetched, scale);
+        if (picture.loadedScale === 0 && isHeld(index)) show(index, picture, fetched, scale);
         else options.releaseImage?.(fetched.url);
       },
-      () => undefined,
+      () => {
+        if (loads.signal.aborted) return;
+        picture.failures += 1;
+        judge(index);
+      },
     );
   };
 
@@ -179,7 +218,7 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
       picture.sharpLoad = load;
       fetchImage(index, scale, load.signal).then(
         (fetched) => {
-          if (isHeld(index) && picture.loadedScale < scale) show(picture, fetched, scale);
+          if (isHeld(index) && picture.loadedScale < scale) show(index, picture, fetched, scale);
           else options.releaseImage?.(fetched.url);
           sharpLoads -= 1;
           sharpen();
@@ -188,6 +227,7 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
           if (picture.sharpLoad === load) picture.requestedScale = picture.loadedScale;
           if (!load.signal.aborted) picture.failures += 1;
           sharpLoads -= 1;
+          judge(index);
           sharpen();
         },
       );
@@ -210,6 +250,8 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     picture.loadedScale = 0;
     picture.requestedScale = 0;
     picture.hasAskedPreview = false;
+    picture.failures = 0;
+    judge(index);
   };
 
   const watch = (pages: Set<number>, rootMargin: string, onLeave?: (index: number) => void) => {
@@ -242,6 +284,22 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
   });
 
   return {
+    get failedPages() {
+      return failedPages;
+    },
+
+    retry(page) {
+      for (const index of page === undefined ? [...failed] : [page]) {
+        const picture = pictures[index];
+        if (!picture || !failed.has(index)) continue;
+        picture.failures = 0;
+        picture.hasAskedPreview = false;
+        picture.requestedScale = picture.loadedScale;
+        judge(index);
+      }
+      sharpen();
+    },
+
     destroy() {
       unwatch();
       clearTimeout(sharpenTimer);

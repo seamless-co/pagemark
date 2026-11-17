@@ -128,6 +128,8 @@ export type ViewerEvents = {
   view: [move: ViewMove];
   /** NOTE: each time every page on screen has become as sharp as it needs to be, a good moment for a caller to start its own background downloads. */
   idle: [];
+  /** NOTE: every page left with no picture after its tries failed, each time one fails or stops being failed. */
+  failures: [pages: ReadonlyArray<number>];
 };
 
 export type Viewer = {
@@ -139,6 +141,10 @@ export type Viewer = {
   /** NOTE: the page at the middle of the pane, counted from 0. */
   readonly pageInView: number;
   readonly pageCount: number;
+  /** NOTE: the pages left with no picture after their tries failed, counted from 0. Each page's element carries `data-failed` too. */
+  readonly failedPages: ReadonlyArray<number>;
+  /** NOTE: tries a failed page again, or every failed page when none is named. */
+  retry(page?: number): void;
   /**
    * NOTE: what the zoom is held to while the pane changes size, or null after a zoom the reader chose. A viewer
    * starts held to the width. It changes only as the viewer zooms, so a listener to `zoom` hears of every change.

@@ -83,6 +83,7 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
     created.on("drag", (drag) => handlers.current.onDrag?.(drag));
     created.on("view", (move) => handlers.current.onView?.(move));
     created.on("idle", () => handlers.current.onIdle?.());
+    created.on("failures", (pages) => handlers.current.onFailures?.(pages));
     /** NOTE: an event tells of a change, so where the viewer starts is told to these two props here. */
     handlers.current.onZoom?.(created.zoom);
     handlers.current.onPageInView?.(created.pageInView);

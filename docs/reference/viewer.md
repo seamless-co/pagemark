@@ -46,6 +46,7 @@ stop();
 | `drag` | `drag` | As a drag starts, moves and ends |
 | `view` | `move` | After each zoom, scroll and resize |
 | `idle` | Nothing | Each time every page on screen has become as sharp as it needs to be |
+| `failures` | `pages` | Each time a page is left with no picture after its tries failed, or stops being so. `pages` is every such page. |
 
 An event tells of a change. Read where the viewer starts from `viewer.zoom` and `viewer.pageInView`.
 
@@ -62,6 +63,8 @@ the viewer made itself, such as bringing a mark into view.
 | `minZoom`, `maxZoom` | Read how far out and how far in the viewer zooms. A zoom asked past either stops there. |
 | `pageInView` | Reads the page at the middle of the pane, from 0, or `-1` while the pane has no size |
 | `pageCount` | Reads how many pages there are |
+| `failedPages` | Reads the pages left with no picture after their tries failed, from 0 |
+| `retry(page)` | Tries a failed page again, or every failed page when `page` is left out |
 | `pane` | The element that scrolls the pages and takes the keyboard, to name, describe or listen on |
 | `fit` | Reads what the zoom is held to: `"width"`, `"page"`, or `null` after a zoom the reader chose |
 | `rotation` | Reads how far every page is shown turned, clockwise: `0`, `90`, `180` or `270` |
@@ -108,6 +111,15 @@ whole pair, and `pageInView` is the left page of the pair at the middle of the p
 
 In React, [`useViewerControls`](behaviours-and-hooks.md#viewer-controls) gives a bar of your own these readings and
 calls as one object.
+
+### A page that cannot be drawn
+
+A page whose picture fails is tried again once. When it is still left with nothing to show, it is a failed page:
+its element carries `data-failed`, `failedPages` holds it, and `failures` is told. It stays failed until `retry()`
+draws it, or until the page goes far from view and comes back, which tries it again.
+
+To show a message and a button over a failed page, follow `failures` and [attach](#attachments) your own element
+over each page in the list. Call `retry()` from the button.
 
 ## Marks and styles
 
@@ -248,7 +260,7 @@ Refer to [Behaviours and hooks](behaviours-and-hooks.md#functions-that-stand-alo
 
 | Part | Made by | Gives |
 |---|---|---|
-| Pictures | `createPictures(view, { imageUrl, tileUrl, releaseImage, scales, onIdle })` | Nothing to call. It fills the pages near the pane, and sharpens the ones on screen. |
+| Pictures | `createPictures(view, { imageUrl, tileUrl, releaseImage, scales, onIdle, onFailures })` | `failedPages` and `retry(page)`. It fills the pages near the pane, sharpens the ones on screen, and tells `onFailures(pages)` of [pages that cannot be drawn](#a-page-that-cannot-be-drawn). |
 | Text | `createText(view)` | `setText(lines)` |
 | Links | `createLinks(view)` | `setLinks(links)` |
 | Marks | `createMarks(view, { onPress })` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `marksAt(point)`. `onPress(point, marks)` reports a mark pressed with the keyboard. |
@@ -311,7 +323,7 @@ The view reads the zoom from the size of the page elements, so you never tell it
 
 The React component takes an open document, or the options above as props. It takes a prop for each
 [event](#events), named `on` and the event: `onZoom`, `onPageInView`, `onPointer`, `onPointerMarks`, `onPress`,
-`onDrag`, `onView` and `onIdle`. `onZoom` and `onPageInView` are also called once when the viewer is built, with
+`onDrag`, `onView`, `onIdle` and `onFailures`. `onZoom` and `onPageInView` are also called once when the viewer is built, with
 where it starts. It takes these as well:
 
 | Prop | Type | Meaning |

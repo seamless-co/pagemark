@@ -39,7 +39,7 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     if (reason === "zoom") events.emit("zoom", view.zoom);
     events.emit("view", { zoom: view.zoom, ...shift });
   });
-  const pictures = createPictures(view, { ...options, onIdle: () => events.emit("idle") });
+  const pictures = createPictures(view, { ...options, onIdle: () => events.emit("idle"), onFailures: (pages) => events.emit("failures", pages) });
   view.reportPageInView();
 
   return {
@@ -50,6 +50,10 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
       return view.pageInView;
     },
     pageCount: options.pages.length,
+    get failedPages() {
+      return pictures.failedPages;
+    },
+    retry: pictures.retry,
     minZoom: MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     pane: view.pane,
