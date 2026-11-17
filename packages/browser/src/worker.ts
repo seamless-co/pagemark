@@ -1,6 +1,6 @@
 import { openPdf } from "pagemark-engine";
 import { serve, webPort } from "pagemark-engine/remote";
-import { type OpenPdf, readLayerPage } from "pagemark-reader";
+import { type OpenPdf, type PdfRaster, readLayerPage } from "pagemark-reader";
 
 import { pictureWriter } from "./picture-format.ts";
 import type { WorkerEngine } from "./worker-engine.ts";
@@ -17,6 +17,13 @@ const opened = (): OpenPdf => {
   if (!pdf) throw new Error("No document is open.");
   return pdf;
 };
+
+function paint(raster: PdfRaster): OffscreenCanvas {
+  const canvas = new OffscreenCanvas(raster.width, raster.height);
+  const pixels = new ImageData(new Uint8ClampedArray(raster.rgba.buffer as ArrayBuffer, raster.rgba.byteOffset, raster.rgba.byteLength), raster.width, raster.height);
+  canvas.getContext("2d")?.putImageData(pixels, 0, 0);
+  return canvas;
+}
 
 function round(value: number): number {
   return Math.round(value * 100) / 100;
@@ -35,10 +42,12 @@ const engine: WorkerEngine = {
   },
 
   async draw(page, scale, part) {
-    const raster = await opened().drawPage(page, scale, part);
-    const canvas = new OffscreenCanvas(raster.width, raster.height);
-    const pixels = new ImageData(new Uint8ClampedArray(raster.rgba.buffer as ArrayBuffer, raster.rgba.byteOffset, raster.rgba.byteLength), raster.width, raster.height);
-    canvas.getContext("2d")?.putImageData(pixels, 0, 0);
+    const drawn = opened();
+    /**
+     * NOTE: painted from the engine's own memory where it lends the page, so no copy of its pixels is left for the
+     * worker to collect: a busy worker puts that off, and a reader zooming or scrolling would leave dozens waiting.
+     */
+    const canvas = drawn.withDrawnPage ? drawn.withDrawnPage(page, scale, part, paint) : paint(await drawn.drawPage(page, scale, part));
     return writePicture(canvas);
   },
 

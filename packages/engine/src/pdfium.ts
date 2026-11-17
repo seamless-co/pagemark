@@ -1,5 +1,5 @@
 import { PDFiumModule } from "@hyzyla/pdfium";
-import type { OpenPdf, PdfChar, PdfLink } from "pagemark-reader";
+import type { OpenPdf, PagePart, PdfChar, PdfLink, PdfRaster } from "pagemark-reader";
 
 type Raw = {
   HEAPU8: Uint8Array;
@@ -143,6 +143,41 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
     return page >= 0 ? { page } : {};
   };
 
+  /** NOTE: draws a page or a part of it and hands the picture to `use` where PDFium drew it, freeing it afterwards. */
+  function lend<T>(index: number, scale: number, part: PagePart | undefined, use: (raster: PdfRaster) => T): T {
+    return withPage(index, (page) => {
+      const size = sizeOf(page);
+      const pageWidth = Math.max(1, Math.ceil(size.width * scale));
+      const pageHeight = Math.max(1, Math.ceil(size.height * scale));
+      const left = part ? Math.round(part.x * scale) : 0;
+      const top = part ? Math.round(part.y * scale) : 0;
+      const width = part ? Math.max(1, Math.round(part.width * scale)) : pageWidth;
+      const height = part ? Math.max(1, Math.round(part.height * scale)) : pageHeight;
+      const bitmap = raw._FPDFBitmap_CreateEx(width, height, FPDFBITMAP_BGRA, 0, 0);
+      if (!bitmap) throw new Error(`PDFium could not allocate a ${width}x${height} page image.`);
+      try {
+        raw._FPDFBitmap_FillRect(bitmap, 0, 0, width, height, OPAQUE_WHITE);
+        raw._FPDF_RenderPageBitmap(bitmap, page, -left, -top, pageWidth, pageHeight, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+        const buffer = raw._FPDFBitmap_GetBuffer(bitmap);
+        const stride = raw._FPDFBitmap_GetStride(bitmap);
+        return use({ rgba: rowsOf(buffer, stride, width, height), width, height });
+      } finally {
+        raw._FPDFBitmap_Destroy(bitmap);
+      }
+    });
+  }
+
+  /** NOTE: the picture's rows end to end: where PDFium drew them, when nothing lies between, and gathered otherwise. */
+  function rowsOf(buffer: number, stride: number, width: number, height: number): Uint8Array {
+    if (stride === width * 4) return raw.HEAPU8.subarray(buffer, buffer + stride * height);
+    const rgba = new Uint8Array(width * height * 4);
+    for (let row = 0; row < height; row += 1) {
+      const from = buffer + row * stride;
+      rgba.set(raw.HEAPU8.subarray(from, from + width * 4), row * width * 4);
+    }
+    return rgba;
+  }
+
   return {
     pageCount: raw._FPDF_GetPageCount(document),
 
@@ -207,32 +242,9 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
         return { width, height, chars, links };
       }),
 
-    drawPage: (index, scale, part) =>
-      withPage(index, (page) => {
-        const size = sizeOf(page);
-        const pageWidth = Math.max(1, Math.ceil(size.width * scale));
-        const pageHeight = Math.max(1, Math.ceil(size.height * scale));
-        const left = part ? Math.round(part.x * scale) : 0;
-        const top = part ? Math.round(part.y * scale) : 0;
-        const width = part ? Math.max(1, Math.round(part.width * scale)) : pageWidth;
-        const height = part ? Math.max(1, Math.round(part.height * scale)) : pageHeight;
-        const bitmap = raw._FPDFBitmap_CreateEx(width, height, FPDFBITMAP_BGRA, 0, 0);
-        if (!bitmap) throw new Error(`PDFium could not allocate a ${width}x${height} page image.`);
-        try {
-          raw._FPDFBitmap_FillRect(bitmap, 0, 0, width, height, OPAQUE_WHITE);
-          raw._FPDF_RenderPageBitmap(bitmap, page, -left, -top, pageWidth, pageHeight, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
-          const buffer = raw._FPDFBitmap_GetBuffer(bitmap);
-          const stride = raw._FPDFBitmap_GetStride(bitmap);
-          const rgba = new Uint8Array(width * height * 4);
-          for (let row = 0; row < height; row += 1) {
-            const from = buffer + row * stride;
-            rgba.set(raw.HEAPU8.subarray(from, from + width * 4), row * width * 4);
-          }
-          return { rgba, width, height };
-        } finally {
-          raw._FPDFBitmap_Destroy(bitmap);
-        }
-      }),
+    drawPage: (index, scale, part) => lend(index, scale, part, (raster) => ({ ...raster, rgba: raster.rgba.slice() })),
+
+    withDrawnPage: (index, scale, part, use) => lend(index, scale, part, use),
 
     close: () => {
       raw._FPDF_CloseDocument(document);
@@ -240,4 +252,5 @@ export async function openPdf(data: Uint8Array, options: OpenPdfOptions = {}): P
       raw._free(scratch);
     },
   };
+
 }

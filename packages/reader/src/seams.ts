@@ -43,6 +43,13 @@ export type OpenPdf = {
    * could be held.
    */
   drawPage(index: number, scale: number, part?: PagePart): PdfRaster | Promise<PdfRaster>;
+  /**
+   * NOTE: draws a page as `drawPage` does and lends the picture to `use` while it is still in the engine's memory, so
+   * no copy of it is made. An engine in the caller's own thread can; one in a thread of its own leaves this out.
+   * CONSTRAINT: the picture is the engine's only during `use`, and `use` must call nothing of the engine's, since
+   * the engine's memory may move when it is asked for more.
+   */
+  withDrawnPage?<T>(index: number, scale: number, part: PagePart | undefined, use: (raster: PdfRaster) => T): T;
   close(): void | Promise<void>;
 };
 

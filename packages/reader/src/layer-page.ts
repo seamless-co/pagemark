@@ -37,7 +37,10 @@ export async function readLayerPage(pdf: OpenPdf, index: number): Promise<LayerP
   const links = pageLinks(text, pdf.pageCount);
   if (!trust.isTrusted) return { isTrusted: false, reason: trust.reason, size, text, links };
 
-  const hidden = hiddenWords(layer.words, text, await pdf.drawPage(index, SEEN_SCALE));
+  /** NOTE: looked at where the engine drew it when the engine lends it, so no copy of the page is made only to be thrown away. */
+  const hidden = pdf.withDrawnPage
+    ? pdf.withDrawnPage(index, SEEN_SCALE, undefined, (raster) => hiddenWords(layer.words, text, raster))
+    : hiddenWords(layer.words, text, await pdf.drawPage(index, SEEN_SCALE));
   const hiddenCount = hidden.filter(Boolean).length;
   const isScanLayer = isUnpaintedLayer(text) && layer.words.length - hiddenCount >= layer.words.length * SCAN_SEEN_SHARE;
   const reading: PageReading = {
