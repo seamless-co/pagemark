@@ -140,7 +140,7 @@ export type Viewer = {
   /** NOTE: how far out and how far in the viewer zooms, in screen pixels per page unit; a zoom asked past either stops there. */
   readonly minZoom: number;
   readonly maxZoom: number;
-  /** NOTE: the page at the middle of the pane, counted from 0. */
+  /** NOTE: the page at the middle of the pane, counted from 0, or -1 until the pane first has a size. */
   readonly pageInView: number;
   readonly pageCount: number;
   /** NOTE: the pages left with no picture after their tries failed, counted from 0. Each page's element carries `data-failed` too. */
@@ -149,7 +149,8 @@ export type Viewer = {
   retry(page?: number): void;
   /**
    * NOTE: what the zoom is held to while the pane changes size, or null after a zoom the reader chose. A viewer
-   * starts held to the width. It changes only as the viewer zooms, so a listener to `zoom` hears of every change.
+   * starts held to its `fit` option, the width unless told. It changes only as the viewer zooms, so a listener to
+   * `zoom` hears of every change.
    */
   readonly fit: ViewerFit | null;
   /** NOTE: how far every page is shown turned. Like `fit`, it changes only as the viewer zooms. */

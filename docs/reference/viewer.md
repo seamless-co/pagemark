@@ -62,7 +62,7 @@ the viewer made itself, such as bringing a mark into view.
 |---|---|
 | `zoom` | Reads the zoom: screen pixels for each page unit |
 | `minZoom`, `maxZoom` | Read how far out and how far in the viewer zooms. A zoom asked past either stops there. |
-| `pageInView` | Reads the page at the middle of the pane, from 0, or `-1` while the pane has no size |
+| `pageInView` | Reads the page at the middle of the pane, from 0, or `-1` until the pane first has a size |
 | `pageCount` | Reads how many pages there are |
 | `failedPages` | Reads the pages left with no picture after their tries failed, from 0 |
 | `retry(page)` | Tries a failed page again, or every failed page when `page` is left out |

@@ -35,7 +35,9 @@ Pictures are WebP, or PNG in a browser that cannot write WebP, such as Safari.
 
 The engine reads the file from a `Blob` a piece at a time, as it needs them, and keeps a few pieces of a megabyte.
 A large file is then not held a second time in the engine's memory. Bytes you pass are copied into a `Blob` of their
-own first, so yours stay yours.
+own first, so yours stay yours. A `File` a reader chose is read from the disk as pages need it, so a file changed or
+moved on the disk after it was chosen can make its later pages fail. Pass its bytes, `await file.arrayBuffer()`, to
+hold the file as it was when chosen.
 
 ### `handoverSource`
 
