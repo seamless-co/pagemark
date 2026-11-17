@@ -53,7 +53,7 @@ function source(outlines: Reading[] = [READY]): DocumentSource & { asked: Array<
   };
 }
 
-test("a document opens with its pages' sizes, then their words a run at a time, and the rest once the screen is idle", async () => {
+test("a document opens with its pages' sizes and its first run of words, and fetches more only for the pages a reader is at", async () => {
   const from = source([{ ...SUMMARY, status: "reading", pagesRead: 2, pages: [] }, READY]);
   const document = openDocument(from, { batch: 2, pollMs: 1 });
   assert.equal(document.get().status, "opening");
@@ -69,13 +69,18 @@ test("a document opens with its pages' sizes, then their words a run at a time, 
   const first = document.get();
   assert.equal(first.status, "ready");
   assert.equal(first.sizes.length, 5, "every page has a size before its words arrive");
-  assert.deepEqual(from.asked, [[0, 2]], "only the first run is fetched until the screen is idle");
+  assert.deepEqual(from.asked, [[0, 2]], "only the first run is fetched at first");
   assert.deepEqual([first.pagesLoaded, first.isComplete], [2, false]);
   assert.equal(first.pages[0]?.text, "page 0");
   assert.equal(first.pages[4]?.text, "", "a page whose words have not arrived is there with none");
 
   document.whenIdle();
   document.whenIdle();
+  await later();
+  assert.deepEqual(from.asked, [[0, 2]], "the screen being idle fetches no more words");
+  assert.equal(from.calls.filter((call) => call === "idle").length, 2, "the source is told the screen is idle, for what it keeps for then");
+
+  document.near(4);
   await later();
   const last = document.get();
   assert.deepEqual(from.asked, [
@@ -87,7 +92,23 @@ test("a document opens with its pages' sizes, then their words a run at a time, 
   assert.equal(last.sizes, first.sizes, "the sizes keep one identity, so a viewer is built once");
   assert.equal(last.pages[4]?.text, "the hourly rate applies");
   assert.ok(seen.includes(5));
-  assert.equal(from.calls.filter((call) => call === "idle").length, 2, "the source is told the screen is idle, for what it keeps for then");
+  document.close();
+});
+
+test("the words of the pages around the one a reader is at are fetched, and no others", async () => {
+  const from = source();
+  const document = openDocument(from, { batch: 1 });
+  await document.opened;
+  await later();
+  document.near(3);
+  document.near(3);
+  await later();
+  assert.deepEqual([...from.asked].sort(([first], [second]) => first - second), [[0, 1], [2, 1], [3, 1], [4, 1]], "the page, the one before and the one after, each once");
+  assert.deepEqual([document.get().pagesLoaded, document.get().isComplete, document.get().pages[1]?.text], [4, false, ""], "a page away from the reader is not fetched");
+  document.near(99);
+  document.near(-5);
+  await later();
+  assert.equal(from.asked.length, 4, "a page the document does not have fetches nothing");
   document.close();
 });
 

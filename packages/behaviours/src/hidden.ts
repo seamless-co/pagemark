@@ -30,10 +30,17 @@ export type HiddenWordsState = {
 
 const NONE_HIDDEN: HiddenWordsState = { runs: [], marks: [], count: 0 };
 
-/** NOTE: the words a document carries that a reader cannot see, gathered from every page as its words arrive. */
+/**
+ * NOTE: the words a document carries that a reader cannot see, gathered from every page as its words arrive. Hidden
+ * words may be on any page, so once someone listens it asks for the whole document.
+ */
 export class HiddenWords extends Behaviour<HiddenWordsState> {
   constructor(document: PagemarkDocument | null) {
     super(document, NONE_HIDDEN);
+  }
+
+  protected override watched(): void {
+    this.document?.whole().catch(() => undefined);
   }
 
   protected follow(): HiddenWordsState {

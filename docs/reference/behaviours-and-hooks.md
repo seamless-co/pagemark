@@ -107,7 +107,8 @@ A region is `{ page, box, isFinal }`. `isFinal` is true once the drag has ended.
 | State | `runs`, `marks`, `count` |
 | Commands | None |
 
-`count` is the number of hidden words. The state fills in as the document's words arrive. `hiddenReason(run)` says
+`count` is the number of hidden words. Hidden words can be on any page, so once something listens the behaviour
+asks for the whole document, and the state fills in as its words arrive. `hiddenReason(run)` says
 why a run is hidden, in words you can show a reader.
 
 ## Functions that stand alone

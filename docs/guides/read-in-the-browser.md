@@ -44,8 +44,8 @@ the behaviours built on them.
 
 ## Get every word before anything else
 
-Words arrive ten pages at a time, and the pages past the first ten once the screen is idle. Code of your own that
-needs the whole document first asks for every page at once and waits for `isComplete`. A search and a comparison
+Words arrive ten pages at a time: the first ten, then those around the page the reader is at. Code of your own
+that needs the whole document first asks for every page at once and waits for `isComplete`. A search and a comparison
 fetch what they need themselves.
 
 ```tsx

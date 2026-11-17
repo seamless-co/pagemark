@@ -6,6 +6,8 @@ import type { Page } from "playwright";
 import { DEMO, check, ids, reading } from "./harness.ts";
 
 const VIEWER_SOURCE = `/@fs${path.resolve(import.meta.dirname, "../../packages/viewer/src/index.ts")}`;
+const DOCUMENT_SOURCE = `/@fs${path.resolve(import.meta.dirname, "../../packages/document/src/index.ts")}`;
+const BEHAVIOURS_SOURCE = `/@fs${path.resolve(import.meta.dirname, "../../packages/behaviours/src/index.ts")}`;
 /** NOTE: as text, so the page loads none of the demo server's live reloading, which a page it did not serve may not reach. */
 const VIEWER_STYLES = `/@fs${path.resolve(import.meta.dirname, "../../packages/viewer/src/viewer.css")}?inline`;
 const BLANK = `${DEMO}/opening-check.html`;
@@ -173,4 +175,41 @@ check("a page whose picture cannot be had is told of and marked, and a retry dra
     return { failedPages: [...viewer.failedPages], failures: [...failures], marked: container.querySelectorAll("[data-failed]").length };
   });
   assert.deepEqual(retried, { failedPages: [], failures: [[0], []], marked: 0 }, "drawn after the retry, it is no longer failed, and that is told too");
+});
+
+check("a document shown as the reader goes fetches the words around the page in view, and no others", async (page) => {
+  const id = ids.get("agreement-long.pdf");
+  assert.ok(id, "agreement-long.pdf is uploaded");
+  const asked: number[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/pages") && url.searchParams.has("from")) asked.push(Number(url.searchParams.get("from")));
+  });
+  await page.route(BLANK, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset=utf-8></head><body style=margin:0></body></html>" }));
+  await page.goto(BLANK);
+  await page.evaluate(
+    async ({ viewerSource, documentSource, behavioursSource, styles, id }) => {
+      const [{ createViewer }, { openDocument, serverSource }, { documentViewerOptions, textLines }] = await Promise.all([import(viewerSource), import(documentSource), import(behavioursSource)]);
+      const sheet = document.createElement("style");
+      sheet.textContent = (await import(styles)).default;
+      document.head.append(sheet);
+      const container = document.createElement("div");
+      container.style.cssText = "position: fixed; left: 0; top: 0; width: 900px; height: 700px";
+      document.body.append(container);
+      const opened = openDocument(serverSource(`/api/documents/${id}`));
+      await opened.opened;
+      const viewer = createViewer(container, documentViewerOptions(opened));
+      viewer.on("idle", opened.whenIdle);
+      viewer.on("pageInView", opened.near);
+      const show = () => viewer.setText(textLines(opened.pages));
+      opened.subscribe(show);
+      show();
+      viewer.goToPage(59);
+    },
+    { viewerSource: VIEWER_SOURCE, documentSource: DOCUMENT_SOURCE, behavioursSource: BEHAVIOURS_SOURCE, styles: VIEWER_STYLES, id },
+  );
+  await page.waitForSelector('.pm-page[data-page="59"] .pm-word', { timeout: 15_000 });
+  await page.waitForTimeout(2500);
+  const runs = [...new Set(asked)].sort((first, second) => first - second);
+  assert.deepEqual(runs, [0, 50, 60], `the first run, and the runs around page 60, and nothing past them: ${JSON.stringify(runs)}`);
 });

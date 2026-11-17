@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 672" width="960" height="672" role="img" aria-labelledby="title desc">
   <title id="title">Opening a document</title>
-  <desc id="desc">The application uploads a file and the server answers at once with an id while it goes on reading the pages with the engine and OCR. The application asks for the outline until the document is ready, then for the words of the first pages, and builds the viewer. The viewer fetches a small page image and then a sharp one, tells the application once the pages on screen are sharp, and the application fetches the rest of the words.</desc>
+  <desc id="desc">The application uploads a file and the server answers at once with an id while it goes on reading the pages with the engine and OCR. The application asks for the outline until the document is ready, then for the words of the first pages, and builds the viewer. The viewer fetches a small page image and then a sharp one. As the reader moves on, it tells the application which page is in view, and the application fetches the words of the pages around it.</desc>
   <style>
     svg {
       --bg: #ffffff;
@@ -106,7 +106,7 @@
 <path class="rel async" d="M605,548 H357" marker-end="url(#arrow)"/>
 <text class="label" x="480.0" y="540" text-anchor="middle">A small page image, then a sharp one</text>
 <path class="rel" d="M355,590 H107" marker-end="url(#arrow)"/>
-<text class="label" x="230.0" y="582" text-anchor="middle">onIdle: the pages on screen are sharp</text>
+<text class="label" x="230.0" y="582" text-anchor="middle">onPageInView: the reader is at page 60</text>
 <path class="rel" d="M105,632 H603" marker-end="url(#arrow)"/>
-<text class="label" x="230.0" y="624" text-anchor="middle">GET …/pages?from=10, the other words</text>
+<text class="label" x="230.0" y="624" text-anchor="middle">GET …/pages?from=50, then 60</text>
 </svg>

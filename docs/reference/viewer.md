@@ -328,7 +328,7 @@ where it starts. It takes these as well:
 
 | Prop | Type | Meaning |
 |---|---|---|
-| `document` | `PagemarkDocument` or `null` | The [document](document.md) to show. It brings `pages`, `imageUrl`, `tileUrl`, `releaseImage`, `text` and `links`, and is told when the screen is idle. |
+| `document` | `PagemarkDocument` or `null` | The [document](document.md) to show. It brings `pages`, `imageUrl`, `tileUrl`, `releaseImage`, `text` and `links`, and is told when the screen is idle and which page is in view. |
 | `marks` | `ViewerMark[]` | The default layer |
 | `layers` | `Record<string, ViewerMark[]>` | Further named layers, each replaced on its own when its list changes |
 | `focusedMarkId` | string, string[] or `null` | The mark, or marks, in focus. The first is scrolled into view. |

@@ -61,6 +61,11 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
     ...events,
     onViewer,
     releaseImage: events.releaseImage ?? document?.release,
+    /** NOTE: the document fetches the words around the page in view, so the text a reader selects is there when they arrive. */
+    onPageInView: (page: number) => {
+      if (page >= 0) document?.near(page);
+      events.onPageInView?.(page);
+    },
     onIdle: () => {
       document?.whenIdle();
       events.onIdle?.();

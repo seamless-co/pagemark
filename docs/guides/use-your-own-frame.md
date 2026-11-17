@@ -70,6 +70,9 @@ document.subscribe(showWords);
 showWords();
 ```
 
+Tell the document which page your frame shows at the middle of its pane, with `document.near(page)`, each time it
+changes. The document then fetches the words around it, which the text and the links need.
+
 The pages now show their images, sharp at any zoom, and a reader can select and copy their text and follow their
 links.
 

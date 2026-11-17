@@ -67,7 +67,7 @@ misread. Set scan layers to `reread` to set them aside and read the page image a
 
 ## From an upload to words on screen
 
-![The application uploads a file and gets an id at once while the server reads the pages. It asks for the outline until the document is ready, fetches the words of the first pages, and builds the viewer. The viewer fetches page images and tells the application when the pages on screen are sharp, and the application then fetches the rest of the words.](../assets/open-document-sequence.svg)
+![The application uploads a file and gets an id at once while the server reads the pages. It asks for the outline until the document is ready, fetches the words of the first pages, and builds the viewer. The viewer fetches page images. As the reader moves on, it tells the application which page is in view, and the application fetches the words of the pages around it.](../assets/open-document-sequence.svg)
 
 An upload is answered at once with the document's id. Reading goes on afterwards, since OCR on a long scan takes
 time. The application asks for the outline, which is the reading without its words, until the document is ready.

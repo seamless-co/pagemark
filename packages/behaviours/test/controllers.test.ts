@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { PageReading } from "pagemark-core";
 import { openDocument, type PagemarkDocument, readingSource } from "pagemark-document";
 
-import { BoxSelection, HiddenWords, LineHover, ParagraphComparison, Search, WordComparison, WordSelection } from "../src/index.ts";
+import { Behaviour, BoxSelection, HiddenWords, LineHover, ParagraphComparison, Search, WordComparison, WordSelection } from "../src/index.ts";
 import { middleOf, page } from "./pages.ts";
 
 const later = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -142,9 +142,15 @@ test("with no document a behaviour has nothing, and takes every command", () => 
   assert.equal(hover.get().hovered, null);
 });
 
+/** NOTE: a behaviour that only counts the pages whose words are here, and fetches nothing, so a test sees what the base does alone. */
+class PagesHere extends Behaviour<{ count: number }> {
+  protected follow(): { count: number } {
+    return { count: this.pages.filter((page) => page.words.length > 0).length };
+  }
+}
+
 test("a behaviour follows its document while someone listens, and catches up when asked", async () => {
-  const unseen = (reading: PageReading): PageReading => ({ ...reading, hiddenWords: 1, words: reading.words.map((word, order) => (order === 0 ? { ...word, hidden: "unseen" } : word)) });
-  const document = await opened([FIVE[0], FIVE[1], unseen(FIVE[2] as PageReading), FIVE[3], unseen(FIVE[4] as PageReading)] as PageReading[], 2);
+  const document = await opened(FIVE, 2);
   let watching = 0;
   /** NOTE: the same document, counting who is listening to it. */
   const counted = new Proxy(document, {
@@ -160,25 +166,25 @@ test("a behaviour follows its document while someone listens, and catches up whe
       };
     },
   });
-  const hidden = new HiddenWords(counted);
-  const first = hidden.get();
+  const here = new PagesHere(counted, { count: 0 });
+  const first = here.get();
   assert.equal(watching, 0, "a behaviour nobody listens to does not listen to its document");
-  assert.equal(first.count, 0, "nothing is hidden in the pages that are here");
-  assert.equal(hidden.get(), first, "what it knows keeps its identity until something changes");
+  assert.equal(first.count, 2, "it knows the pages that are here");
+  assert.equal(here.get(), first, "what it knows keeps its identity until something changes");
 
   const told: number[] = [];
-  const stop = hidden.subscribe(() => told.push(hidden.get().count));
-  const stopSecond = hidden.subscribe(() => undefined);
+  const stop = here.subscribe(() => told.push(here.get().count));
+  const stopSecond = here.subscribe(() => undefined);
   assert.equal(watching, 1, "however many listen to it, it listens to its document once");
   await document.page(4);
-  assert.deepEqual(told, [1], "it says so when words arrive that change what it knows");
+  assert.deepEqual(told, [3], "it says so when words arrive that change what it knows");
   stop();
   assert.equal(watching, 1, "while one still listens, so does it");
   stopSecond();
   assert.equal(watching, 0, "once nobody does, it lets its document go, so it never needs closing");
   await document.whole();
-  assert.deepEqual(told, [1], "it tells nobody who stopped listening");
-  assert.equal(hidden.get().count, 2, "and still has the latest when asked");
+  assert.deepEqual(told, [3], "it tells nobody who stopped listening");
+  assert.equal(here.get().count, 5, "and still has the latest when asked");
   document.close();
 });
 
@@ -230,6 +236,18 @@ test("a dragged box reads the words inside it, and is final once the drag ends",
   assert.deepEqual(box.get().marks.map((mark) => mark.id), ["region", "region-words"]);
   box.clear();
   assert.deepEqual([box.get().region, box.get().read, box.get().marks], [null, null, []]);
+  document.close();
+});
+
+test("words a reader cannot see are gathered from every page, which listening fetches", async () => {
+  const hide = (reading: PageReading, ...words: number[]): PageReading => ({ ...reading, hiddenWords: words.length, words: reading.words.map((word, order) => (words.includes(order) ? { ...word, hidden: "unseen" } : word)) });
+  const pages = [page(0, ["All seen"]), page(1, ["Seen too"]), hide(page(2, ["tiny print here"]), 0)];
+  const document = await opened(pages, 1);
+  const hidden = new HiddenWords(document);
+  assert.deepEqual([hidden.get().count, document.get().pagesLoaded], [0, 1], "asking for its state fetched nothing");
+  hidden.subscribe(() => undefined);
+  await later();
+  assert.deepEqual([hidden.get().count, document.get().pagesLoaded], [1, 3], "listening fetched every page, and the hidden word on the last");
   document.close();
 });
 
