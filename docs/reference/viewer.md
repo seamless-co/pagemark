@@ -58,6 +58,7 @@ the viewer made itself, such as bringing a mark into view.
 | Call | Does |
 |---|---|
 | `zoom` | Reads the zoom: screen pixels for each page unit |
+| `minZoom`, `maxZoom` | Read how far out and how far in the viewer zooms. A zoom asked past either stops there. |
 | `pageInView` | Reads the page at the middle of the pane, from 0 |
 | `pageCount` | Reads how many pages there are |
 | `pane` | The element that scrolls the pages and takes the keyboard, to name, describe or listen on |
@@ -85,8 +86,8 @@ the viewer made itself, such as bringing a mark into view.
 | `moveBy(x, y)` | Move the pages under the pane by a distance in page units along the screen, at once |
 | `destroy()` | Removes the viewer and frees what it holds |
 
-The zoom runs from 0.15 to 8 screen pixels for each page unit. A reader zooms with Ctrl or Cmd and the wheel, or
-with two fingers on a touch screen.
+The zoom runs from `minZoom`, 0.15, to `maxZoom`, 8 screen pixels for each page unit. A reader zooms with Ctrl or
+Cmd and the wheel, or with two fingers on a touch screen.
 
 A viewer starts fitted to the width. A zoom of the reader's ends the fit, and so do `zoomIn()`, `zoomOut()` and
 `zoomTo()`. `fit` changes only as the viewer zooms, so a listener to `zoom` hears of every change of it. Every page

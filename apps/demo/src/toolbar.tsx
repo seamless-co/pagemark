@@ -100,17 +100,17 @@ export function DragModes({ value, disabled, onChange }: DragModesProps) {
  * controls, so it holds no state, and a bar of any other shape could be put in its place.
  */
 export function ViewControls({ viewer }: { viewer: Viewer | null }) {
-  const { zoom, fit, spread, page, pageCount, zoomIn, zoomOut, fitWidth, fitPage, rotateLeft, rotateRight, setSpread } = useViewerControls(viewer);
+  const { zoom, fit, spread, page, pageCount, canZoomIn, canZoomOut, zoomIn, zoomOut, fitWidth, fitPage, rotateLeft, rotateRight, setSpread } = useViewerControls(viewer);
   const pair = spread === "double" && page + 2 <= pageCount ? `Pages ${page + 1} and ${page + 2} of ${pageCount}` : `Page ${page + 1} of ${pageCount}`;
   const disabled = viewer === null;
   return (
     <>
       <span className="readout">{viewer ? pair : ""}</span>
-      <button type="button" onClick={zoomOut} disabled={disabled} aria-label="Zoom out">
+      <button type="button" onClick={zoomOut} disabled={!canZoomOut} aria-label="Zoom out">
         −
       </button>
       <span className="readout zoom">{viewer ? `${Math.round(zoom * 100)}%` : ""}</span>
-      <button type="button" onClick={zoomIn} disabled={disabled} aria-label="Zoom in">
+      <button type="button" onClick={zoomIn} disabled={!canZoomIn} aria-label="Zoom in">
         +
       </button>
       <div className="modes" role="group" aria-label="What the zoom is held to">

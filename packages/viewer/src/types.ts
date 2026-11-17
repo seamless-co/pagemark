@@ -131,6 +131,9 @@ export type ViewerEvents = {
 export type Viewer = {
   /** NOTE: screen pixels per page unit. */
   readonly zoom: number;
+  /** NOTE: how far out and how far in the viewer zooms, in screen pixels per page unit; a zoom asked past either stops there. */
+  readonly minZoom: number;
+  readonly maxZoom: number;
   /** NOTE: the page at the middle of the pane, counted from 0. */
   readonly pageInView: number;
   readonly pageCount: number;

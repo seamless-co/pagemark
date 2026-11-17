@@ -7,7 +7,7 @@ import { createPointer } from "./pointer.ts";
 import { createStage } from "./stage.ts";
 import { createText } from "./text.ts";
 import type { Viewer, ViewerEvents, ViewerOptions, ViewerRotation } from "./types.ts";
-import { createViewport } from "./viewport.ts";
+import { createViewport, MAX_ZOOM, MIN_ZOOM } from "./viewport.ts";
 
 const DEFAULT_LAYER = "marks";
 
@@ -50,6 +50,8 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
       return view.pageInView;
     },
     pageCount: options.pages.length,
+    minZoom: MIN_ZOOM,
+    maxZoom: MAX_ZOOM,
     pane: view.pane,
     get fit() {
       return view.fit;

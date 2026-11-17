@@ -6,8 +6,8 @@ import { turnedBox, turnedSize, unturnedBox, unturnedPoint } from "./turn.ts";
 import type { ScreenBox, ViewerFit, ViewerRotation, ViewerSpread } from "./types.ts";
 import type { View, ViewChange, ViewShift } from "./view.ts";
 
-const MIN_ZOOM = 0.15;
-const MAX_ZOOM = 8;
+export const MIN_ZOOM = 0.15;
+export const MAX_ZOOM = 8;
 const ZOOM_STEP = 1.25;
 const COLUMN_PADDING = 24;
 /** CONSTRAINT: the space the stylesheet leaves between two pages, which does not grow with the zoom. */

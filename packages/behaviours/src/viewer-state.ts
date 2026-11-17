@@ -14,19 +14,23 @@ export type ViewerState = {
   /** NOTE: the page at the middle of the pane, counted from 0. Of two to a row, it is the left one. */
   page: number;
   pageCount: number;
+  /** NOTE: false once the zoom is as far in as the viewer goes, so a bar can stand its button down. */
+  canZoomIn: boolean;
+  /** NOTE: false once the zoom is as far out as the viewer goes. */
+  canZoomOut: boolean;
 };
 
 /** NOTE: the state to show while no viewer is built. */
-export const NO_VIEWER: ViewerState = { zoom: 1, fit: null, rotation: 0, spread: "single", page: 0, pageCount: 0 };
+export const NO_VIEWER: ViewerState = { zoom: 1, fit: null, rotation: 0, spread: "single", page: 0, pageCount: 0, canZoomIn: false, canZoomOut: false };
 
 /** NOTE: the part of a viewer its state is read from, so a test, or a caller's own viewer, can stand in for one. */
-export type WatchableViewer = Pick<Viewer, "zoom" | "fit" | "rotation" | "spread" | "pageInView" | "pageCount"> & {
+export type WatchableViewer = Pick<Viewer, "zoom" | "minZoom" | "maxZoom" | "fit" | "rotation" | "spread" | "pageInView" | "pageCount"> & {
   on(event: "zoom" | "pageInView", listener: () => void): () => void;
 };
 
 /** NOTE: a viewer's fit, rotation and spread change only as it zooms, so these two tell of everything in the state. */
 const WATCHED = ["zoom", "pageInView"] as const;
-const KEYS = ["zoom", "fit", "rotation", "spread", "page", "pageCount"] as const satisfies ReadonlyArray<keyof ViewerState>;
+const KEYS = ["zoom", "fit", "rotation", "spread", "page", "pageCount", "canZoomIn", "canZoomOut"] as const satisfies ReadonlyArray<keyof ViewerState>;
 
 /**
  * NOTE: a viewer's zoom, fit, rotation, spread and page as one state that says when it changes. A viewer tells of them in two events; a
@@ -41,7 +45,16 @@ export function viewerState(viewer: WatchableViewer): Readable<ViewerState> {
 
   const get = (): ViewerState => {
     const page = Math.max(0, viewer.pageInView);
-    const next: ViewerState = { zoom: viewer.zoom, fit: viewer.fit, rotation: viewer.rotation, spread: viewer.spread, page, pageCount: viewer.pageCount };
+    const next: ViewerState = {
+      zoom: viewer.zoom,
+      fit: viewer.fit,
+      rotation: viewer.rotation,
+      spread: viewer.spread,
+      page,
+      pageCount: viewer.pageCount,
+      canZoomIn: viewer.zoom < viewer.maxZoom,
+      canZoomOut: viewer.zoom > viewer.minZoom,
+    };
     if (known && KEYS.every((key) => known?.[key] === next[key])) return known;
     known = next;
     return known;

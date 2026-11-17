@@ -95,6 +95,8 @@ test("a viewer's controls give its state and its commands as one object, and eac
   const calls: string[] = [];
   const viewer = {
     zoom: 2,
+    minZoom: 0.15,
+    maxZoom: 2,
     fit: "page" as const,
     rotation: 90 as const,
     spread: "double" as const,
@@ -113,6 +115,7 @@ test("a viewer's controls give its state and its commands as one object, and eac
   };
   const controls = firstRender(() => useViewerControls(viewer));
   assert.deepEqual([controls.zoom, controls.fit, controls.rotation, controls.spread, controls.page, controls.pageCount], [2, "page", 90, "double", 2, 5]);
+  assert.deepEqual([controls.canZoomIn, controls.canZoomOut], [false, true], "a viewer as far in as it goes can only zoom out");
   controls.zoomIn();
   controls.zoomOut();
   controls.zoomTo(3);
@@ -128,6 +131,7 @@ test("a viewer's controls give its state and its commands as one object, and eac
 test("with no viewer the controls are at rest, and their commands can still be called", () => {
   const controls = firstRender(() => useViewerControls(null));
   assert.deepEqual([controls.zoom, controls.fit, controls.rotation, controls.spread, controls.page, controls.pageCount], [1, null, 0, "single", 0, 0]);
+  assert.deepEqual([controls.canZoomIn, controls.canZoomOut], [false, false], "with nothing to zoom, neither way is open");
   controls.rotateRight();
   controls.setSpread("double");
   controls.zoomIn();

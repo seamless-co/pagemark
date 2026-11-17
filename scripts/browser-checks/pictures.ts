@@ -84,8 +84,12 @@ async function tilesAgainstThePage(page: Page): Promise<Array<{ here: number; be
   });
 }
 
+/** NOTE: presses Zoom in until the bar stands it down, which it does at the viewer's own end and nowhere sooner. */
 async function zoomAllTheWayIn(page: Page): Promise<void> {
-  for (let press = 0; press < 10; press += 1) await page.click('button[aria-label="Zoom in"]');
+  const zoomIn = page.locator('button[aria-label="Zoom in"]');
+  for (let press = 0; press < 20 && (await zoomIn.isEnabled()); press += 1) await zoomIn.click();
+  assert.ok(await zoomIn.isDisabled(), "all the way in, the bar's Zoom in stands down");
+  assert.equal(await page.locator(".readout.zoom").textContent(), "800%", "and only once the viewer is as far in as it goes");
   await page.waitForFunction(() => document.querySelectorAll(".pm-tile").length > 0, undefined, { timeout: 20_000 });
 }
 

@@ -11,6 +11,7 @@ type Told = "zoom" | "pageInView";
 function fakeViewer() {
   const listeners = new Map<Told, Set<() => void>>();
   const held = { zoom: 1.5, fit: "width" as ViewerFit | null, rotation: 0 as ViewerRotation, spread: "single" as ViewerSpread, pageInView: 0, pageCount: 4 };
+  const limits = { minZoom: 0.15, maxZoom: 8 };
   const viewer: WatchableViewer = {
     get zoom() {
       return held.zoom;
@@ -28,6 +29,7 @@ function fakeViewer() {
       return held.pageInView;
     },
     pageCount: held.pageCount,
+    ...limits,
     on(event, listener) {
       const asked = listeners.get(event) ?? new Set();
       listeners.set(event, asked);
@@ -48,7 +50,7 @@ function fakeViewer() {
 test("a viewer's zoom, fit and page are one state, the same one until any of them changes", () => {
   const fake = fakeViewer();
   const state = viewerState(fake.viewer);
-  assert.deepEqual(state.get(), { zoom: 1.5, fit: "width", rotation: 0, spread: "single", page: 0, pageCount: 4 });
+  assert.deepEqual(state.get(), { zoom: 1.5, fit: "width", rotation: 0, spread: "single", page: 0, pageCount: 4, canZoomIn: true, canZoomOut: true });
   assert.equal(state.get(), state.get(), "asked twice with nothing changed, it is the very same state");
 
   let told = 0;
@@ -60,7 +62,7 @@ test("a viewer's zoom, fit and page are one state, the same one until any of the
 
   fake.change("zoom", { fit: null });
   fake.change("pageInView", { pageInView: 3 });
-  assert.deepEqual([told, state.get()], [3, { zoom: 2, fit: null, rotation: 0, spread: "single", page: 3, pageCount: 4 }], "a zoom that only let go of the fit is a change too");
+  assert.deepEqual([told, state.get()], [3, { zoom: 2, fit: null, rotation: 0, spread: "single", page: 3, pageCount: 4, canZoomIn: true, canZoomOut: true }], "a zoom that only let go of the fit is a change too");
 
   fake.change("zoom", { rotation: 90 });
   assert.deepEqual([told, state.get().rotation], [4, 90], "and so is one that only turned the pages");
@@ -93,4 +95,16 @@ test("before a viewer has worked out its page, the page is the first", () => {
   const fake = fakeViewer();
   fake.change("pageInView", { pageInView: -1 });
   assert.equal(viewerState(fake.viewer).get().page, 0);
+});
+
+test("at either end of the zoom, the state says the viewer goes no further that way", () => {
+  const fake = fakeViewer();
+  const state = viewerState(fake.viewer);
+  let told = 0;
+  state.subscribe(() => (told += 1));
+  fake.change("zoom", { zoom: 8 });
+  assert.deepEqual([state.get().canZoomIn, state.get().canZoomOut], [false, true], "all the way in, only out is left");
+  fake.change("zoom", { zoom: 0.15 });
+  assert.deepEqual([state.get().canZoomIn, state.get().canZoomOut], [true, false], "all the way out, only in is left");
+  assert.equal(told, 2);
 });
