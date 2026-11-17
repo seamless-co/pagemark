@@ -59,6 +59,11 @@ use depends on.
 - **The text is drawn for the pages near the pane.** The browser's find and its select-all reach those pages alone. A
   copy of a selection made by dragging or with Shift is whole.
 - **A triple click selects one word**, where a web page would select the paragraph.
+- **In Firefox, once a text field on the page has had the keyboard, a drag over a page selects nothing.** Firefox
+  stops extending a selection of text that sits inside a pane that cannot itself be selected, and the viewer's pane
+  cannot.
+- **In Firefox and WebKit, Safari's engine, a selection dragged past the end of a line into the page's margin jumps
+  back to the page's first word.** Chromium holds it at the last word passed.
 - **The zoom stops at 8 screen pixels for each page unit**, about 600% as other readers count it.
 - **A mouse moves the pages only with Space held.** A plain drag selects words or reports a drag, and there is no
   hand tool to keep. Space reaches the viewer only while its pane has the keyboard.
@@ -72,7 +77,9 @@ use depends on.
   smaller page is shown smaller than the pane.
 - **A frame of your own must not transform its pages.** The parts measure each page element's box, so a frame that
   zooms with a CSS transform, turns a page, or gives pages different zooms is not supported.
-- **Only Chromium has been tried.** Firefox and Safari have not.
+- **The browser checks run in Chromium, Firefox and WebKit.** Safari itself has had one run through its own driver,
+  which cannot select text by dragging or turn the wheel as asked, so those were tried in WebKit alone. Touch was
+  tried in Chromium alone.
 - **A letter that lies across two tiles can sit one pixel apart in each.** It has not been seen on screen.
 
 ## The server
