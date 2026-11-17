@@ -23,8 +23,11 @@ export type ViewerState = {
 /** NOTE: the state to show while no viewer is built. */
 export const NO_VIEWER: ViewerState = { zoom: 1, fit: null, rotation: 0, spread: "single", page: 0, pageCount: 0, canZoomIn: false, canZoomOut: false };
 
-/** NOTE: the part of a viewer its state is read from, so a test, or a caller's own viewer, can stand in for one. */
-export type WatchableViewer = Pick<Viewer, "zoom" | "minZoom" | "maxZoom" | "fit" | "rotation" | "spread" | "pageInView" | "pageCount"> & {
+/**
+ * NOTE: the part of a viewer its state is read from, so a test, or a caller's own viewer, can stand in for one. One
+ * that gives no `minZoom` or `maxZoom` has no end that way.
+ */
+export type WatchableViewer = Pick<Viewer, "zoom" | "fit" | "rotation" | "spread" | "pageInView" | "pageCount"> & Partial<Pick<Viewer, "minZoom" | "maxZoom">> & {
   on(event: "zoom" | "pageInView", listener: () => void): () => void;
 };
 
@@ -52,8 +55,8 @@ export function viewerState(viewer: WatchableViewer): Readable<ViewerState> {
       spread: viewer.spread,
       page,
       pageCount: viewer.pageCount,
-      canZoomIn: viewer.zoom < viewer.maxZoom,
-      canZoomOut: viewer.zoom > viewer.minZoom,
+      canZoomIn: viewer.maxZoom === undefined || viewer.zoom < viewer.maxZoom,
+      canZoomOut: viewer.minZoom === undefined || viewer.zoom > viewer.minZoom,
     };
     if (known && KEYS.every((key) => known?.[key] === next[key])) return known;
     known = next;

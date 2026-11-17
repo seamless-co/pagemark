@@ -108,3 +108,10 @@ test("at either end of the zoom, the state says the viewer goes no further that 
   assert.deepEqual([state.get().canZoomIn, state.get().canZoomOut], [true, false], "all the way out, only in is left");
   assert.equal(told, 2);
 });
+
+test("a viewer of the caller's own that says no limits can zoom either way at any zoom", () => {
+  const fake = fakeViewer();
+  const { minZoom: _least, maxZoom: _most, ...unlimited } = fake.viewer;
+  const state = viewerState({ ...unlimited, zoom: 1000 });
+  assert.deepEqual([state.get().canZoomIn, state.get().canZoomOut], [true, true]);
+});
