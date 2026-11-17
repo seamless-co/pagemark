@@ -38,6 +38,8 @@ Put a test where the code runs:
 - Reading and HTTP: a test in `packages/server/test` against the made-up files.
 - Anything a reader sees: a check in the file of `scripts/browser-checks/` for that part of the demo, which drives
   the demo in a browser. A new file of checks is also imported in `scripts/browser-check.ts`.
+- What the demo cannot show, as a viewer made in a pane that is not laid out yet, or a picture that cannot be had:
+  a check that builds the parts by hand on a blank page, with `openBlank` and `openBare` from the harness.
 
 ## Use the made-up files
 

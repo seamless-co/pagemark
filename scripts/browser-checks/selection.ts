@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { findQuote, type Reading, wordRangeText } from "../../packages/core/src/index.ts";
-import { boxOf, boxesOf, check, copiedText, drag, onScreen, open, panel, panelWith, placeOnScreen, reading, selectedText, squash, waitForCount } from "./harness.ts";
+import { BEHAVIOURS_SOURCE, boxOf, boxesOf, check, copiedText, DOCUMENT_SOURCE, drag, ids, onScreen, open, openBlank, panel, panelWith, placeOnScreen, reading, selectedText, squash, VIEWER_SOURCE, VIEWER_STYLES, waitForCount } from "./harness.ts";
 
 /** NOTE: the element holding one word of a page's selectable text, named by its line and its place on that line. */
 const wordNode = (pageIndex: number, line: number, word: number) => `.pm-page[data-page="${pageIndex}"] .pm-word[data-line="${line}"][data-word="${word}"]`;
@@ -154,4 +154,59 @@ check("where text can be selected, a press on a marked word still acts on its ma
   assert.equal(under, "pm-word", "the press lands on a word of the page's text");
   await page.mouse.click(place.x + 4, place.y + place.height / 2);
   await waitForCount(page, "2 of 3");
+});
+
+check("a document shown as the reader goes fetches the words of the pages near the pane, and no others", async (page) => {
+  const id = ids.get("agreement-long.pdf");
+  assert.ok(id, "agreement-long.pdf is uploaded");
+  const asked: number[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/pages") && url.searchParams.has("from")) asked.push(Number(url.searchParams.get("from")));
+  });
+  await openBlank(page);
+  await page.evaluate(
+    async ({ viewerSource, documentSource, behavioursSource, styles, id }) => {
+      const [{ createViewer }, { openDocument, serverSource }, { documentViewerOptions, textLines }] = await Promise.all([import(viewerSource), import(documentSource), import(behavioursSource)]);
+      const sheet = document.createElement("style");
+      sheet.textContent = (await import(styles)).default;
+      document.head.append(sheet);
+      const container = document.createElement("div");
+      container.style.cssText = "position: fixed; left: 0; top: 0; width: 900px; height: 1800px";
+      document.body.append(container);
+      const opened = openDocument(serverSource(`/api/documents/${id}`));
+      await opened.opened;
+      const viewer = createViewer(container, documentViewerOptions(opened));
+      viewer.on("idle", opened.whenIdle);
+      viewer.on("pagesNear", opened.near);
+      Object.assign(window, { nearing: { viewer, container } });
+      const show = () => viewer.setText(textLines(opened.pages));
+      opened.subscribe(show);
+      show();
+      viewer.goToPage(59);
+    },
+    { viewerSource: VIEWER_SOURCE, documentSource: DOCUMENT_SOURCE, behavioursSource: BEHAVIOURS_SOURCE, styles: VIEWER_STYLES, id },
+  );
+  await page.waitForSelector('.pm-page[data-page="59"] .pm-word', { timeout: 15_000 });
+  await page.waitForTimeout(2500);
+  const runs = [...new Set(asked)].sort((first, second) => first - second);
+  assert.ok(runs.includes(50) && runs.includes(60) && runs.length <= 4, `the first run, and the runs around page 60, and nothing far from them: ${JSON.stringify(runs)}`);
+
+  await page.evaluate(() => {
+    const { viewer } = (window as unknown as { nearing: { viewer: { setSpread: (spread: string) => void; zoomTo: (zoom: number) => void } } }).nearing;
+    viewer.setSpread("double");
+    viewer.zoomTo(0.15);
+  });
+  await page.waitForTimeout(2500);
+  const bare = await page.evaluate(() => {
+    const { container } = (window as unknown as { nearing: { container: HTMLElement } }).nearing;
+    const pane = container.getBoundingClientRect();
+    const shown = [...container.querySelectorAll<HTMLElement>(".pm-page")].filter((node) => {
+      const box = node.getBoundingClientRect();
+      return box.bottom > pane.top && box.top < pane.bottom;
+    });
+    return { shown: shown.length, withoutWords: shown.filter((node) => node.querySelector(".pm-word") === null).map((node) => node.dataset.page) };
+  });
+  assert.ok(bare.shown > 20, `zoomed all the way out, two to a row, in a tall pane, many pages are on screen: ${bare.shown}`);
+  assert.deepEqual(bare.withoutWords, [], "and every one of them has words to select");
 });

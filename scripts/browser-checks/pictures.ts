@@ -4,7 +4,7 @@ import path from "node:path";
 import type { Page } from "playwright";
 
 import { settledSharpness } from "../sharpness.ts";
-import { DEMO, FIXTURES, assertMarkOnWords, boxOf, check, isInPane, open, waitForCount } from "./harness.ts";
+import { DEMO, FIXTURES, assertMarkOnWords, boxOf, check, isInPane, open, openBare, waitForCount } from "./harness.ts";
 
 check("pages drawn by this browser carry the same marks", async (page) => {
   const id = await open(page, "agreement-digital.pdf", "browser");
@@ -181,4 +181,38 @@ check("with no server, turning the wheel far in keeps the page sharp", async (pa
   assert.equal(far.sharpShare, 1);
   assert.ok(far.tiles <= MOST_TILES, `${far.tiles} tiles are held`);
   assert.deepEqual(asked, [], "the page asked the server for nothing");
+});
+
+check("a page whose picture cannot be had is told of and marked, and a retry draws it once it can be", async (page) => {
+  await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true }, { failing: [0] });
+  await page.waitForTimeout(1500);
+  const failed = await page.evaluate(() => {
+    const { viewer, container, failures } = (window as unknown as { opening: { viewer: { failedPages: number[] }; container: HTMLElement; failures: number[][] } }).opening;
+    return { failedPages: [...viewer.failedPages], failures: [...failures], marked: [...container.querySelectorAll("[data-failed]")].map((node) => node.closest(".pm-page")?.getAttribute("data-page")), drawn: container.querySelectorAll('.pm-page[data-page="1"] .pm-image[data-scale]').length };
+  });
+  assert.deepEqual(failed.failedPages, [0], "the first page is the one that failed");
+  assert.deepEqual(failed.failures, [[0]], "and it was told of once");
+  assert.deepEqual(failed.marked, ["0"], "its element says so, for a stylesheet");
+  assert.equal(failed.drawn, 1, "the page after it was drawn as usual");
+
+  const retriedInVain = await page.evaluate(async () => {
+    const { viewer, failures } = (window as unknown as { opening: { viewer: { retry: () => void; failedPages: number[] }; failures: number[][] } }).opening;
+    viewer.retry();
+    const atOnce = [...viewer.failedPages];
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return { atOnce, after: [...viewer.failedPages], failures: [...failures] };
+  });
+  assert.deepEqual(retriedInVain, { atOnce: [0], after: [0], failures: [[0]] }, "a retry that fails again leaves the page failed throughout, with nothing told in between");
+
+  await page.evaluate(() => {
+    const { viewer, broken } = (window as unknown as { opening: { viewer: { retry: () => void }; broken: { failing: number[] } } }).opening;
+    broken.failing = [];
+    viewer.retry();
+  });
+  await page.waitForSelector('.pm-page[data-page="0"] .pm-image[data-scale]', { timeout: 10_000 });
+  const retried = await page.evaluate(() => {
+    const { viewer, container, failures } = (window as unknown as { opening: { viewer: { failedPages: number[] }; container: HTMLElement; failures: number[][] } }).opening;
+    return { failedPages: [...viewer.failedPages], failures: [...failures], marked: container.querySelectorAll("[data-failed]").length };
+  });
+  assert.deepEqual(retried, { failedPages: [], failures: [[0], []], marked: 0 }, "drawn after the retry, it is no longer failed, and that is told too");
 });
