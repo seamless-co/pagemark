@@ -30,6 +30,8 @@ Parts: \`pagemark/core\`, \`pagemark/document\`, \`pagemark/browser\`, \`pagemar
 \`browserSource\` finds the engine's file, \`pdfium.wasm\`, beside the engine's code, where a bundler that follows
 \`new URL(…, import.meta.url)\` copies it. With another bundler, serve the file from the \`@hyzyla/pdfium\` package, at
 the exact version this package depends on, and pass its address as \`wasmUrl\`.
+
+MIT licence. Refer to \`LICENSE\`.
 `;
 
 /**
@@ -61,6 +63,7 @@ export async function pack(): Promise<string> {
     version: workspace.version,
     /** NOTE: kept private so the tarball can be pinned but not published by accident before its name is settled. */
     private: true,
+    license: "MIT",
     type: "module",
     sideEffects: ["*.css"],
     exports: {
@@ -73,6 +76,7 @@ export async function pack(): Promise<string> {
   };
   await writeFile(path.join(PACKAGE, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(path.join(PACKAGE, "README.md"), README);
+  await cp(path.join(ROOT, "LICENSE"), path.join(PACKAGE, "LICENSE"));
 
   const [packed] = JSON.parse(execFileSync("npm", ["pack", "--json", "--pack-destination", path.join(ROOT, "dist")], { cwd: PACKAGE, encoding: "utf8" })) as Array<{ filename: string }>;
   if (!packed) throw new Error("npm did not say what it packed.");

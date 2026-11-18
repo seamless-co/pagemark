@@ -100,3 +100,7 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 | `packages/react` | The React component, the attachment, and a hook for each behaviour. |
 | `apps/demo` | A demo built from the hooks, a second page that works with no server, and a third with a frame of its own. |
 | `docs` | This documentation, its diagrams, and the script that draws them. |
+
+## Licence
+
+MIT. Refer to [LICENSE](LICENSE).
