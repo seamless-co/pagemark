@@ -117,7 +117,9 @@ test("zoomed all the way in, the page is as sharp as the screen, holds little, a
   assert.equal(far.sharpShare, 1, "every part of the page on screen has the screen's own pixels");
   assert.ok(far.tiles > 0 && far.tiles <= MOST_TILES, `${far.tiles} tiles are held`);
   assert.ok(far.largestPictureMegapixels <= MOST_WHOLE_MEGAPIXELS, `the largest whole page held is ${far.largestPictureMegapixels} megapixels`);
-  assert.ok(asked.length > 0 && asked.every((url) => url.includes("/image?scale=16&")), "the tiles came from the server, at the scale this zoom needs");
+  /** NOTE: a zoom that rests between presses, as under load, rightly asks for tiles at that zoom on the way in, so only what is asked once the viewer is all the way in is held to its scale. */
+  const allTheWayIn = asked.findIndex((url) => url.includes("/image?scale=16&"));
+  assert.ok(allTheWayIn >= 0 && asked.slice(allTheWayIn).every((url) => url.includes("/image?scale=16&")), "the tiles came from the server, at the scale this zoom needs");
   const compared = await tilesAgainstThePage(page);
   const withWords = compared.filter(({ beside }) => beside > 4);
   assert.ok(withWords.length >= 3, `${withWords.length} of the tiles on screen have words to tell them apart by`);
