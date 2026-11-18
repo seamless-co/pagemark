@@ -1,50 +1,35 @@
 # Install the package
 
-This guide puts pagemark's browser side into another project. You build one package file, copy it into your project,
-and pin it there. Nothing links back to this repository.
+This guide puts pagemark's browser side into another project. The package is on npm as `@seamless-co/pagemark`,
+under the MIT licence.
 
 The package holds the parts that run in a browser. The server and OCR are not in it. Refer to
 [Limitations](../reference/limitations.md#packaging) for what that leaves out.
 
-## Build the package
+## Install it
 
-From this repository's root:
+Install it under the name `pagemark`, which every import in this documentation uses.
 
 ```sh
-pnpm build:package
+npm install pagemark@npm:@seamless-co/pagemark
 ```
 
-This writes `dist/pagemark-<version>.tgz`. To prove the file stands alone, run `pnpm check:package`. It installs the
-file in a fresh project elsewhere, type-checks and builds that project, and runs it in a browser.
-
-> Use `pnpm build:package`, not `pnpm pack`. `pnpm pack` is pnpm's own command and packs the whole repository.
-
-## Pin it in your project
-
-1. Copy the file into your project, for example into `vendor/`.
-
-2. Add it to your `package.json`.
-
-   ```json
-   {
-     "dependencies": {
-       "pagemark": "file:vendor/pagemark-0.4.0.tgz"
-     }
-   }
-   ```
-
-3. Install. Your lockfile records the file's hash, so a clean checkout installs the same bytes.
-
-Commit the file with your project, so a build on another machine installs the same bytes and fetches nothing.
-
-Each release also carries its file. To pin a release by its address instead of copying the file, use the address
-in place of `file:vendor/…`:
+With pnpm, run `pnpm add pagemark@npm:@seamless-co/pagemark`. Your `package.json` then names the package behind the
+name:
 
 ```json
-"pagemark": "https://github.com/glwbr/pagemark/releases/download/v0.4.0/pagemark-0.4.0.tgz"
+{
+  "dependencies": {
+    "pagemark": "npm:@seamless-co/pagemark@^0.4.0"
+  }
+}
 ```
 
-That works for as long as the repository can be read without signing in.
+To import it by its own name instead, install `@seamless-co/pagemark` and write `@seamless-co/pagemark/react` where
+this documentation writes `pagemark/react`.
+
+If your project pinned a file of the package before, move it with the command above rather than by editing
+`package.json`. After an edit, a bare `npm install` can keep the old file, because the lockfile still names it.
 
 ## Import what you need
 
@@ -90,8 +75,33 @@ it downloads. Under another type, the engine still loads, more slowly, and the b
 
 ## Move to a newer version
 
-Build the package again, replace the file in your project, and change the file name in `package.json`. Read the
-release's notes for anything that changed shape.
+Install the newest version under the same name, then read its notes on the
+[releases page](https://github.com/seamless-co/pagemark/releases) for anything that changed shape.
+
+```sh
+npm install pagemark@npm:@seamless-co/pagemark@latest
+```
+
+## Use a build that is not released
+
+To try code that no release holds yet, build the package from this repository's root.
+
+```sh
+pnpm build:package
+```
+
+This writes `dist/seamless-co-pagemark-<version>.tgz`. To prove the file stands alone, run `pnpm check:package`. It
+installs the file in a fresh project elsewhere, type-checks and builds that project, and runs it in a browser.
+
+> Use `pnpm build:package`, not `pnpm pack`. `pnpm pack` is pnpm's own command and packs the whole repository.
+
+Copy the file into your project, for example into `vendor/`, and name it in place of the version:
+
+```json
+"pagemark": "file:vendor/seamless-co-pagemark-0.4.0.tgz"
+```
+
+Commit the file with your project, so a build on another machine installs the same bytes.
 
 ## Related
 

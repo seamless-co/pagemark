@@ -119,9 +119,8 @@ pixels come out.
 
 ## One package for other projects
 
-The packages that run in a browser are also built into a single package, `pagemark`, with a path for each part.
-A project outside this repository pins that one file. Follow [Install the package](../guides/install-the-package.md)
-to build it and use it.
+The packages that run in a browser are also built into a single package with a path for each part, published on npm
+as `@seamless-co/pagemark`. Follow [Install the package](../guides/install-the-package.md) to install it and use it.
 
 ## Related
 

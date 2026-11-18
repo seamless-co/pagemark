@@ -127,6 +127,24 @@ demo. Refer to [Performance](../reference/performance.md#measure-it-yourself) fo
 - **Commits.** One logical change in each, named `<type>(<scope>): <subject>`, with tests passing.
 - **Words.** Use the terms in the [glossary](../GLOSSARY.md), in code and in prose.
 
+## Publish a release
+
+A release is a version on npm and a release on GitHub with its notes.
+
+1. Set the version in the root `package.json` and in the examples of
+   [Install the package](install-the-package.md), and commit them as `chore: release <version>`.
+2. Run the four checks.
+3. Build the package with `pnpm build:package`.
+4. Sign in with `npm login`, as an owner of the `seamless-co` organisation on npm, and publish the file. npm asks
+   for your security key.
+
+   ```sh
+   npm publish dist/seamless-co-pagemark-<version>.tgz
+   ```
+
+5. Push, tag the commit `v<version>`, and make a GitHub release from the tag. Attach the file, and write the notes
+   under **Added**, **Changed**, **Removed**, **Fixed** and **Known**.
+
 ## Change a diagram
 
 The diagrams in `docs/assets` are drawn by `docs/assets/draw.py`. Every position is placed by hand.

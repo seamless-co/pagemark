@@ -12,10 +12,16 @@ const PARTS = ["core", "document", "reader", "engine", "browser", "viewer", "beh
 const BETWEEN_PARTS = new RegExp(`(["'])pagemark-(${PARTS.join("|")})(?:/([a-z-]+))?\\1`, "g");
 const OWN_FILE = /(["'])(\.\.?\/[^"']+)\.tsx?\1/g;
 
-const README = `# pagemark
+const README = `# @seamless-co/pagemark
 
-Locates text on PDF pages and marks it, in the browser. Built from the pagemark workspace; see its README for what each
-part does.
+Locates text on PDF pages and marks it, in the browser. The [pagemark repository](https://github.com/seamless-co/pagemark)
+says what each part does and how to use it.
+
+\`\`\`sh
+npm install pagemark@npm:@seamless-co/pagemark
+\`\`\`
+
+That installs it under the name \`pagemark\`, which the imports below use.
 
 \`\`\`ts
 import { findQuote } from "pagemark/core";
@@ -59,11 +65,12 @@ export async function pack(): Promise<string> {
   const workspace = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8")) as { version: string };
   const engine = JSON.parse(await readFile(path.join(ROOT, "packages/engine/package.json"), "utf8")) as { dependencies: Record<string, string> };
   const manifest = {
-    name: "pagemark",
+    name: "@seamless-co/pagemark",
     version: workspace.version,
-    /** NOTE: kept private so the tarball can be pinned but not published by accident before its name is settled. */
-    private: true,
+    description: "Locates text on PDF pages and marks it, in the browser.",
     license: "MIT",
+    repository: { type: "git", url: "git+https://github.com/seamless-co/pagemark.git" },
+    publishConfig: { access: "public" },
     type: "module",
     sideEffects: ["*.css"],
     exports: {
