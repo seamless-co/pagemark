@@ -1,6 +1,6 @@
 import type { Box } from "pagemark-core";
 
-import { clamp, glide } from "./dom.ts";
+import { clamp, element, glide } from "./dom.ts";
 import type { Stage, StagePage } from "./stage.ts";
 import { turnedBox, turnedSize, unturnedBox, unturnedPoint } from "./turn.ts";
 import type { ScreenBox, ViewerFit, ViewerRotation, ViewerSpread } from "./types.ts";
@@ -19,6 +19,8 @@ const OWN_MOVE_REST_MS = 200;
  * the reader nothing, and the page they asked for is not drawn sharp until the glide ends.
  */
 const GLIDE_WITHIN_PANES = 2;
+/** NOTE: a zoom made with the wheel is laid out once the wheel has rested this long. */
+const WHEEL_REST_MS = 120;
 
 /**
  * NOTE: the view of pagemark's own viewer. It owns where the pages are: their layout, the zoom, the scroll position,
@@ -47,6 +49,8 @@ export type Viewport = View & {
 
 export function createViewport(stage: Stage, options: { onPageInView?: (page: number) => void; fit?: ViewerFit }): Viewport {
   const { scroll, pages } = stage;
+  /** NOTE: what is stretched while a reader is still zooming: the pages, and what floats beside a place on them. */
+  const stretched = [stage.column, stage.floats];
   const listeners = new Set<(reason: ViewChange, shift: ViewShift) => void>();
   const STILL: ViewShift = { x: 0, y: 0, byReader: true };
   let zoom = 1;
@@ -71,6 +75,30 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
    * tried until then.
    */
   let sentTo: { page: number; rect?: Box } | null = null;
+  /**
+   * NOTE: a zoom a reader is still making, with two fingers or the wheel. Until it rests the pages keep the layout
+   * they have and are only stretched about the place the reader took hold of: scaling what is already drawn costs
+   * no layout, however many pages and words there are, so the pages follow the fingers. They are laid out once, at
+   * the zoom the reader left them at. `zoom` is the zoom the pages are laid out at throughout.
+   */
+  let stretch: {
+    /** NOTE: the point of a page the reader took hold of, which stays under the hold. */
+    held: StagePage | undefined;
+    unitX: number;
+    unitY: number;
+    /** NOTE: where that point lies in the content as it is laid out. */
+    origin: { x: number; y: number };
+    /** NOTE: where in the pane the hold is now. */
+    at: { x: number; y: number };
+    /** NOTE: the zoom asked for so far. */
+    zoom: number;
+  } | null = null;
+  let wheelRest: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * NOTE: a speck at the far corner of the content while it is stretched. Stretched smaller, the content would
+   * leave the pane less to scroll, and the browser would move the pane to fit.
+   */
+  let farCorner: HTMLElement | null = null;
 
   const notify = (reason: ViewChange, shift: ViewShift = STILL) => {
     for (const listener of [...listeners]) listener(reason, shift);
@@ -153,18 +181,33 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     return right && contentX >= (left.box.offsetLeft + left.box.offsetWidth + right.box.offsetLeft) / 2 ? right.index : left.index;
   };
 
+  /** NOTE: how far the stretched content is drawn from where it is laid out, and how much larger. */
+  const stretchNow = () => {
+    if (!stretch) return null;
+    return { by: stretch.zoom / zoom, x: stretch.at.x - (stretch.origin.x - scroll.scrollLeft), y: stretch.at.y - (stretch.origin.y - scroll.scrollTop), origin: stretch.origin };
+  };
+
+  /** NOTE: the place in the content, as it is laid out, that is drawn at a place of the pane. */
+  const laidOutAt = (clientX: number, clientY: number) => {
+    const bounds = scroll.getBoundingClientRect();
+    const seen = { x: clientX - bounds.left + scroll.scrollLeft, y: clientY - bounds.top + scroll.scrollTop };
+    const drawn = stretchNow();
+    if (!drawn) return seen;
+    return { x: drawn.origin.x + (seen.x - drawn.origin.x - drawn.x) / drawn.by, y: drawn.origin.y + (seen.y - drawn.origin.y - drawn.y) / drawn.by };
+  };
+
   const pointOn: Viewport["pointOn"] = (index, clientX, clientY) => {
     const page = pages[index];
     if (!page) return null;
-    const bounds = scroll.getBoundingClientRect();
-    const across = (clientX - bounds.left + scroll.scrollLeft - page.box.offsetLeft) / zoom;
-    const down = (clientY - bounds.top + scroll.scrollTop - page.box.offsetTop) / zoom;
+    const place = laidOutAt(clientX, clientY);
+    const across = (place.x - page.box.offsetLeft) / zoom;
+    const down = (place.y - page.box.offsetTop) / zoom;
     return { page: index, ...unturnedPoint(page.size, rotation, { x: across, y: down }) };
   };
 
   const pointAt: Viewport["pointAt"] = (clientX, clientY) => {
-    const bounds = scroll.getBoundingClientRect();
-    const point = pointOn(pageAt(clientX - bounds.left + scroll.scrollLeft, clientY - bounds.top + scroll.scrollTop), clientX, clientY);
+    const place = laidOutAt(clientX, clientY);
+    const point = pointOn(pageAt(place.x, place.y), clientX, clientY);
     const size = point ? pages[point.page]?.size : undefined;
     if (!point || !size) return null;
     return point.x >= 0 && point.y >= 0 && point.x <= size.width && point.y <= size.height ? point : null;
@@ -206,8 +249,56 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     notify("zoom");
   };
 
+  const drawStretch = () => {
+    const drawn = stretchNow();
+    if (!drawn) return;
+    for (const node of stretched) node.style.transform = `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.by})`;
+  };
+
+  /** NOTE: stretches the pages to a zoom about the reader's hold, taking hold at `at` if nothing is held yet. */
+  const stretchTo = (next: number, at: { x: number; y: number }, heldAt = at) => {
+    if (!stretch) {
+      const origin = { x: scroll.scrollLeft + heldAt.x, y: scroll.scrollTop + heldAt.y };
+      const held = pages[pageAt(origin.x, origin.y)];
+      stretch = { held, unitX: held ? (origin.x - held.box.offsetLeft) / zoom : 0, unitY: held ? (origin.y - held.box.offsetTop) / zoom : 0, origin, at, zoom };
+      farCorner = element("pm-far-corner");
+      farCorner.style.cssText = `position:absolute;left:${scroll.scrollWidth - 1}px;top:${scroll.scrollHeight - 1}px;width:1px;height:1px;visibility:hidden;pointer-events:none`;
+      scroll.append(farCorner);
+      for (const node of stretched) {
+        node.style.transformOrigin = `${origin.x - node.offsetLeft}px ${origin.y - node.offsetTop}px`;
+        node.style.willChange = "transform";
+      }
+    }
+    stretch.zoom = clamp(next, MIN_ZOOM, MAX_ZOOM);
+    stretch.at = at;
+    drawStretch();
+  };
+
+  /** NOTE: lays the pages out at the zoom they were stretched to, with the point the reader held still under the hold. */
+  const settleStretch = () => {
+    clearTimeout(wheelRest);
+    if (!stretch) return;
+    const { held, unitX, unitY, at, zoom: asked } = stretch;
+    stretch = null;
+    for (const node of stretched) {
+      node.style.transform = "";
+      node.style.transformOrigin = "";
+      node.style.willChange = "";
+    }
+    farCorner?.remove();
+    farCorner = null;
+    zoom = asked;
+    layout();
+    if (held) {
+      scroll.scrollLeft = held.box.offsetLeft + unitX * zoom - at.x;
+      scroll.scrollTop = held.box.offsetTop + unitY * zoom - at.y;
+    }
+    settle();
+  };
+
   /** NOTE: the page point under `anchor` stays under it, so a zoom never moves what the reader is looking at. */
   const applyZoom = (next: number, anchor?: { x: number; y: number }) => {
+    settleStretch();
     const at = anchor ?? { x: scroll.clientWidth / 2, y: scroll.clientHeight / 2 };
     const held = pages[pageAt(scroll.scrollLeft + at.x, scroll.scrollTop + at.y)];
     const unitX = held ? (scroll.scrollLeft + at.x - held.box.offsetLeft) / zoom : 0;
@@ -236,6 +327,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
    * since the pages now take another shape.
    */
   const layOutAgain = (change: () => void) => {
+    settleStretch();
     const middle = { x: scroll.clientWidth / 2, y: scroll.clientHeight / 2 };
     const bounds = scroll.getBoundingClientRect();
     const kept = pointOn(pageAt(scroll.scrollLeft + middle.x, scroll.scrollTop + middle.y), bounds.left + middle.x, bounds.top + middle.y);
@@ -260,10 +352,12 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     const bounds = scroll.getBoundingClientRect();
     const delta = clamp(event.deltaY, -40, 40);
     fit = null;
-    applyZoom(zoom * Math.exp(-delta * 0.01), { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
+    stretchTo((stretch?.zoom ?? zoom) * Math.exp(-delta * 0.01), { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
+    clearTimeout(wheelRest);
+    wheelRest = setTimeout(settleStretch, WHEEL_REST_MS);
   };
 
-  /** NOTE: two fingers down: how far apart they were and the zoom at that moment, and where the middle between them was last. */
+  /** NOTE: two fingers down: how far apart they were and the zoom at that moment, and where the middle between them was then. */
   let pinch: { distance: number; zoom: number; x: number; y: number } | null = null;
 
   const between = (event: TouchEvent) => {
@@ -275,6 +369,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
 
   const onTouchStart = (event: TouchEvent) => {
     const span = event.touches.length === 2 ? between(event) : null;
+    if (span) settleStretch();
     pinch = span && span.distance > 0 ? { ...span, zoom } : null;
   };
 
@@ -287,19 +382,15 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   const onTouchMove = (event: TouchEvent) => {
     const span = pinch && event.touches.length === 2 ? between(event) : null;
     if (!pinch || !span) return;
-    if (event.cancelable) {
-      event.preventDefault();
-      scroll.scrollLeft -= span.x - pinch.x;
-      scroll.scrollTop -= span.y - pinch.y;
-    }
-    pinch.x = span.x;
-    pinch.y = span.y;
+    if (event.cancelable) event.preventDefault();
     fit = null;
-    applyZoom(pinch.zoom * (span.distance / pinch.distance), { x: span.x, y: span.y });
+    stretchTo(pinch.zoom * (span.distance / pinch.distance), { x: span.x, y: span.y }, { x: pinch.x, y: pinch.y });
   };
 
   const onTouchEnd = (event: TouchEvent) => {
-    if (event.touches.length < 2) pinch = null;
+    if (event.touches.length >= 2) return;
+    pinch = null;
+    settleStretch();
   };
 
   const onScroll = () => {
@@ -317,6 +408,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
 
   /** NOTE: the move kept for the first layout, made at once, since a reader opening a document there should not watch it glide. */
   const makeSentMove = (sent: { page: number; rect?: Box }) => {
+    settleStretch();
     if (fit) zoom = clamp(fittedZoom(fit), MIN_ZOOM, MAX_ZOOM);
     layout();
     ownMove();
@@ -332,6 +424,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
 
   const resizeObserver = new ResizeObserver(() => {
     if (!hasSize()) return;
+    settleStretch();
     isLaidOut = true;
     const sent = sentTo;
     sentTo = null;
@@ -383,13 +476,16 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       const place = inContent(index, box);
       if (!place) return null;
       const bounds = scroll.getBoundingClientRect();
-      return { left: bounds.left - scroll.scrollLeft + place.x, top: bounds.top - scroll.scrollTop + place.y, width: place.width, height: place.height };
+      const drawn = stretchNow();
+      const [x, y, by] = drawn ? [drawn.origin.x + (place.x - drawn.origin.x) * drawn.by + drawn.x, drawn.origin.y + (place.y - drawn.origin.y) * drawn.by + drawn.y, drawn.by] : [place.x, place.y, 1];
+      return { left: bounds.left - scroll.scrollLeft + x, top: bounds.top - scroll.scrollTop + y, width: place.width * by, height: place.height * by };
     },
 
     paneBox: () => ({ x: scroll.scrollLeft, y: scroll.scrollTop, width: scroll.clientWidth, height: scroll.clientHeight }),
 
     revealRect(index, rect) {
       if (!pages[index]) return;
+      settleStretch();
       if (!isLaidOut || !hasSize()) {
         sentTo = { page: index, rect };
         return;
@@ -401,6 +497,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
 
     goToPage(index) {
       if (!pages[index]) return;
+      settleStretch();
       if (!isLaidOut || !hasSize()) {
         sentTo = { page: index };
         return;
@@ -409,6 +506,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     },
 
     moveBy(x, y) {
+      settleStretch();
       ownMove();
       scroll.scrollLeft += x * zoom;
       scroll.scrollTop += y * zoom;
@@ -464,6 +562,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
       listeners.clear();
       cancelAnimationFrame(scrollFrame);
       clearTimeout(ownMoveTimer);
+      clearTimeout(wheelRest);
       resizeObserver.disconnect();
       scroll.removeEventListener("wheel", onWheel);
       scroll.removeEventListener("touchstart", onTouchStart);

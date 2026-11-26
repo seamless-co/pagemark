@@ -8,6 +8,8 @@ import type { ViewPage } from "./view.ts";
  */
 export type Stage = {
   scroll: HTMLDivElement;
+  /** NOTE: what holds the pages one under another, and is laid out again at each zoom. */
+  column: HTMLDivElement;
   floats: HTMLDivElement;
   pages: ReadonlyArray<StagePage>;
   destroy(): void;
@@ -42,6 +44,7 @@ export function createStage(container: HTMLElement, pages: ReadonlyArray<ViewerP
   container.replaceChildren(scroll);
   return {
     scroll,
+    column,
     floats,
     pages: staged,
     destroy: () => {

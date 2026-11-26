@@ -87,6 +87,32 @@ test("zooming keeps the point of the page at the middle of the pane there, sharp
   assert.equal(squash(await page.locator(".readout.zoom").innerText()), zoomBefore);
 });
 
+test("the wheel with Ctrl held stretches the pages about the pointer at once, and they are laid out once it rests", async ({ page }) => {
+  const id = await open(page, "agreement-digital.pdf");
+  await page.fill('input[type="search"]', "hourly rate");
+  await waitForCount(page, "1 of 3");
+  const before = await restingBoxOf(page, '[data-mark-id="match-0"]');
+  const pointer = middleOf(before);
+  const laidOutAt = () => page.evaluate(() => document.querySelector<HTMLElement>(".pm-scroll")?.style.getPropertyValue("--pm-zoom") ?? "");
+  const zoomBefore = await laidOutAt();
+
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.keyboard.down("Control");
+  for (let turn = 0; turn < 6; turn += 1) await page.mouse.wheel(0, -30);
+  const during = await boxOf(page.locator('[data-mark-id="match-0"]'));
+  assert.equal(await laidOutAt(), zoomBefore, "no page is laid out again while the wheel still turns");
+  assert.ok(during.width > before.width * 1.3, `the words under the pointer are shown larger at once: ${Math.round(before.width)} to ${Math.round(during.width)} px`);
+  const carried = middleOf(during);
+  assert.ok(Math.hypot(carried.x - pointer.x, carried.y - pointer.y) <= 6, "and stay under the pointer");
+  await page.keyboard.up("Control");
+
+  await page.waitForFunction((was) => document.querySelector<HTMLElement>(".pm-scroll")?.style.getPropertyValue("--pm-zoom") !== was, zoomBefore);
+  assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>(".pm-column")?.style.transform ?? ""), "", "once the wheel rests nothing is left stretched");
+  const after = middleOf(await restingBoxOf(page, '[data-mark-id="match-0"]'));
+  assert.ok(Math.hypot(after.x - pointer.x, after.y - pointer.y) <= 6, "and the words are still under the pointer");
+  await assertMarkOnWords(page, id, "hourly rate");
+});
+
 test("a window made wider sharpens the page it fits, though nothing scrolled and no page came or went", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 700 });
   await open(page, "invoice-digital.pdf");

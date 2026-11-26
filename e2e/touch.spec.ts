@@ -96,6 +96,42 @@ test(
 );
 
 test(
+  "on a touch screen, the pages follow two fingers at once, and are laid out again only when the fingers lift",
+  async ({ page }) => {
+    await open(page, "agreement-digital.pdf");
+    await page.fill('input[type="search"]', "hourly rate");
+    await waitForCount(page, "1 of 3");
+    await page.waitForTimeout(900);
+    const mark = page.locator('[data-mark-id="match-0"]');
+    const before = await boxOf(mark);
+    const centre = middleOf(before);
+    const laidOutAt = () => page.evaluate(() => document.querySelector<HTMLElement>(".pm-scroll")?.style.getPropertyValue("--pm-zoom") ?? "");
+    const stretched = () => page.evaluate(() => document.querySelector<HTMLElement>(".pm-column")?.style.transform ?? "");
+    const zoomBefore = await laidOutAt();
+    const fingers = (by: number) => [
+      { x: centre.x - 40 - by, y: centre.y },
+      { x: centre.x + 40 + by, y: centre.y },
+    ];
+
+    await touch(page, "touchStart", fingers(0));
+    for (let step = 1; step <= 8; step += 1) await touch(page, "touchMove", fingers(step * 5));
+    const during = await boxOf(mark);
+    assert.equal(await laidOutAt(), zoomBefore, "no page is laid out again while the fingers are down");
+    assert.ok(during.width > before.width * 1.7 && during.width < before.width * 2.3, `the words are shown twice as large at once: ${Math.round(before.width)} to ${Math.round(during.width)} px`);
+    const carried = middleOf(during);
+    assert.ok(Math.hypot(carried.x - centre.x, carried.y - centre.y) <= 12, "and stay between the fingers");
+
+    await touch(page, "touchEnd", []);
+    await page.waitForFunction((was) => document.querySelector<HTMLElement>(".pm-scroll")?.style.getPropertyValue("--pm-zoom") !== was, zoomBefore);
+    assert.equal(await stretched(), "", "once the fingers lift, the pages are laid out at the new zoom and nothing is left stretched");
+    const after = await boxOf(mark);
+    assert.ok(after.width > before.width * 1.7 && after.width < before.width * 2.3, "at the size the fingers left them");
+    const rested = middleOf(after);
+    assert.ok(Math.hypot(rested.x - centre.x, rested.y - centre.y) <= 12, "with the words still between where the fingers were");
+  },
+);
+
+test(
   "on a touch screen, turned pages are read where a finger taps, press their marks, and zoom about two fingers",
   async ({ page }) => {
     const id = await open(page, "agreement-digital.pdf");
