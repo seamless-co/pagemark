@@ -113,6 +113,17 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     }, OWN_MOVE_REST_MS);
   };
 
+  /**
+   * NOTE: a reader who turns the wheel or puts a finger down while the pages glide takes them over. The glide is
+   * stopped where it is, since the browser lets a glide run on to its end and drops what the reader did meanwhile.
+   */
+  const takeOver = () => {
+    if (!isOwnMove) return;
+    clearTimeout(ownMoveTimer);
+    isOwnMove = false;
+    scroll.scrollTo({ left: scroll.scrollLeft, top: scroll.scrollTop, behavior: "instant" });
+  };
+
   /** NOTE: a page as it stands on the screen: as wide as it is high once turned a quarter. */
   const shown = (page: StagePage) => turnedSize(page.size, rotation);
 
@@ -347,7 +358,10 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   };
 
   const onWheel = (event: WheelEvent) => {
-    if (!event.ctrlKey && !event.metaKey) return;
+    if (!event.ctrlKey && !event.metaKey) {
+      takeOver();
+      return;
+    }
     event.preventDefault();
     const bounds = scroll.getBoundingClientRect();
     const delta = clamp(event.deltaY, -40, 40);
@@ -368,6 +382,7 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
   };
 
   const onTouchStart = (event: TouchEvent) => {
+    takeOver();
     const span = event.touches.length === 2 ? between(event) : null;
     if (span) settleStretch();
     pinch = span && span.distance > 0 ? { ...span, zoom } : null;

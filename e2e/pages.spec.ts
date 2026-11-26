@@ -243,6 +243,33 @@ test("for a reader who asked for less motion, going to the next page is there at
   await page.waitForFunction(() => /Page 2 of 120/.test(document.querySelector(".readout")?.textContent ?? ""), undefined, { timeout: 10_000 });
 });
 
+test("a reader who turns the wheel while the pages glide takes them over, and the wheel is not lost", async ({ page }) => {
+  await open(page, "agreement-long.pdf");
+  const paneBox = await boxOf(page.locator(".pm-scroll"));
+  const top = () => page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTop ?? 0);
+  // NOTE: the next page is near enough to glide to; left alone, the glide ends with that page at the top of the pane.
+  const whereTheGlideEnds = await page.evaluate(() => (document.querySelector<HTMLElement>('.pm-page[data-page="1"]')?.offsetTop ?? 0) - 12);
+  await page.click(".thumbs li:nth-child(2) button");
+  // NOTE: the press left the pointer on the thumbnail, and the wheel turns what is under the pointer.
+  await page.mouse.move(paneBox.x + paneBox.width / 2, paneBox.y + paneBox.height / 2);
+  await page.waitForFunction(() => (document.querySelector(".pm-scroll")?.scrollTop ?? 0) > 40);
+  assert.ok((await top()) < whereTheGlideEnds - 300, "the pages are still gliding when the wheel turns");
+  await page.mouse.wheel(0, -400);
+  let last = -1;
+  await page.waitForFunction(
+    (previous) => {
+      const now = document.querySelector(".pm-scroll")?.scrollTop ?? 0;
+      const isAtRest = now === (window as unknown as { seen?: number }).seen;
+      (window as unknown as { seen?: number }).seen = now;
+      return isAtRest && previous !== now;
+    },
+    last,
+    { polling: 150 },
+  );
+  last = await top();
+  assert.ok(last < whereTheGlideEnds - 200, `the pages rest where the reader's wheel left them, not where the glide was going: at ${Math.round(last)} px, short of ${Math.round(whereTheGlideEnds)}`);
+});
+
 test("the pane a keyboard reaches has a role and a name", async ({ page }) => {
   await open(page, "handbook-links.pdf");
   const pane = page.locator(".pm-scroll");
