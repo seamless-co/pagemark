@@ -3,8 +3,9 @@
 This guide puts pagemark's browser side into another project. The package is on npm as `@seamless-co/pagemark`,
 under the MIT licence.
 
-The package holds the parts that run in a browser. The server and OCR are not in it. Refer to
-[Limitations](../reference/limitations.md#packaging) for what that leaves out.
+The package holds the parts that run in a browser, and one path for Node.js: the engine apart from its caller. The
+server and OCR are not in it. Refer to [Limitations](../reference/limitations.md#packaging) for what that leaves
+out.
 
 ## Install it
 
@@ -54,6 +55,7 @@ import "pagemark/viewer.css";
 | `pagemark/document` | The open document, and the sources that need no engine: a server, a split and a handover |
 | `pagemark/browser` | The source that opens a PDF in the reader's own browser |
 | `pagemark/reader`, `pagemark/engine` | What `pagemark/browser` is built on |
+| `pagemark/engine/isolated` | In Node.js only: the engine in a thread of its own or, given a memory limit, in a process of its own |
 
 ## Serve the engine's file
 

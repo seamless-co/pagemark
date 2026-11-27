@@ -16,12 +16,13 @@ server, follow [Run the server](../guides/run-the-server.md).
 | `PAGEMARK_MAX_PICTURE_MEGAPIXELS` | `50` | The most pixels a picture file may have, in millions |
 | `PAGEMARK_MAX_READINGS` | `2` | How many documents are read at the same moment |
 | `PAGEMARK_ENGINE_SECONDS` | `30` | The longest the engine may take to open a file, or to read or draw one page |
+| `PAGEMARK_ENGINE_MEMORY_MB` | None | The most memory the engine may hold for one file, in megabytes. Set, each file's engine runs in a process of its own. |
 
 A value that is not a number above 0 is ignored, and the default applies.
 
 ## Limits
 
-Each limit has a default, so a server that sets none is still limited.
+Each limit but the engine's memory has a default, so a server that sets none is still limited in everything else.
 
 | Limit | Default | Set with | Past it |
 |---|---|---|---|
@@ -30,6 +31,7 @@ Each limit has a default, so a server that sets none is still limited.
 | Pages in a PDF | 2,000 | `PAGEMARK_MAX_PAGES`, or `limits.maxPages` | The document fails with the reason. None of it is read. |
 | Pixels in a picture file | 50 megapixels | `PAGEMARK_MAX_PICTURE_MEGAPIXELS`, or `limits.maxPicturePixels` | The document fails with the reason, before the picture is unpacked |
 | Time for the engine to open a file, or to read or draw one page | 30 seconds | `PAGEMARK_ENGINE_SECONDS`, or `isolatedEngine({ timeoutMs })` | The engine's thread is ended. While reading, the document fails with the reason. For a page image, the answer is `504`. |
+| Memory the engine holds for one file | None | `PAGEMARK_ENGINE_MEMORY_MB`, or `isolatedEngine({ memoryLimit })` in bytes | The engine's process is ended. While reading, the document fails with the reason. For a page image, the answer is `504`. |
 | Documents read at the same moment | 2 | `PAGEMARK_MAX_READINGS`, or `limits.maxReadingsAtOnce` | Later uploads wait their turn, shown as `reading` |
 | Quotes in one request | 200 | Fixed | Refused with `400` |
 | Marks and boxes in one marked page image | 500 and 5,000 | Fixed | Refused with `400` |
@@ -47,6 +49,6 @@ each whole page image that was asked for. One box of a page is drawn on request 
 ## Related
 
 - [HTTP API](http-api.md#refusals) lists the status of each refusal.
-- [Architecture](../explanation/architecture.md#the-engine-runs-in-a-thread-of-its-own) explains the engine's time
-  limit.
+- [Architecture](../explanation/architecture.md#the-engine-runs-apart-from-its-caller) explains the engine's time
+  and memory limits.
 - Return to the [documentation map](../../README.md#documentation).

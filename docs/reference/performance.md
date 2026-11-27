@@ -16,6 +16,8 @@ figures come from a private collection of 344 real PDFs, from which only counts 
 | Reading a digital page from its text layer | About 5 ms, of which about 3 ms is drawing the page once to look for hidden words |
 | Reading a 120-page digital PDF | About 550 ms |
 | Opening a file in the engine's own thread | About 30 ms |
+| Opening a file in the engine's own process, as a memory limit asks | About 55 ms |
+| A page image of 8 MB copied from the engine's process, where a thread hands it over | About 1 ms more |
 | The longest the server's own thread pauses while a document is read | 4 ms |
 
 A scanned page costs the time OCR takes, which depends on the page. In one trial, a photograph of 18 megapixels was

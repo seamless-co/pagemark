@@ -89,7 +89,7 @@ Terms such as reading, text layer, mark and tile are defined in the [glossary](d
 |---|---|
 | `packages/core` | The reading format, and finding, locating and comparing. No dependencies. |
 | `packages/reader` | Turns a file into a reading. Owns the shapes of the engine, the OCR and the converter it is handed. |
-| `packages/engine` | PDFium behind the reader's engine shape, in Node.js and in a browser worker, and the remote that reaches it in a thread of its own. |
+| `packages/engine` | PDFium behind the reader's engine shape, in Node.js and in a browser worker, and the remote that reaches it in a thread or a process of its own. |
 | `packages/ocr-tesseract` | Tesseract behind the reader's OCR shape. |
 | `packages/server` | The HTTP API, the documents it keeps, and page images with marks drawn in. |
 | `packages/document` | The open document, the shape of its source, and the sources that need no engine. |

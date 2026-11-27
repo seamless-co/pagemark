@@ -18,7 +18,7 @@ package exists for.
 |---|---|
 | `pagemark-core` | The reading format. Finding a quote, locating words, comparing versions, telling paragraphs apart, gathering hidden words. |
 | `pagemark-reader` | The shapes of the engine, the OCR and the converter. `readLayerPage` reads one page from its text layer, the same way on a server and in a browser. `readDocument` adds OCR and runs on a server. |
-| `pagemark-engine` | PDFium behind the reader's `PdfEngine` shape. It runs in the caller's thread, or with `pagemark-engine/isolated` in a thread of its own. |
+| `pagemark-engine` | PDFium behind the reader's `PdfEngine` shape. It runs in the caller's thread, or with `pagemark-engine/isolated` apart from it: in a thread of its own or, given a memory limit, in a process of its own. |
 | `pagemark-ocr-tesseract` | Tesseract behind the reader's `OcrEngine` shape. |
 | `pagemark-server` | The HTTP API, and `createDocuments`, which reads each upload and keeps readings and page images in a store. |
 | `pagemark-document` | The open document, which fetches words as they are needed and answers for the whole file. The shape of its source, and the sources that need no engine: a server, a split between two sources, and a handover from one to another. |
@@ -88,7 +88,7 @@ No part fetches or draws a page itself. Pictures asks the document's source, so 
 server, with the browser engine, or with both. [How pages are drawn](how-pages-are-drawn.md) explains what it asks
 for and when.
 
-## The engine runs in a thread of its own
+## The engine runs apart from its caller
 
 PDFium's calls block until they finish and cannot be interrupted. A page that never finishes would stop everything
 else in the same thread. The server therefore opens each file in a worker thread, through
@@ -96,9 +96,16 @@ else in the same thread. The server therefore opens each file in a worker thread
 only that document fails. The browser engine runs in a web worker for the same reason, so the page stays responsive
 while a page is drawn.
 
-Both threads are reached the same way, through `pagemark-engine/remote`. The engine's thread serves one object, and
-the caller's thread holds a remote of it: an object with the same methods, each of which sends its call across and
-answers with what comes back.
+A thread bounds time and not memory. PDFium's memory is WebAssembly's, which no setting of Node.js bounds, and a
+thread's memory is the caller's own and cannot be told apart from it. So `isolatedEngine` given a `memoryLimit` runs
+the engine in a process of its own instead. The process is asked what it holds ten times a second and is ended once
+that passes the limit, and only that document fails. It is started with none of the caller's environment, so
+nothing kept there reaches code that reads a stranger's file. A process whose caller has gone ends by itself, even
+in the middle of a page that never finishes.
+
+A thread and a process are reached the same way, through `pagemark-engine/remote`. The engine's side serves one
+object, and the caller's side holds a remote of it: an object with the same methods, each of which sends its call
+across and answers with what comes back.
 
 ![Code in the caller's thread calls readPage on the remote. The remote keeps a promise under a new id and posts a message with that id, the method's name and its values to the engine's thread. There, serve runs the method of that name on the engine and posts back a message with the same id and what the engine gave. The remote finds the promise it kept under that id and resolves it, and the caller has its answer.](../assets/remote-call-sequence.svg)
 
@@ -110,17 +117,19 @@ time and its time limit, and the browser's dropping of a page nobody wants any m
 
 | | Serves | Holds the remote |
 |---|---|---|
-| On the server | `isolated-worker.ts`: open a file, then a page's size, its characters, its picture | `isolated.ts` |
+| On the server, in a thread or a process | `isolated-worker.ts`: open a file, then a page's size, its characters, its picture | `isolated.ts` |
 | In the browser | `worker.ts`: open a file, then a page's picture ready to show, and its words read and judged | `local-pdf.ts` |
 
-Memory that is large is handed over, not copied. In the browser the file goes in as a `Blob`, which the engine reads
-a piece at a time, so it never sits whole in the engine's memory. On the server the file's bytes go in, and a page's
-pixels come out.
+Between threads, memory that is large is handed over, not copied. In the browser the file goes in as a `Blob`,
+which the engine reads a piece at a time, so it never sits whole in the engine's memory. On the server the file's
+bytes go in, and a page's pixels come out. Two processes share no memory, so to and from a process both are copied.
+[Performance](../reference/performance.md#reading) gives what that costs.
 
 ## One package for other projects
 
 The packages that run in a browser are also built into a single package with a path for each part, published on npm
-as `@seamless-co/pagemark`. Follow [Install the package](../guides/install-the-package.md) to install it and use it.
+as `@seamless-co/pagemark`. It holds one path that needs Node.js as well, `pagemark/engine/isolated`. Follow
+[Install the package](../guides/install-the-package.md) to install it and use it.
 
 ## Related
 

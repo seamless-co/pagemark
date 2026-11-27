@@ -43,6 +43,7 @@ pnpm --filter pagemark-server dev
 | Refuse long PDFs or very large pictures | `PAGEMARK_MAX_PAGES`, `PAGEMARK_MAX_PICTURE_MEGAPIXELS` |
 | Read more or fewer documents at the same moment | `PAGEMARK_MAX_READINGS` |
 | Give a slow page more or less time | `PAGEMARK_ENGINE_SECONDS` |
+| Stop a file that takes too much memory | `PAGEMARK_ENGINE_MEMORY_MB` |
 | Read scans that carry an earlier OCR's words again | `PAGEMARK_SCAN_LAYERS=reread` |
 | Read another language by OCR | `PAGEMARK_OCR_LANGUAGE` |
 
@@ -75,7 +76,7 @@ import { createApp, createDocuments, folderStore } from "pagemark-server";
 
 const documents = createDocuments({
   store: folderStore("/var/lib/pagemark"),
-  openPdf: isolatedEngine({ timeoutMs: 30_000 }),
+  openPdf: isolatedEngine({ timeoutMs: 30_000, memoryLimit: 640_000_000 }),
   ocr: tesseractEngine("eng"),
   limits: { maxPages: 500 },
 });

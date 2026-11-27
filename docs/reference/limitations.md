@@ -88,8 +88,13 @@ use depends on.
   application.
 - **Nothing deletes a document.** There is no endpoint for it, and no expiry.
 - **Documents are kept in a folder.** A bucket or a database needs a store of your own.
-- **The engine's memory is not bounded.** The time limit stops a slow page, but not a file built to use up memory.
-- **Every open file has an engine thread of its own**, which is simple, and wasteful when many documents are open.
+- **The engine's memory is not bounded unless you set a limit.** The time limit stops a slow page, but not a file
+  built to use up memory. Set `PAGEMARK_ENGINE_MEMORY_MB`, or give `isolatedEngine` a `memoryLimit`, to run each
+  file's engine in a process that is ended once it holds more.
+- **A memory limit can be passed for a moment.** The process is asked what it holds ten times a second, so it can
+  take more in between.
+- **Every open file has an engine thread or process of its own**, which is simple, and wasteful when many documents
+  are open.
 - **A tile already being drawn is finished** even when the browser no longer wants it.
 - **A marked page image is of a whole page.** Marks cannot be drawn into one box of it.
 - **A document read by an earlier version keeps its old reading** until it is read again. The reading carries no
@@ -97,13 +102,16 @@ use depends on.
 
 ## Packaging
 
-- **The package holds the browser side only.** The server, the reader with OCR, and the Tesseract engine are used
-  from inside this repository.
+- **The package holds the browser side, and the engine apart from its caller.** The server, the reader with OCR, and
+  the Tesseract engine are used from inside this repository.
 - **No check runs on its own.** The tests and the browser checks are run by hand before a commit.
 
 ## What has not been proven
 
 - The engine's time limit is proven with stand-ins that hang or die, not with a real PDF built to be slow.
+- The engine's memory limit is proven with a stand-in that holds more and more, and with the real engine asked for a
+  picture larger than its limit, not with a real PDF built to use up memory. One tried, a page holding a picture of
+  144 megapixels, was drawn within a limit of 268 MB.
 - The largest document tried has 120 pages.
 - Costs were measured on one machine. Refer to [Performance](performance.md#what-these-figures-stand-on).
 
