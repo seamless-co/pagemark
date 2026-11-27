@@ -174,12 +174,14 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
   view.pane.addEventListener("keydown", onKey);
   view.pane.addEventListener("focusin", onFocus);
 
-  /** NOTE: what a mark's boxes say of it beyond their place: its tone and, on the first, the button it is. */
+  /** NOTE: what a mark's boxes say of it beyond their place: its tone, which is first and which last, and, on the first, the button it is. */
   const dress = (nodes: ReadonlyArray<HTMLElement>, mark: ViewerMark, was?: ViewerMark) => {
     for (const node of nodes) {
       if (was?.tone !== undefined && was.tone !== mark.tone) node.classList.remove(`pm-mark-${was.tone}`);
       if (mark.tone) node.classList.add(`pm-mark-${mark.tone}`);
     }
+    nodes[0]?.classList.add("pm-mark-first");
+    nodes.at(-1)?.classList.add("pm-mark-last");
     const button = nodes[0];
     if (!button) return;
     if (mark.label === undefined) {

@@ -130,3 +130,20 @@ test("marks set again keep the elements of every mark whose boxes did not move, 
   assert.notEqual(drawn.tops.after[0], drawn.tops.before, "at its new place");
   assert.deepEqual(drawn.order, ["new", "kept", "kept", "moved"], "and the marks stand in the order they were set, with the one left out gone");
 });
+
+test("the first and the last box of a mark say so, for a look that opens on one line and closes on another", async ({ page }) => {
+  await openBare(page, "agreement-long.pdf", PANE);
+  const ends = await page.evaluate(() => {
+    const { viewer, container } = (window as unknown as { opening: { viewer: { setMarks(marks: ReadonlyArray<object>): void }; container: HTMLElement } }).opening;
+    const line = (y: number) => ({ x: 72, y, width: 300, height: 12 });
+    viewer.setMarks([
+      { id: "wrapped", page: 0, rects: [line(100), line(116), line(132)] },
+      { id: "one", page: 0, rects: [line(200)] },
+    ]);
+    const endsOf = (id: string) =>
+      [...container.querySelectorAll(`.pm-mark[data-mark-id="${id}"]`)].map((node) => [...node.classList].filter((name) => name === "pm-mark-first" || name === "pm-mark-last").join(" "));
+    return { wrapped: endsOf("wrapped"), one: endsOf("one") };
+  });
+  assert.deepEqual(ends.wrapped, ["pm-mark-first", "", "pm-mark-last"], "a mark over three lines opens on the first and closes on the last");
+  assert.deepEqual(ends.one, ["pm-mark-first pm-mark-last"], "and a mark of one box is both");
+});

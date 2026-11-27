@@ -160,6 +160,11 @@ Each box of a mark is an element with the class `pm-mark`, and `pm-mark-<tone>` 
 mark's id in `data-mark-id`. A mark in focus also has `pm-mark-focused`, and is drawn in the focus colour whatever
 its tone. The tones of a comparison and of hidden words keep their own colour in focus and take the ring alone.
 
+| Class | On | For |
+|---|---|---|
+| `pm-mark-first`, `pm-mark-last` | The first and the last box of a mark. A mark of one box has both. | A look that opens on one line and closes on another, such as corners rounded only at a mark's ends |
+| `pm-mark-focused` | Every box of a mark in focus | The mark in hand, set with `focusMark` |
+
 ### Marks set again
 
 `setMarks` and `setLayer` take the whole list each time. A mark of the same id whose page and boxes did not change
