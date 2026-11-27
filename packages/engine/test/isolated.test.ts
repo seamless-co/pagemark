@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { EngineStopped } from "pagemark-reader";
 
 import { openPdf } from "../src/index.ts";
-import { isolatedEngine } from "../src/isolated.ts";
+import { EngineDied, isolatedEngine } from "../src/isolated.ts";
 
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 const stub = (name: string) => new URL(`./${name}-worker.ts`, import.meta.url);
@@ -88,7 +88,7 @@ test("pages waiting their turn are not mistaken for one slow page", async () => 
 test("an engine that dies tells its callers instead of leaving them waiting", async () => {
   const pdf = await isolatedEngine({ timeoutMs: 5000, worker: stub("dying") })(new Uint8Array([1]));
   const started = performance.now();
-  await assert.rejects(Promise.resolve(pdf.readPage(0)), (error: unknown) => error instanceof EngineStopped && /before it answered/.test(error.message));
+  await assert.rejects(Promise.resolve(pdf.readPage(0)), (error: unknown) => error instanceof EngineDied && /before it answered/.test(error.message) && error.exitCode === 3 && error.signal === null);
   const took = performance.now() - started;
   assert.ok(took < 1000, `they were told as it died, not when its time was up: ${Math.round(took)} ms`);
 });

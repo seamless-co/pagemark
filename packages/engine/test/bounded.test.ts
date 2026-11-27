@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { getEventListeners } from "node:events";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +10,7 @@ import { test } from "vitest";
 import { EngineStopped } from "pagemark-reader";
 
 import { openPdf } from "../src/index.ts";
-import { EngineNotStarted, isolatedEngine } from "../src/isolated.ts";
+import { EngineDied, EngineNotStarted, isolatedEngine } from "../src/isolated.ts";
 
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 const stub = (name: string) => new URL(`./${name}-worker.ts`, import.meta.url);
@@ -58,7 +59,7 @@ test("an engine that holds more memory than it may is stopped, and everyone wait
   const started = performance.now();
   const first = Promise.resolve(pdf.readPage(0));
   const second = Promise.resolve(pdf.drawPage(1, 2));
-  await assert.rejects(first, (error: unknown) => error instanceof EngineStopped && /200 MB of memory/.test(error.message));
+  await assert.rejects(first, (error: unknown) => error instanceof EngineStopped && !(error instanceof EngineDied) && /200 MB of memory/.test(error.message));
   await assert.rejects(second, EngineStopped, "what was waiting behind it is refused too");
   assert.ok(performance.now() - started < 5000, "it was stopped as it passed its limit, not when its time was up");
   assert.ok(await hasGone(engine), "its process is gone, and what it held with it");
@@ -82,7 +83,7 @@ test("a page that never finishes stops an engine in a process of its own, and th
   assert.ok(await hasGone(engine), "closing the file ends its process");
 
   const stuck = await isolatedEngine({ timeoutMs: 150, memoryLimit: ROOMY, worker: stub("stuck") })(new Uint8Array([1]));
-  await assert.rejects(Promise.resolve(stuck.readPage(0)), (error: unknown) => error instanceof EngineStopped && /page 1/.test(error.message) && /longer than/.test(error.message));
+  await assert.rejects(Promise.resolve(stuck.readPage(0)), (error: unknown) => error instanceof EngineStopped && !(error instanceof EngineDied) && /page 1/.test(error.message) && /longer than/.test(error.message));
   assert.ok(await hasGone(stuck.pageCount), "its time being up ends its process, with nobody closing the file");
   await assert.rejects(Promise.resolve(stuck.readPage(1)), EngineStopped);
   await stuck.close();
@@ -91,8 +92,22 @@ test("a page that never finishes stops an engine in a process of its own, and th
 test("an engine that dies in a process of its own tells its callers instead of leaving them waiting", async () => {
   const pdf = await isolatedEngine({ timeoutMs: 5000, memoryLimit: ROOMY, worker: stub("dying") })(new Uint8Array([1]));
   const started = performance.now();
-  await assert.rejects(Promise.resolve(pdf.readPage(0)), (error: unknown) => error instanceof EngineStopped && /before it answered/.test(error.message));
+  await assert.rejects(Promise.resolve(pdf.readPage(0)), (error: unknown) => error instanceof EngineDied && /before it answered/.test(error.message) && error.exitCode === 3 && error.signal === null);
   assert.ok(performance.now() - started < 1000, "they were told as it died, not when its time was up");
+});
+
+test("an engine ended by something outside tells its caller what ended it", async () => {
+  const pdf = await isolatedEngine({ timeoutMs: 5000, memoryLimit: ROOMY, worker: stub("stuck") })(new Uint8Array([1]));
+  const reading = Promise.resolve(pdf.readPage(0));
+  process.kill(pdf.pageCount, "SIGKILL");
+  await assert.rejects(reading, (error: unknown) => error instanceof EngineDied && error.signal === "SIGKILL" && error.exitCode === null);
+  await pdf.close();
+});
+
+test.skipIf(!existsSync("/proc/self/oom_score_adj"))("on Linux, an engine in a process of its own asks to be the first ended when the machine runs short of memory", async () => {
+  const pdf = await isolatedEngine({ memoryLimit: ROOMY, worker: stub("expendable") })(new Uint8Array([1]));
+  await pdf.close();
+  assert.equal(pdf.pageCount, 1000, "the most a process can ask for");
 });
 
 test("an engine in a process of its own is given none of the caller's environment", async () => {

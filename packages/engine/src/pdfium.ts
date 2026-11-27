@@ -96,7 +96,8 @@ export type OpenPdfOptions = {
   wasmBinary?: ArrayBuffer;
   /**
    * NOTE: the most characters read from one page. A page that holds more is read up to there and says so, where it
-   * would otherwise cost time and memory with every character a file chose to print.
+   * would otherwise cost its caller time and memory with every character a file chose to print. PDFium still lists
+   * them all for itself; an engine's limits on time and memory are what bound that.
    */
   maxPageChars?: number;
 };

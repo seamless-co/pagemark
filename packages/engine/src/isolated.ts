@@ -1,6 +1,5 @@
-import { execFile, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -16,8 +15,12 @@ import { nodePort, type Port, remote, transfer } from "./remote.ts";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MIB = 1024 * 1024;
 const MB = 1_000_000;
-/** NOTE: how often an engine's process is asked what it holds. */
-const MEMORY_SAMPLE_MS = 100;
+const HAS_PROC = existsSync("/proc/self/status");
+/**
+ * NOTE: how often an engine's process is asked what it holds: forty times a second where the system keeps it in a
+ * file, as Linux does, which costs next to nothing to read, and ten where a program has to be run to find out.
+ */
+const MEMORY_SAMPLE_MS = HAS_PROC ? 25 : 100;
 /**
  * NOTE: the share of a memory limit given to the engine's JavaScript. The rest is left for PDFium, whose memory is
  * WebAssembly's, which no setting of Node's bounds.
@@ -33,8 +36,10 @@ export type IsolatedOptions = {
    * NOTE: the most memory the engine may hold for one file, in bytes, before it is stopped. Given, the engine runs in
    * a process of its own and not in a thread, since a thread's memory is the caller's own and cannot be told apart
    * from it. That process is started with none of the caller's environment.
-   * TRADEOFF: the process is asked what it holds every tenth of a second, so it can pass the limit by what it takes
-   * in between; and it is slower to start than a thread, and every answer is copied across.
+   * TRADEOFF: the process is asked what it holds many times a second and not all the time, so it can pass the limit
+   * by what it takes between two looks, at the very worst up to the 2 GB PDFium may take at all. The limit decides
+   * when a file fails, and a machine still needs room for that worst. On Linux the process asks to be the first
+   * ended should the machine run short. It is also slower to start than a thread, and every answer is copied across.
    */
   memoryLimit?: number;
   /**
@@ -57,6 +62,22 @@ export type IsolatedOptions = {
  */
 export class EngineNotStarted extends EngineStopped {}
 
+/**
+ * NOTE: thrown when the engine ended and neither its caller nor a limit of its own had stopped it. `exitCode` is set
+ * when it ended by itself, as on a page that crashes it, and `signal` when a signal ended its process: SIGKILL when
+ * something outside did, as a machine short of memory does. A thread has no signal.
+ */
+export class EngineDied extends EngineStopped {
+  readonly exitCode: number | null;
+  readonly signal: NodeJS.Signals | null;
+
+  constructor(message: string, exitCode: number | null, signal: NodeJS.Signals | null) {
+    super(message);
+    this.exitCode = exitCode;
+    this.signal = signal;
+  }
+}
+
 /** NOTE: an engine running apart from the caller: how to reach it, how it says it has stopped, and how to end it. */
 type Apart = {
   port: Port;
@@ -67,7 +88,9 @@ type Apart = {
 };
 
 const died = (error: unknown) => new EngineStopped(`The PDF engine stopped: ${error instanceof Error ? error.message : String(error)}`);
-const gone = () => new EngineStopped("The PDF engine stopped before it answered.");
+const gone = (exitCode: number | null, signal: NodeJS.Signals | null) => new EngineDied("The PDF engine stopped before it answered.", exitCode, signal);
+const notStarted = (error: unknown) => new EngineNotStarted(`The PDF engine's process could not be started: ${error instanceof Error ? error.message : String(error)}`);
+const UNREACHABLE: Port = { post: () => undefined, listen: () => () => undefined };
 const BROKEN: Record<PipeBreak, (maxAnswerBytes: number) => string> = {
   "too long": (maxAnswerBytes) => `The PDF engine answered with more than ${Math.round(maxAnswerBytes / MB)} MB and was stopped.`,
   unreadable: () => "The PDF engine gave an answer that could not be read and was stopped.",
@@ -79,7 +102,7 @@ function inThread(script: URL): Apart {
     port: nodePort(worker),
     whenStopped(tell) {
       worker.on("error", (error: unknown) => tell(died(error)));
-      worker.on("exit", () => tell(gone()));
+      worker.on("exit", (exitCode) => tell(gone(exitCode, null)));
     },
     end: async () => {
       await worker.terminate();
@@ -87,14 +110,18 @@ function inThread(script: URL): Apart {
   };
 }
 
-const HAS_PROC = existsSync("/proc/self/status");
 const execFileAsync = promisify(execFile);
 
-/** NOTE: the memory a process holds, in bytes, from /proc where there is one, as on Linux, and from `ps` elsewhere. Null when it cannot be told. */
+/**
+ * NOTE: the memory a process holds, in bytes, from /proc where there is one, as on Linux, and from `ps` elsewhere. Null
+ * when it cannot be told.
+ * NOTE: /proc is read there and then, and not by the threads Node keeps for reading files, where the look would wait
+ * behind whatever work the caller has given them, a picture being encoded among it.
+ */
 async function residentBytes(pid: number): Promise<number | null> {
   try {
     if (HAS_PROC) {
-      const kib = /^VmRSS:\s+(\d+) kB$/m.exec(await readFile(`/proc/${pid}/status`, "utf8"))?.[1];
+      const kib = /^VmRSS:\s+(\d+) kB$/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1];
       return kib ? Number(kib) * 1024 : null;
     }
     const { stdout } = await execFileAsync("ps", ["-o", "rss=", "-p", String(pid)]);
@@ -113,11 +140,18 @@ async function residentBytes(pid: number): Promise<number | null> {
  */
 function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Apart {
   const heapMiB = Math.max(16, Math.floor((memoryLimit * SCRIPT_SHARE) / MIB));
-  const child = spawn(process.execPath, [`--max-old-space-size=${heapMiB}`, fileURLToPath(script)], {
-    /** NOTE: fewer of the C library's memory pools, so what the process holds stays near what it uses. */
-    env: { MALLOC_ARENA_MAX: "2" },
-    stdio: ["ignore", "ignore", "ignore", "pipe"],
-  });
+  let child: ChildProcess;
+  try {
+    child = spawn(process.execPath, [`--max-old-space-size=${heapMiB}`, fileURLToPath(script)], {
+      /** NOTE: with glibc, fewer of its memory pools, so what the process holds stays near what it uses. Other C libraries take no notice of it. */
+      env: { MALLOC_ARENA_MAX: "2" },
+      stdio: ["ignore", "ignore", "ignore", "pipe"],
+    });
+  } catch (error) {
+    /** NOTE: Node says some failures to start on the process it hands back, and throws the others, a machine out of memory among them. Both are the same to a caller. */
+    const reason = notStarted(error);
+    return { port: UNREACHABLE, whenStopped: (tell) => tell(reason), end: async () => undefined };
+  }
   let isOver = false;
   let watch: NodeJS.Timeout | undefined;
   /** NOTE: what stopped the engine before anyone asked to be told, kept for when they do. */
@@ -136,14 +170,13 @@ function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Ap
       if (child.pid !== undefined) return told(died(error));
       isOver = true;
       resolve();
-      told(new EngineNotStarted(`The PDF engine's process could not be started: ${error instanceof Error ? error.message : String(error)}`));
+      told(notStarted(error));
     });
   });
   /** NOTE: with no open files left to give, a process is started with no pipes at all. */
   const pipe = child.stdio?.[CALLER_PIPE] as Duplex | null | undefined;
   /** NOTE: the pipe breaks when the engine is ended in the middle of writing or of being written to, which is no news. */
   pipe?.on("error", () => undefined);
-  const unreachable: Port = { post: () => undefined, listen: () => () => undefined };
   const port = pipe
     ? pipePort(pipe, pipe, {
         maxBytes: maxAnswerBytes,
@@ -152,7 +185,7 @@ function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Ap
           told(new EngineStopped(BROKEN[why](maxAnswerBytes)));
         },
       })
-    : unreachable;
+    : UNREACHABLE;
   return {
     port,
     whenStopped(tell) {
@@ -169,9 +202,9 @@ function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Ap
         watch = setTimeout(() => void sample(), MEMORY_SAMPLE_MS);
       };
       void sample();
-      child.on("exit", () => {
+      child.on("exit", (exitCode, signal) => {
         clearTimeout(watch);
-        if (!isOver) tell(gone());
+        if (!isOver) tell(gone(exitCode, signal));
       });
     },
     end: async () => {

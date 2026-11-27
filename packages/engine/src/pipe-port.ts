@@ -20,8 +20,9 @@ export type PipeLimits = {
  * written as its length and then itself, as V8 writes a value down.
  * CONSTRAINT: the other end is not believed. A message is taken in only once its length is known to be within
  * `maxBytes`, so the side that reads holds no more bytes of what the other sends than that, whatever it sends.
- * TRADEOFF: the bound is on a message as written. Read back as a value it can take several times as much, up to four
- * times for a list of small numbers, which only another end that means harm would send.
+ * TRADEOFF: the bound is on a message as written. Read back as a value, a page's characters take about twice their
+ * bytes and a picture no more than its own. A message built to grow, as a list of empty objects is, takes some thirty
+ * times its bytes, which only another end that has been taken over would send.
  */
 export function pipePort(from: Readable, to: Writable, limits: PipeLimits = {}): Port {
   const listeners = new Set<(message: unknown) => void>();
