@@ -1,13 +1,11 @@
-import type { OpenPdf } from "pagemark-reader";
-
 import { callerPort } from "./caller-port.ts";
 import type { EngineThread } from "./engine-thread.ts";
-import { openPdf } from "./pdfium.ts";
+import { type LendingPdf, openPdf } from "./pdfium.ts";
 import { serve, transfer } from "./remote.ts";
 
-let pdf: OpenPdf | null = null;
+let pdf: LendingPdf | null = null;
 
-const opened = (): OpenPdf => {
+const opened = (): LendingPdf => {
   if (!pdf) throw new Error("No file is open.");
   return pdf;
 };
@@ -19,6 +17,7 @@ const engine: EngineThread = {
   },
   pageSize: async (index) => opened().pageSize(index),
   readPage: async (index) => opened().readPage(index),
+  readText: async (index) => opened().readText(index),
   /** NOTE: a picture's pixels are handed across, which costs nothing, where a copy would cost the whole picture again. */
   async drawPage(index, scale, part) {
     const raster = await opened().drawPage(index, scale, part);

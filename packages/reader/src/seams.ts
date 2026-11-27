@@ -30,6 +30,12 @@ export type PdfLink = { left: number; top: number; right: number; bottom: number
  */
 export type PdfPageText = { width: number; height: number; chars: PdfChar[]; links?: PdfLink[]; isCut?: boolean };
 
+/**
+ * NOTE: a page's text as one string: what its characters spell, in the file's own order, with the spaces and line
+ * breaks the engine puts between its words and lines. `isCut` is as in `PdfPageText`.
+ */
+export type PdfPlainText = { text: string; isCut?: boolean };
+
 export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
 
 /** NOTE: a box on a page, in page units from the top-left of the upright page. */
@@ -40,6 +46,12 @@ export type OpenPdf = {
   pageCount: number;
   pageSize(index: number): { width: number; height: number } | Promise<{ width: number; height: number }>;
   readPage(index: number): PdfPageText | Promise<PdfPageText>;
+  /**
+   * NOTE: the page's words alone, without where any of them sits, for a caller that indexes or sends a page's text
+   * and marks nothing on it. It costs a small part of what `readPage` does, which asks the engine about every
+   * character in turn. An engine that cannot leaves it out.
+   */
+  readText?(index: number): PdfPlainText | Promise<PdfPlainText>;
   /**
    * NOTE: draws a page at `scale` pixels per page unit. Given a `part` inside the page, it draws that box alone, as
    * the very pixels the whole page would have there, so a page can be drawn far sharper than a whole picture of it

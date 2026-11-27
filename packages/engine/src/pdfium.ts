@@ -33,6 +33,7 @@ type Raw = {
   _FPDFText_ClosePage(textPage: number): void;
   _FPDFText_CountChars(textPage: number): number;
   _FPDFText_GetUnicode(textPage: number, index: number): number;
+  _FPDFText_GetText(textPage: number, start: number, count: number, buffer: number): number;
   _FPDFText_GetCharBox(textPage: number, index: number, left: number, right: number, bottom: number, top: number): number;
   _FPDFText_HasUnicodeMapError(textPage: number, index: number): number;
   _FPDFText_GetTextObject(textPage: number, index: number): number;
@@ -85,11 +86,15 @@ const ACTION_URI = 3;
  */
 export type FilePieces = { size: number; read(offset: number, length: number): Uint8Array };
 
+const UTF16_UNIT_BYTES = 2;
+/** NOTE: how much of a text is made into a string in one go, well within what a function may be given at once. */
+const UNITS_AT_ONCE = 8192;
+
 /** NOTE: the bytes PDFium's file access takes in its memory: the file's length, the function that reads a piece, and a value handed back to it. */
 const FILE_ACCESS_BYTES = 12;
 
-/** NOTE: a PDF open in PDFium in the caller's own thread, which always lends a drawn page. */
-export type LendingPdf = OpenPdf & Required<Pick<OpenPdf, "withDrawnPage">>;
+/** NOTE: a PDF open in PDFium in the caller's own thread, which always lends a drawn page and reads a page's text alone. */
+export type LendingPdf = OpenPdf & Required<Pick<OpenPdf, "withDrawnPage" | "readText">>;
 
 export type OpenPdfOptions = {
   /** NOTE: the engine's WebAssembly file, for a caller that fetched it. Left out, PDFium finds it beside its own code, where a bundler copies it. */
@@ -297,6 +302,31 @@ export async function openPdf(data: Uint8Array | FilePieces, options: OpenPdfOpt
           raw._FPDFText_ClosePage(textPage);
         }
         return { width, height, chars, links, ...(isCut ? { isCut } : {}) };
+      }),
+
+    readText: (index) =>
+      withPage(index, (page) => {
+        const textPage = raw._FPDFText_LoadPage(page);
+        if (!textPage) return { text: "" };
+        try {
+          const held = raw._FPDFText_CountChars(textPage);
+          const count = Math.min(held, options.maxPageChars ?? held);
+          if (count < 1) return { text: "" };
+          const buffer = raw._malloc((count + 1) * UTF16_UNIT_BYTES);
+          if (!buffer) throw new Error(`Page ${index + 1} has no room for its text.`);
+          try {
+            /** NOTE: PDFium writes the text in UTF-16, and counts the zero that ends it in what it says it wrote. */
+            const written = Math.min(raw._FPDFText_GetText(textPage, 0, count, buffer) - 1, count);
+            const units = new Uint16Array(raw.HEAPU8.buffer, buffer, Math.max(0, written));
+            let text = "";
+            for (let at = 0; at < units.length; at += UNITS_AT_ONCE) text += String.fromCharCode(...units.subarray(at, at + UNITS_AT_ONCE));
+            return { text, ...(count < held ? { isCut: true } : {}) };
+          } finally {
+            raw._free(buffer);
+          }
+        } finally {
+          raw._FPDFText_ClosePage(textPage);
+        }
       }),
 
     drawPage: (index, scale, part) => lend(index, scale, part, (raster) => ({ ...raster, rgba: raster.rgba.slice() })),

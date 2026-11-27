@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Worker } from "node:worker_threads";
 
-import { EngineStopped, type OpenPdf, type PdfEngine } from "pagemark-reader";
+import { EngineStopped, type OpenPdf } from "pagemark-reader";
 
 import { CALLER_PIPE } from "./caller-port.ts";
 import type { EngineThread } from "./engine-thread.ts";
@@ -55,6 +55,9 @@ export type IsolatedOptions = {
   /** NOTE: the script the engine runs, as a thread or as a process. Only tests replace it, to stand in for an engine that hangs, dies or takes too much. */
   worker?: URL;
 };
+
+/** NOTE: a file open in an engine apart, which always reads a page's text alone. */
+export type IsolatedPdf = OpenPdf & Required<Pick<OpenPdf, "readText">>;
 
 /**
  * NOTE: thrown when the engine's process could not be started at all, as on a machine that has run out of processes
@@ -239,7 +242,7 @@ function handedOver(data: Uint8Array, toThread: boolean): Uint8Array {
  * for its picture, and a file is slower to open by the time a thread takes to start. From a process everything is
  * copied, the file going in and each picture coming out, and a process takes longer to start.
  */
-export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
+export function isolatedEngine(options: IsolatedOptions = {}): (data: Uint8Array) => Promise<IsolatedPdf> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const script = options.worker ?? new URL("./isolated-worker.ts", import.meta.url);
   const { memoryLimit, maxPageChars, signal } = options;
@@ -296,10 +299,11 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     }
 
     const page = (index: number) => `page ${index + 1}`;
-    const pdf: OpenPdf = {
+    const pdf: IsolatedPdf = {
       pageCount,
       pageSize: (index) => inTurn(page(index), () => engine.call.pageSize(index)),
       readPage: (index) => inTurn(page(index), () => engine.call.readPage(index)),
+      readText: (index) => inTurn(page(index), () => engine.call.readText(index)),
       drawPage: (index, scale, part) => inTurn(page(index), () => engine.call.drawPage(index, scale, part)),
       close,
     };
