@@ -6,7 +6,7 @@ import { lineText } from "../packages/core/src/index.ts";
 import { test } from "./support/test.ts";
 import { reading } from "./support/server.ts";
 import { assertMarkOnWords, open, panel, waitForCount } from "./support/demo.ts";
-import { boxesOf, boxOf, isInPane, middleOf, onScreen, restingBoxOf, seenBoxOf } from "./support/geometry.ts";
+import { assertSameBox, boxesOf, boxOf, isInPane, middleOf, onScreen, restingBoxOf, seenBoxOf } from "./support/geometry.ts";
 import { squash } from "./support/text.ts";
 import { pageAt, ROOM } from "./support/layout.ts";
 
@@ -111,6 +111,69 @@ test("the wheel with Ctrl held stretches the pages about the pointer at once, an
   const after = middleOf(await restingBoxOf(page, '[data-mark-id="match-0"]'));
   assert.ok(Math.hypot(after.x - pointer.x, after.y - pointer.y) <= 6, "and the words are still under the pointer");
   await assertMarkOnWords(page, id, "hourly rate");
+});
+
+/** NOTE: a page's box while the wheel still turns with Ctrl held, the pages stretched, and once the wheel has rested and they are laid out. */
+async function zoomedByWheel(page: Page, pointer: { x: number; y: number }, turns: number, delta: number, index: number) {
+  const laidOutAt = () => page.evaluate(() => document.querySelector<HTMLElement>(".pm-scroll")?.style.getPropertyValue("--pm-zoom") ?? "");
+  const was = await laidOutAt();
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.keyboard.down("Control");
+  for (let turn = 0; turn < turns; turn += 1) await page.mouse.wheel(0, delta);
+  const during = await boxOf(page.locator(pageAt(index)));
+  assert.equal(await laidOutAt(), was, "the pages were measured while still stretched");
+  await page.keyboard.up("Control");
+  await page.waitForFunction((zoom) => document.querySelector<HTMLElement>(".pm-scroll")?.style.getPropertyValue("--pm-zoom") !== zoom, was);
+  return { during, after: await boxOf(page.locator(pageAt(index))) };
+}
+
+test("a zoom the pane cannot keep under the pointer shows the pages where they will be laid out, so nothing jumps when the wheel rests", async ({ page }) => {
+  await open(page, "agreement-digital.pdf");
+  const pane = await seenBoxOf(page.locator(".pm-scroll"));
+  const last = (await page.locator(".pm-page").count()) - 1;
+
+  const atTop = await zoomedByWheel(page, { x: pane.x + pane.width * 0.5, y: pane.y + pane.height * 0.9 }, 1, 10, 0);
+  assertSameBox(atTop.during, atTop.after, 2, "zoomed out about a point low in the pane, at the document's top, the first page while the wheel turns");
+  assert.ok(Math.abs(atTop.after.y - (pane.y + ROOM / 2)) <= 1, "the pane cannot scroll above the document's top, so the page stays at it");
+
+  const narrow = await zoomedByWheel(page, { x: pane.x + pane.width * 0.25, y: pane.y + pane.height * 0.3 }, 4, 30, 0);
+  assertSameBox(narrow.during, narrow.after, 2, "zoomed out about a point at the page's left until it is narrower than the pane, the first page while the wheel turns");
+  const whole = await seenBoxOf(page.locator(".pm-scroll"));
+  assert.ok(Math.abs(middleOf(narrow.after).x - (whole.x + whole.width / 2)) <= 1, "a page narrower than the pane stands in the middle of it");
+
+  await page.click("text=Fit width");
+  await page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTo({ top: 1e6, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  const atEnd = await zoomedByWheel(page, { x: pane.x + pane.width * 0.5, y: pane.y + pane.height * 0.1 }, 1, 10, last);
+  assertSameBox(atEnd.during, atEnd.after, 2, "zoomed out about a point high in the pane, at the document's end, the last page while the wheel turns");
+  const below = await seenBoxOf(page.locator(".pm-scroll"));
+  assert.ok(Math.abs(atEnd.after.y + atEnd.after.height - (below.y + below.height - ROOM / 2)) <= 1, "the pane cannot scroll past the document's end, so the page stays at it");
+
+  await page.click("text=Fit width");
+  await page.click('button[aria-label="Zoom in"]');
+  await page.click('button[aria-label="Zoom in"]');
+  await page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTo({ left: 1e6, top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  const atSide = await zoomedByWheel(page, { x: pane.x + pane.width * 0.1, y: pane.y + pane.height * 0.5 }, 1, 10, 0);
+  assertSameBox(atSide.during, atSide.after, 2, "zoomed out about a point at the pane's left, at the pages' right edge, the first page while the wheel turns");
+  const leftToScroll = await page.evaluate(() => {
+    const scrolled = document.querySelector(".pm-scroll");
+    return scrolled ? scrolled.scrollWidth - scrolled.clientWidth - scrolled.scrollLeft : Number.NaN;
+  });
+  assert.ok(Math.abs(leftToScroll) <= 1, "the pane cannot scroll past the pages' right edge, so it stays at it");
+
+  await page.click("text=Fit width");
+  await page.click('.bar button:text-is("Two pages")');
+  await page.evaluate(() => document.querySelector(".pm-scroll")?.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  // NOTE: the pointer is on the page measured each time: the second zoom starts from the pair the first left small in the middle of the pane.
+  for (const [index, across] of [
+    [0, 0.2],
+    [1, 0.6],
+  ] as const) {
+    const paired = await zoomedByWheel(page, { x: pane.x + pane.width * across, y: pane.y + pane.height * 0.2 }, 3, 30, index);
+    assertSameBox(paired.during, paired.after, 2, `two to a row, zoomed out about a point on page ${index + 1}, that page while the wheel turns`);
+  }
 });
 
 test("a window made wider sharpens the page it fits, though nothing scrolled and no page came or went", async ({ page }) => {

@@ -88,6 +88,8 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     unitY: number;
     /** NOTE: where that point lies in the content as it is laid out. */
     origin: { x: number; y: number };
+    /** NOTE: the layout the pages had when the reader took hold, from which `landing` works out the one they will have. */
+    from: { pageLeft: number; pageTop: number; width: number; height: number; unitsAcross: number } | null;
     /** NOTE: where in the pane the hold is now. */
     at: { x: number; y: number };
     /** NOTE: the zoom asked for so far. */
@@ -155,8 +157,11 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
    * NOTE: the space between the two pages of a pair stays as it is at every zoom, so it is taken from the pane
    * before the pages share it.
    */
+  /** NOTE: the widest page of each side of a row, in page units: of the one column, or of the left pages and of the right. */
+  const widestSides = () => Array.from({ length: Math.min(across(), pages.length) }, (_, side) => Math.max(1, ...pages.filter((page) => page.index % across() === side).map((page) => shown(page).width)));
+
   const fittedZoom = (held: ViewerFit) => {
-    const sides = Array.from({ length: Math.min(across(), pages.length) }, (_, side) => Math.max(1, ...pages.filter((page) => page.index % across() === side).map((page) => shown(page).width)));
+    const sides = widestSides();
     const width = scroll.clientWidth - COLUMN_PADDING * 2 - Math.max(0, sides.length - 1) * PAGE_GAP;
     const height = scroll.clientHeight - COLUMN_PADDING * 2;
     const byWidth = width > 0 ? width / Math.max(1, sides.reduce((sum, side) => sum + side, 0)) : 1;
@@ -192,10 +197,41 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     return right && contentX >= (left.box.offsetLeft + left.box.offsetWidth + right.box.offsetLeft) / 2 ? right.index : left.index;
   };
 
+  /**
+   * NOTE: where in the pane the point the reader holds will be once the pages are laid out at the zoom asked for.
+   * It is under the hold wherever the pane can scroll so far. A pane cannot scroll past the document's edges, and
+   * pages narrower than it stand in its middle, so there the point leaves the hold, and the stretched pages are
+   * drawn with it where it will be: what the reader watches is where the pages land, and nothing jumps at the end.
+   * CONSTRAINT: this is the stylesheet's layout worked out here, since asking the browser would lay the pages out
+   * at every step: `COLUMN_PADDING` round the pages, `PAGE_GAP` between rows and between the two of a pair, neither
+   * growing with the zoom, the pages in the middle across, and a pair meeting at one line.
+   */
+  const landing = (held: NonNullable<typeof stretch>) => {
+    const { from, at, unitX, unitY, zoom: asked } = held;
+    if (!held.held || !from) return at;
+    const by = asked / zoom;
+    const fixedAcross = COLUMN_PADDING * 2 + PAGE_GAP * (across() - 1);
+    const width = Math.max(scroll.clientWidth, fixedAcross + from.unitsAcross * asked);
+    /** NOTE: of a pair, each page stands half the space between them from the line they meet at, at every zoom. */
+    const lean = across() === 1 ? 0 : (held.held.index % 2 === 0 ? -PAGE_GAP : PAGE_GAP) / 2;
+    const pageLeft = width / 2 + lean + (from.pageLeft - from.width / 2 - lean) * by;
+    const order = Math.floor(held.held.index / across());
+    const fixedAbove = COLUMN_PADDING + PAGE_GAP * order;
+    const pageTop = fixedAbove + (from.pageTop - fixedAbove) * by;
+    const fixedDown = COLUMN_PADDING * 2 + PAGE_GAP * (rowCount() - 1);
+    const height = fixedDown + (from.height - fixedDown) * by;
+    const place = { x: pageLeft + unitX * asked, y: pageTop + unitY * asked };
+    return {
+      x: place.x - clamp(place.x - at.x, 0, Math.max(0, width - scroll.clientWidth)),
+      y: place.y - clamp(place.y - at.y, 0, Math.max(0, height - scroll.clientHeight)),
+    };
+  };
+
   /** NOTE: how far the stretched content is drawn from where it is laid out, and how much larger. */
   const stretchNow = () => {
     if (!stretch) return null;
-    return { by: stretch.zoom / zoom, x: stretch.at.x - (stretch.origin.x - scroll.scrollLeft), y: stretch.at.y - (stretch.origin.y - scroll.scrollTop), origin: stretch.origin };
+    const lands = landing(stretch);
+    return { by: stretch.zoom / zoom, x: lands.x - (stretch.origin.x - scroll.scrollLeft), y: lands.y - (stretch.origin.y - scroll.scrollTop), origin: stretch.origin };
   };
 
   /** NOTE: the place in the content, as it is laid out, that is drawn at a place of the pane. */
@@ -271,7 +307,8 @@ export function createViewport(stage: Stage, options: { onPageInView?: (page: nu
     if (!stretch) {
       const origin = { x: scroll.scrollLeft + heldAt.x, y: scroll.scrollTop + heldAt.y };
       const held = pages[pageAt(origin.x, origin.y)];
-      stretch = { held, unitX: held ? (origin.x - held.box.offsetLeft) / zoom : 0, unitY: held ? (origin.y - held.box.offsetTop) / zoom : 0, origin, at, zoom };
+      const from = held ? { pageLeft: held.box.offsetLeft, pageTop: held.box.offsetTop, width: stage.column.offsetWidth, height: stage.column.offsetHeight, unitsAcross: widestSides().reduce((sum, side) => sum + side, 0) } : null;
+      stretch = { held, unitX: held ? (origin.x - held.box.offsetLeft) / zoom : 0, unitY: held ? (origin.y - held.box.offsetTop) / zoom : 0, origin, from, at, zoom };
       farCorner = element("pm-far-corner");
       farCorner.style.cssText = `position:absolute;left:${scroll.scrollWidth - 1}px;top:${scroll.scrollHeight - 1}px;width:1px;height:1px;visibility:hidden;pointer-events:none`;
       scroll.append(farCorner);
