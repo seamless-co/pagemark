@@ -19,46 +19,46 @@ export type PipeLimits = {
  * NOTE: a port over a pipe between two processes, which share no memory, so every message is copied across. Each is
  * written as its length and then itself, as V8 writes a value down.
  * CONSTRAINT: the other end is not believed. A message is taken in only once its length is known to be within
- * `maxBytes`, so the side that reads holds no more of what the other sends than that, whatever it sends.
+ * `maxBytes`, so the side that reads holds no more bytes of what the other sends than that, whatever it sends.
+ * TRADEOFF: the bound is on a message as written. Read back as a value it can take several times as much, up to four
+ * times for a list of small numbers, which only another end that means harm would send.
  */
 export function pipePort(from: Readable, to: Writable, limits: PipeLimits = {}): Port {
   const listeners = new Set<(message: unknown) => void>();
-  let pieces: Buffer[] = [];
-  let held = 0;
-  let wanted: number | null = null;
+  /** NOTE: what is being filled: a message's length, and then the message, each in memory of exactly its size. */
+  let filling = Buffer.alloc(LENGTH_BYTES);
+  let filled = 0;
+  let isLength = true;
   let isBroken = false;
-
-  const take = (bytes: number): Buffer => {
-    const all = pieces.length === 1 && pieces[0] ? pieces[0] : Buffer.concat(pieces);
-    pieces = all.length > bytes ? [all.subarray(bytes)] : [];
-    held = all.length - bytes;
-    return all.subarray(0, bytes);
-  };
 
   const giveUp = (why: PipeBreak) => {
     isBroken = true;
-    pieces = [];
-    held = 0;
+    filling = Buffer.alloc(0);
     from.destroy();
     limits.broken?.(why);
   };
 
+  /** INVARIANT: a message is held once, in the memory made for it when its length arrived, never as its pieces and then again whole. */
   from.on("data", (piece: Buffer) => {
-    if (isBroken) return;
-    pieces.push(piece);
-    held += piece.length;
-    for (;;) {
-      if (wanted === null) {
-        if (held < LENGTH_BYTES) return;
-        wanted = take(LENGTH_BYTES).readUInt32BE(0);
-        if (limits.maxBytes !== undefined && wanted > limits.maxBytes) return giveUp("too long");
+    let at = 0;
+    while (!isBroken && at < piece.length) {
+      const taken = piece.copy(filling, filled, at, at + Math.min(piece.length - at, filling.length - filled));
+      at += taken;
+      filled += taken;
+      if (filled < filling.length) return;
+      const whole = filling;
+      filled = 0;
+      if (isLength) {
+        const length = whole.readUInt32BE(0);
+        if (limits.maxBytes !== undefined && length > limits.maxBytes) return giveUp("too long");
+        if (length === 0) return giveUp("unreadable");
+        [filling, isLength] = [Buffer.allocUnsafe(length), false];
+        continue;
       }
-      if (held < wanted) return;
-      const written = take(wanted);
-      wanted = null;
+      [filling, isLength] = [Buffer.alloc(LENGTH_BYTES), true];
       let message: unknown;
       try {
-        message = deserialize(written);
+        message = deserialize(whole);
       } catch {
         return giveUp("unreadable");
       }

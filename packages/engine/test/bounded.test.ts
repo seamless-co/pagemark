@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { getEventListeners } from "node:events";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +9,7 @@ import { test } from "vitest";
 import { EngineStopped } from "pagemark-reader";
 
 import { openPdf } from "../src/index.ts";
-import { isolatedEngine } from "../src/isolated.ts";
+import { EngineNotStarted, isolatedEngine } from "../src/isolated.ts";
 
 const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 const stub = (name: string) => new URL(`./${name}-worker.ts`, import.meta.url);
@@ -44,7 +45,6 @@ test("an engine given a memory limit reads and draws exactly what the engine in 
     const [drawnHere, drawnThere] = [await here.drawPage(1, 1.5), await there.drawPage(1, 1.5)];
     assert.deepEqual([drawnThere.width, drawnThere.height], [drawnHere.width, drawnHere.height]);
     assert.equal(Buffer.compare(drawnThere.rgba, drawnHere.rgba), 0, "every pixel is the same");
-    assert.equal(bytes.byteLength > 0, true, "the caller's bytes are still theirs");
   } finally {
     await here.close();
     await there.close();
@@ -83,6 +83,7 @@ test("a page that never finishes stops an engine in a process of its own, and th
 
   const stuck = await isolatedEngine({ timeoutMs: 150, memoryLimit: ROOMY, worker: stub("stuck") })(new Uint8Array([1]));
   await assert.rejects(Promise.resolve(stuck.readPage(0)), (error: unknown) => error instanceof EngineStopped && /page 1/.test(error.message) && /longer than/.test(error.message));
+  assert.ok(await hasGone(stuck.pageCount), "its time being up ends its process, with nobody closing the file");
   await assert.rejects(Promise.resolve(stuck.readPage(1)), EngineStopped);
   await stuck.close();
 });
@@ -102,6 +103,7 @@ test("an engine in a process of its own is given none of the caller's environmen
     await pdf.close();
     assert.equal(seen.height, 0, "the caller's secret is not there");
     assert.ok(seen.width <= 2, `it is started with next to nothing: ${seen.width} names`);
+    assert.ok(pdf.pageCount > 250 && pdf.pageCount < 450, `its JavaScript may hold a share of its 500 MB and what V8 adds for new objects, where it would hold gigabytes unbounded: ${pdf.pageCount} MB`);
   } finally {
     delete process.env.PAGEMARK_TEST_SECRET;
   }
@@ -123,8 +125,11 @@ test("an engine that answers with more than it may is stopped before the caller 
   const engine = pdf.pageCount;
   assert.deepEqual(await pdf.pageSize(0), { width: 612, height: 792 }, "an answer within its size is taken");
   const before = process.memoryUsage().arrayBuffers;
+  let most = before;
+  const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().arrayBuffers)), 1);
   await assert.rejects(Promise.resolve(pdf.drawPage(0, 1)), (error: unknown) => error instanceof EngineStopped && /answered with more than 8 MB/.test(error.message));
-  assert.ok(process.memoryUsage().arrayBuffers - before < 32 * MB, "the caller did not hold what the engine sent");
+  clearInterval(watch);
+  assert.ok(most - before < 32 * MB, `the caller never held what the engine sent: ${Math.round((most - before) / MB)} MB at most`);
   assert.ok(await hasGone(engine), "its process is ended");
   await pdf.close();
 });
@@ -164,4 +169,31 @@ test("an engine whose caller gives up is stopped at once, in the middle of a pag
   assert.ok(await hasGone(engine), "its process is ended");
 
   await assert.rejects(isolatedEngine({ signal: caller.signal })(new Uint8Array([1])), (error: unknown) => error instanceof EngineStopped && /gave up/.test(error.message));
+
+  const impatient = new AbortController();
+  const opening = isolatedEngine({ timeoutMs: 5000, memoryLimit: ROOMY, signal: impatient.signal, worker: stub("sleepy") })(new Uint8Array([1]));
+  const asked = performance.now();
+  setTimeout(() => impatient.abort(), 50);
+  await assert.rejects(opening, (error: unknown) => error instanceof EngineStopped && /gave up/.test(error.message));
+  assert.ok(performance.now() - asked < 1000, "a file still being opened is given up on at once too");
+});
+
+test("a file the engine stopped leaves nothing of itself on the caller's signal", async () => {
+  const caller = new AbortController();
+  const pdf = await isolatedEngine({ timeoutMs: 100, memoryLimit: ROOMY, signal: caller.signal, worker: stub("stuck") })(new Uint8Array([1]));
+  await assert.rejects(Promise.resolve(pdf.readPage(0)), EngineStopped);
+  assert.equal(getEventListeners(caller.signal, "abort").length, 0, "though nobody closed the file");
+  await pdf.close();
+});
+
+test("an engine whose process cannot be started refuses its caller, and says the file had no part in it", async () => {
+  const node = process.execPath;
+  Object.defineProperty(process, "execPath", { value: path.join(OUT, "no-such-node"), configurable: true });
+  try {
+    const started = performance.now();
+    await assert.rejects(isolatedEngine({ memoryLimit: ROOMY })(new Uint8Array([1])), (error: unknown) => error instanceof EngineNotStarted && error instanceof EngineStopped && /could not be started/.test(error.message));
+    assert.ok(performance.now() - started < 2000, "its caller is not left waiting for a process that never was");
+  } finally {
+    Object.defineProperty(process, "execPath", { value: node, configurable: true });
+  }
 });

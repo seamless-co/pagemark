@@ -51,6 +51,12 @@ export type IsolatedOptions = {
   worker?: URL;
 };
 
+/**
+ * NOTE: thrown when the engine's process could not be started at all, as on a machine that has run out of processes
+ * or of open files. The file had no part in it, so the same file may well be read a moment later.
+ */
+export class EngineNotStarted extends EngineStopped {}
+
 /** NOTE: an engine running apart from the caller: how to reach it, how it says it has stopped, and how to end it. */
 type Apart = {
   port: Port;
@@ -112,24 +118,46 @@ function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Ap
     env: { MALLOC_ARENA_MAX: "2" },
     stdio: ["ignore", "ignore", "ignore", "pipe"],
   });
-  const pipe = child.stdio[CALLER_PIPE] as Duplex;
-  /** NOTE: the pipe breaks when the engine is ended in the middle of writing or of being written to, which is no news. */
-  pipe.on("error", () => undefined);
-  const left = new Promise<void>((resolve) => child.once("exit", () => resolve()));
   let isOver = false;
   let watch: NodeJS.Timeout | undefined;
-  let told: (reason: EngineStopped) => void = () => undefined;
-  const port = pipePort(pipe, pipe, {
-    maxBytes: maxAnswerBytes,
-    broken: (why) => {
+  /** NOTE: what stopped the engine before anyone asked to be told, kept for when they do. */
+  let already: EngineStopped | undefined;
+  let told: (reason: EngineStopped) => void = (reason) => {
+    already ??= reason;
+  };
+  /**
+   * INVARIANT: the process is listened to for an error from the moment it is asked for. A process that could not be
+   * started says so there and nowhere else, and an error nobody listens for ends the caller's own process.
+   * NOTE: such a process never exits, having never run, so its failing to start is its leaving too.
+   */
+  const left = new Promise<void>((resolve) => {
+    child.once("exit", () => resolve());
+    child.on("error", (error: unknown) => {
+      if (child.pid !== undefined) return told(died(error));
       isOver = true;
-      told(new EngineStopped(BROKEN[why](maxAnswerBytes)));
-    },
+      resolve();
+      told(new EngineNotStarted(`The PDF engine's process could not be started: ${error instanceof Error ? error.message : String(error)}`));
+    });
   });
+  /** NOTE: with no open files left to give, a process is started with no pipes at all. */
+  const pipe = child.stdio?.[CALLER_PIPE] as Duplex | null | undefined;
+  /** NOTE: the pipe breaks when the engine is ended in the middle of writing or of being written to, which is no news. */
+  pipe?.on("error", () => undefined);
+  const unreachable: Port = { post: () => undefined, listen: () => () => undefined };
+  const port = pipe
+    ? pipePort(pipe, pipe, {
+        maxBytes: maxAnswerBytes,
+        broken: (why) => {
+          isOver = true;
+          told(new EngineStopped(BROKEN[why](maxAnswerBytes)));
+        },
+      })
+    : unreachable;
   return {
     port,
     whenStopped(tell) {
       told = tell;
+      if (already) return tell(already);
       const sample = async () => {
         const held = child.pid === undefined ? null : await residentBytes(child.pid);
         if (child.exitCode !== null || child.signalCode !== null) return;
@@ -141,7 +169,6 @@ function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Ap
         watch = setTimeout(() => void sample(), MEMORY_SAMPLE_MS);
       };
       void sample();
-      child.on("error", (error: unknown) => tell(died(error)));
       child.on("exit", () => {
         clearTimeout(watch);
         if (!isOver) tell(gone());
@@ -153,6 +180,21 @@ function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Ap
       await left;
     },
   };
+}
+
+/**
+ * NOTE: the file as it is sent to the engine. A thread is handed memory, which is then no longer the sender's, so it
+ * is given a copy of its own and the caller's bytes stay theirs to keep or store. A process is sent a copy by the
+ * pipe itself, so the caller's own bytes go as they are.
+ * WARNING: `data.slice()` would not do for the copy: on a Node Buffer it shares the memory, which would then be
+ * handed away.
+ * INVARIANT: the copy is made here and named nowhere else, so nothing holds it once it is sent, however long the
+ * file stays open.
+ */
+function handedOver(data: Uint8Array, toThread: boolean): Uint8Array {
+  if (!toThread) return data;
+  const copy = new Uint8Array(data);
+  return transfer(copy, [copy.buffer]);
 }
 
 /**
@@ -179,16 +221,17 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     let turn: Promise<unknown> = Promise.resolve();
 
     /** NOTE: stopping refuses whoever is waiting on the engine with the reason, and whoever asks after. */
+    const giveUp = () => stop(gaveUp());
     const stop = (reason: EngineStopped) => {
       if (stopped) return;
       stopped = reason;
+      signal?.removeEventListener("abort", giveUp);
       engine.stop(reason);
       void apart.end();
     };
 
-    apart.whenStopped(stop);
-    const giveUp = () => stop(gaveUp());
     signal?.addEventListener("abort", giveUp, { once: true });
+    apart.whenStopped(stop);
 
     /** INVARIANT: one call is with the engine at a time, so the time limit measures that call alone and never its wait behind others. */
     const inTurn = <T>(what: string, ask: () => Promise<T>): Promise<T> => {
@@ -207,19 +250,13 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     };
 
     const close = async () => {
-      signal?.removeEventListener("abort", giveUp);
       stop(new EngineStopped("The file was closed."));
       await apart.end();
     };
 
-    /**
-     * NOTE: the engine is given its own copy, so the caller's bytes are still theirs to keep or store.
-     * WARNING: `data.slice()` would not do: on a Node Buffer it shares the memory, which would then be handed away.
-     */
-    const copy = new Uint8Array(data);
     let pageCount: number;
     try {
-      ({ pageCount } = await inTurn("opening the file", () => engine.call.open(transfer(copy, [copy.buffer]), { maxPageChars })));
+      ({ pageCount } = await inTurn("opening the file", () => engine.call.open(handedOver(data, memoryLimit === undefined), { maxPageChars })));
     } catch (error) {
       await close();
       throw error;
