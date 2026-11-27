@@ -51,6 +51,24 @@ seconds, which is why the `auto` mode starts with the server.
 Where two tiles meet, the line of pixels on the join differs from its neighbours by 0.01 of a grey level on a
 photograph. No join can be seen.
 
+### An engine ended while idle
+
+Measured on the demo's production build with no server, the file read through and left idle, with the engine kept
+and with `stopEngineAfterMs` ending it. Memory is the page's process once idle; the next picture is a zoom in on a
+short file and the last page of the 120-page one, from the reader's ask to the picture shown. Three rounds each.
+The first three files are made-up ones from outside `fixtures/out`.
+
+| File | Memory, engine kept | Memory, engine ended | Next picture, engine kept | Next picture, engine ended |
+|---|---|---|---|---|
+| A one-page resume with a text layer | 158 MB | 94 MB | 682 to 695 ms | 714 to 724 ms |
+| Three 300-dpi scanned pages | 196 MB | 89 MB | 878 to 896 ms | 913 to 932 ms |
+| Five phone photographs of pages, 12 megapixels each | 221 MB | 90 MB | 990 to 999 ms | 1,019 to 1,031 ms |
+| `agreement-long.pdf`, 120 pages | 268 to 271 MB | 193 to 195 MB | 273 to 280 ms | 279 to 288 ms |
+
+Ending the engine gives back 64 to 131 MB, the more the larger the pages it drew. Starting it again costs the next
+picture about 30 ms, since the browser keeps the engine's file compiled. The words already read stay, so finding a
+quote starts no engine.
+
 ## What React draws
 
 Measured on `agreement-long.pdf`, which has 120 pages, in the demo built with React's profiling build, in a window
@@ -124,6 +142,12 @@ node scripts/measure-renders.ts agreement-long.pdf   # PAGEMARK_CPU=6 stands in 
 ```
 
 `PAGEMARK_SHOWN=turned`, `pairs`, or both with a comma between, lays the pages out that way before measuring.
+
+To measure what ending an idle engine gives back and costs, serve the build as above and run, with any PDFs of your own:
+
+```sh
+PAGEMARK_DEMO=http://localhost:5184 node scripts/idle-engine.ts 3 fixtures/out/agreement-long.pdf
+```
 
 `PAGEMARK_DRAW=browser` or `auto` measures the other drawing modes. The scripts run the full browser, because the
 headless shell draws in software and overstates memory several times over. Memory is the footprint macOS charges to

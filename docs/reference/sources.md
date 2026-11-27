@@ -9,7 +9,7 @@ each one needs, and the members they share. To put one on a screen, follow
 | Source | Imported from | Words come from | Page images come from |
 |---|---|---|---|
 | `serverSource(url, { fetch })` | `pagemark/document` | The server's reading, scans included | The server |
-| `browserSource(file, { wasmUrl, id, name })` | `pagemark/browser` | The PDF's text layer, read in the browser | The engine in the browser |
+| `browserSource(file, { wasmUrl, stopEngineAfterMs, id, name })` | `pagemark/browser` | The PDF's text layer, read in the browser | The engine in the browser |
 | `splitSource({ words, pictures })` | `pagemark/document` | The `words` source | The `pictures` source |
 | `handoverSource(first, second)` | `pagemark/document` | The `first` source, always | `first` until `second` has opened, then `second` |
 | `readingSource(reading)` | `pagemark/document` | A reading you already have | Nowhere. Asking for one fails. |
@@ -27,6 +27,14 @@ promise of one, for a file that should be fetched only if the source is used. `w
 engine's file, for a bundler that does not copy it. Left out, the engine finds the file beside its own code.
 [Serve the engine's file](../guides/install-the-package.md#serve-the-engines-file) says when to pass it. `id` and
 `name` are for an application that shows or tells apart several documents. Left out, they are a `File`'s own name.
+
+`stopEngineAfterMs` ends the engine's worker once it has had nothing to draw or read for that many milliseconds,
+which gives back the memory the engine holds. The pictures it drew stay shown, and the words already read stay in the
+document. The next picture or page of words asked for starts the engine again, and comes that much later. A start
+that fails, as when the engine's script is no longer served, fails that picture as any other, and the next try starts
+it again. Values that are not a positive number of milliseconds, as `0` or `Infinity`, keep the engine running. Left
+out, the engine runs until the document is closed. [Give the engine's memory back](../guides/read-in-the-browser.md#give-the-engines-memory-back)
+says when to pass it.
 
 The file is opened when the source is first asked for anything, and once. A file that cannot be opened, as with a
 password, rejects every call with the reason. A page with no usable text layer has no words, and its `unread` says

@@ -37,6 +37,22 @@ the document.
 From here, everything that works on a reading works unchanged: `findQuote`, `compareParagraphs`, `hiddenRuns`, and
 the behaviours built on them.
 
+## Give the engine's memory back
+
+The engine holds its memory for as long as the document is open, whether or not anything is asked of it. A document
+left open while the reader works elsewhere, as a pane beside a form, can give that memory back while it sits idle:
+
+```tsx
+const document = useDocument(file.name, () => browserSource(file, { stopEngineAfterMs: 60_000 }));
+```
+
+After a minute with nothing to draw or read, the engine's worker is ended. What is on screen stays: the pictures it
+drew and the words it read are the page's. The next picture the reader needs, a page further on or a sharper zoom,
+or words not yet read, starts the engine again first. [Performance](../reference/performance.md#in-the-browser)
+gives what each costs.
+
+Choose a time longer than a reader's usual pause, or the engine starts again and again as they read.
+
 ## Get every word before anything else
 
 Words arrive ten pages at a time: the first ten, then those near the pane as the reader moves. Code of your own
