@@ -32,6 +32,8 @@ export type PagemarkViewerProps = Omit<ViewerOptions, "pages" | "imageUrl"> &
   layers?: Readonly<Record<string, ReadonlyArray<ViewerMark>>>;
   /** NOTE: the mark, or the marks, drawn in the focus colour; the first is scrolled to the middle of the pane. */
   focusedMarkId?: string | ReadonlyArray<string> | null;
+  /** NOTE: the marks a reader is pointing at, as from a list beside the pages. They take a ring and nothing moves. */
+  pointedMarkId?: string | ReadonlyArray<string> | null;
   /** NOTE: the lines of each page a reader can select and copy. Left out, they are the document's; with no document, the pages have no text to select. */
   text?: ReadonlyArray<ReadonlyArray<ViewerTextLine> | undefined> | null;
   /** NOTE: the links laid over the pages. Left out, they are the document's. */
@@ -45,7 +47,7 @@ export type PagemarkViewerProps = Omit<ViewerOptions, "pages" | "imageUrl"> &
  * one builds the viewer again. A document's own keep theirs.
  */
 export function PagemarkViewer(props: PagemarkViewerProps) {
-  const { document, scales, label, fit, marks, layers, focusedMarkId, onViewer, className, pages: ownPages, imageUrl: ownImageUrl, tileUrl: ownTileUrl, text: ownText, links: ownLinks, ...events } = props;
+  const { document, scales, label, fit, marks, layers, focusedMarkId, pointedMarkId, onViewer, className, pages: ownPages, imageUrl: ownImageUrl, tileUrl: ownTileUrl, text: ownText, links: ownLinks, ...events } = props;
   const read = useReadable(document ?? null, NOT_OPEN);
   const pages = ownPages ?? read.sizes;
   const imageUrl = ownImageUrl ?? document?.pageImage;
@@ -149,6 +151,12 @@ export function PagemarkViewer(props: PagemarkViewerProps) {
   useEffect(() => {
     viewer.current?.focusMark(focusKey === "" ? null : focusKey.split("\n"), { reveal: true });
   }, [focusKey, marks, pages, imageUrl, tileUrl, scales]);
+
+  /** NOTE: the viewer keeps the marks pointed at through a new list of marks, so this follows the ids alone. */
+  const pointKey = typeof pointedMarkId === "string" ? pointedMarkId : (pointedMarkId ?? []).join("\n");
+  useEffect(() => {
+    viewer.current?.pointMark(pointKey === "" ? null : pointKey.split("\n"));
+  }, [pointKey, pages, imageUrl, tileUrl, scales]);
 
   return <div ref={host} className={className} />;
 }

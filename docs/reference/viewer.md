@@ -76,6 +76,7 @@ the viewer made itself, such as bringing a mark into view.
 | `setText(text)` | Gives the pages text a reader can select. `text` is one list of lines for each page, or `null` for none. |
 | `setLinks(links)` | Lays links over the pages |
 | `focusMark(id, { reveal })` | Draws a mark in the focus colour. `id` is one id, a list of ids, or `null`. `reveal` scrolls the first into view. |
+| `pointMark(id)` | Says which marks a reader is pointing at, by the pointer or from a list beside the pages. `id` is one id, a list of ids, or `null`. Nothing moves, and the focus stays where it is. |
 | `revealRect(page, rect)` | Scrolls a box to the middle of the pane |
 | `goToPage(page)` | Scrolls to a page. This and `revealRect` glide to a place within two panes. They move at once to a place further away, and for a reader whose system asks for less motion. Asked before the pane is laid out, or while it has no size, as in a dialog that is still opening, either is made at once when the pane has a size. |
 | `attach(element, place, { placement, gap })` | Keeps your element at a place. Returns `{ move(place), remove() }`. |
@@ -164,6 +165,11 @@ its tone. The tones of a comparison and of hidden words keep their own colour in
 |---|---|---|
 | `pm-mark-first`, `pm-mark-last` | The first and the last box of a mark. A mark of one box has both. | A look that opens on one line and closes on another, such as corners rounded only at a mark's ends |
 | `pm-mark-focused` | Every box of a mark in focus | The mark in hand, set with `focusMark` |
+| `pm-mark-pointed` | Every box of a mark pointed at | The mark a reader points at, set with `pointMark`. It keeps its colour and takes a ring, and a mark in focus keeps the focus's ring. |
+
+The viewer keeps the marks in focus and the marks pointed at by their ids, so a mark drawn later, or drawn anew,
+says so when it is. To ring the mark under the pointer, call `pointMark` from the `pointerMarks` event with the mark
+you choose among those it gives.
 
 ### Marks set again
 
@@ -202,6 +208,7 @@ change one.
 | `hover` | The line under the pointer | `--pm-hover`, `--pm-hover-ring` |
 | `hidden` | Words a reader cannot see | `--pm-hidden`, `--pm-hidden-ring`, `--pm-hidden-focused` |
 | in focus | The mark in focus | `--pm-mark-focused`, `--pm-mark-focused-ring` |
+| pointed at | The mark a reader points at | `--pm-mark-pointed-ring` |
 
 `--pm-backdrop` is the colour behind the pages. A tone of your own needs only a rule for `.pm-mark-<tone>`.
 
@@ -300,7 +307,7 @@ pointer, so an element over a whole page stops a drag from selecting the words u
 | Pictures | `createPictures(view, { imageUrl, tileUrl, releaseImage, scales, onIdle, onFailures, onNear })` | `failedPages` and `retry(page)`. It fills the pages near the pane, sharpens the ones on screen, and tells `onFailures(pages)` of [pages that cannot be drawn](#a-page-that-cannot-be-drawn). |
 | Text | `createText(view)` | `setText(lines)` |
 | Links | `createLinks(view)` | `setLinks(links)` |
-| Marks | `createMarks(view, { onPress })` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `marksAt(point)`. `onPress(point, marks)` reports a mark pressed with the keyboard. |
+| Marks | `createMarks(view, { onPress })` | `setLayer(layer, marks)`, `focusMark(id, { reveal })`, `pointMark(id)`, `marksAt(point)`. `onPress(point, marks)` reports a mark pressed with the keyboard. |
 | Attachments | `createAttachments(view)` | `attach(element, place, { placement, gap })` |
 | Pointer | `createPointer(view, { marksAt, onPointer, onPress, onDrag, onPointerMarks })` | Nothing to call. It reports through its options, and moves the pages with Space held. |
 
@@ -369,6 +376,7 @@ where it starts. It takes these as well:
 | `marks` | `ViewerMark[]` | The default layer |
 | `layers` | `Record<string, ViewerMark[]>` | Further named layers, each replaced on its own when its list changes |
 | `focusedMarkId` | string, string[] or `null` | The mark, or marks, in focus. The first is scrolled into view. |
+| `pointedMarkId` | string, string[] or `null` | The mark, or marks, a reader is pointing at. Nothing is scrolled. |
 | `text` | `ViewerTextLine[][]` or `null` | The lines a reader can select. Left out, they are the document's. `null` shows none. |
 | `links` | `ViewerLink[]` | The links over the pages. Left out, they are the document's. |
 | `onViewer` | `(viewer \| null) => void` | Called with the `Viewer` once built, and with `null` when it is removed |

@@ -11,6 +11,8 @@ export type Marks = Part & {
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
   /** NOTE: several marks may be in focus at once, as the pieces of one change are; `reveal` brings the first into view. */
   focusMark(id: string | ReadonlyArray<string> | null, options?: { reveal?: boolean }): void;
+  /** NOTE: the marks a reader is pointing at, by the pointer or from a list beside the pages. It moves nothing and leaves the focus alone. */
+  pointMark(id: string | ReadonlyArray<string> | null): void;
   /** NOTE: the marks a point lies on, each as it was set. */
   marksAt(point: PagePoint): ViewerMark[];
 };
@@ -91,6 +93,7 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
     };
   };
   const inFocus = named("pm-mark-focused");
+  const pointedAt = named("pm-mark-pointed");
 
   /** NOTE: the marks a keyboard reaches, in reading order: by page, then down it, then across. */
   const reachable = (): DrawnMark[] =>
@@ -195,6 +198,10 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
   return {
     focusMark,
 
+    pointMark(id) {
+      pointedAt.name(idsOf(id));
+    },
+
     /**
      * NOTE: a mark set again with the boxes it had keeps its elements, and takes a new tone or name where they
      * stand, so a look that eases is not cut short by a list that changed elsewhere. Any other mark is drawn anew.
@@ -241,6 +248,7 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
       }
       layers.set(layer, drawn);
       inFocus.say();
+      pointedAt.say();
       setStop();
       /** NOTE: a mark drawn anew would drop the keyboard it held, so the mark of the same id is given it back. */
       const button = heldId === null ? undefined : drawn.get(heldId)?.nodes[0];

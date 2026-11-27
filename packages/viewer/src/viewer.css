@@ -191,6 +191,14 @@
 }
 
 /*
+ * NOTE: a mark pointed at keeps its colour and takes a ring. It stands before the focus, whose ring wins where a
+ * mark is both.
+ */
+.pm-mark.pm-mark-pointed {
+  box-shadow: 0 0 0 1px var(--pm-mark-pointed-ring, rgb(47 95 208 / 0.55));
+}
+
+/*
  * CONSTRAINT: two classes, so focus wins over the colour of any one tone wherever that tone's rule stands in a
  * stylesheet. A tone that keeps its own colour in focus says so below with a rule of two classes of its own.
  */

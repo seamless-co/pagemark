@@ -77,6 +77,7 @@ export function createViewer(container: HTMLElement, options: ViewerOptions): Vi
     setText: text.setText,
     setLinks: links.setLinks,
     focusMark: marks.focusMark,
+    pointMark: marks.pointMark,
     attach: attachments.attach,
     revealRect: view.revealRect,
     toScreen: view.toScreen,

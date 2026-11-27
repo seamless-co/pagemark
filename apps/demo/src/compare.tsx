@@ -1,4 +1,4 @@
-import { markOfKind, paragraphNote, type Side } from "pagemark-behaviours";
+import { markIds, markOfKind, paragraphNote, type Side } from "pagemark-behaviours";
 import type { Box } from "pagemark-core";
 import { serverSource } from "pagemark-document";
 import { PagemarkAttachment, PagemarkViewer, useDocument, useLinkedViewers, useParagraphComparison } from "pagemark-react";
@@ -18,6 +18,8 @@ export function CompareView({ before, after, onClose }: { before: Version; after
   const comparison = useParagraphComparison(beforeDocument, afterDocument);
   const { changes, focused, isPartial, next, previous, focus } = comparison;
   const [under, setUnder] = useState<Under | null>(null);
+  /** NOTE: the change a reader points at in the list, which rings its marks on both sides and moves neither. */
+  const [pointed, setPointed] = useState<number | null>(null);
   const [viewers, setViewers] = useState<{ before: Viewer | null; after: Viewer | null }>({ before: null, after: null });
   useLinkedViewers([viewers.before, viewers.after]);
 
@@ -37,8 +39,9 @@ export function CompareView({ before, after, onClose }: { before: Version; after
           text={null}
           marks={marks}
           focusedMarkId={side === "before" ? comparison.focusedBefore : comparison.focusedAfter}
-          onPointerMarks={(pointed) => {
-            const mark = markOfKind(pointed, "paragraph");
+          pointedMarkId={pointed === null ? null : markIds(marks, pointed)}
+          onPointerMarks={(over) => {
+            const mark = markOfKind(over, "paragraph");
             const box = mark?.rects[0];
             setUnder(mark && box ? { side, change: mark.of.order, page: mark.page, box } : null);
           }}
@@ -94,7 +97,14 @@ export function CompareView({ before, after, onClose }: { before: Version; after
           <ul className="changes">
             {changes.map((change, index) => (
               <li key={`${index}-${change.kind}`}>
-                <button type="button" aria-current={index === focused} className={`is-${change.kind}`} onClick={() => focus(index)}>
+                <button
+                  type="button"
+                  aria-current={index === focused}
+                  className={`is-${change.kind}`}
+                  onClick={() => focus(index)}
+                  onMouseEnter={() => setPointed(index)}
+                  onMouseLeave={() => setPointed(null)}
+                >
                   <span className="meta">{change.kind}</span>
                   {change.before.text && change.kind !== "moved" ? <span className="text was">{change.before.text}</span> : null}
                   {change.after.text ? <span className="text now">{change.after.text}</span> : null}

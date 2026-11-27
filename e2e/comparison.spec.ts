@@ -110,3 +110,27 @@ test("side by side, a zoom or a scroll in one pane is the same in the other, and
   const [narrower = 0, same = 0] = await widths();
   assert.ok(narrower < earlier - 5 && Math.abs(narrower - same) < 1, "a zoom with the wheel in the first pane is the same zoom in the second");
 });
+
+test("pointing at a change in the list rings its marks on the pages, and the pages stay where they are", async ({ page }) => {
+  await open(page, "resume-after.pdf");
+  await openComparison(page, "resume-before.pdf");
+  await page.waitForSelector(".pane:nth-child(2) .pm-mark-added", { state: "attached" });
+  const places = () => page.locator(".pane .pm-scroll").evaluateAll((panes) => panes.map((pane) => pane.scrollTop));
+  const pointed = () =>
+    page.locator(".pane .pm-mark-pointed").evaluateAll((nodes) => [...new Set(nodes.map((node) => (node as HTMLElement).dataset.markId ?? ""))]);
+  const before = await places();
+  const last = await page.locator(".changes li").count();
+  assert.deepEqual(await pointed(), [], "nothing is pointed at until a reader points");
+
+  await page.hover(`.changes li:nth-child(${last}) button`);
+  await page.waitForSelector(".pane .pm-mark-pointed", { state: "attached" });
+  const ids = await pointed();
+  const ofLast = new RegExp(`^(change|paragraph)-${last - 1}-`);
+  assert.ok(ids.length > 0 && ids.every((id) => ofLast.test(id)), `the marks pointed at are the last change's: ${ids.join(", ")}`);
+  assert.equal(await page.locator(".pane .pm-mark-pointed.pm-mark-focused").count(), 0, "and it is not the change in focus");
+  await page.waitForTimeout(500);
+  assert.deepEqual(await places(), before, "neither side has moved");
+
+  await page.mouse.move(700, 20);
+  await page.waitForSelector(".pane .pm-mark-pointed", { state: "detached" });
+});

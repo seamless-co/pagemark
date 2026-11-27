@@ -147,3 +147,54 @@ test("the first and the last box of a mark say so, for a look that opens on one 
   assert.deepEqual(ends.wrapped, ["pm-mark-first", "", "pm-mark-last"], "a mark over three lines opens on the first and closes on the last");
   assert.deepEqual(ends.one, ["pm-mark-first pm-mark-last"], "and a mark of one box is both");
 });
+
+test("a mark pointed at says so on every box, through its layer being set again, until another is pointed at", async ({ page }) => {
+  await openBare(page, "agreement-long.pdf", PANE);
+  const pointed = await page.evaluate(() => {
+    type Bare = { setMarks(marks: ReadonlyArray<object>): void; setLayer(layer: string, marks: ReadonlyArray<object>): void; pointMark(id: string | null): void; focusMark(id: string | null): void };
+    const { viewer, container } = (window as unknown as { opening: { viewer: Bare; container: HTMLElement } }).opening;
+    const line = (y: number) => ({ x: 72, y, width: 300, height: 12 });
+    const scroll = container.querySelector<HTMLElement>(".pm-scroll");
+    const now = () => [...container.querySelectorAll(".pm-mark.pm-mark-pointed")].map((node) => node.getAttribute("data-mark-id"));
+    viewer.setMarks([
+      { id: "a", page: 0, rects: [line(100), line(116)] },
+      { id: "b", page: 0, rects: [line(200)] },
+      { id: "far", page: 9, rects: [line(200)] },
+    ]);
+    viewer.pointMark("a");
+    const first = now();
+    viewer.setMarks([
+      { id: "a", page: 0, rects: [line(400), line(416)] },
+      { id: "b", page: 0, rects: [line(200)] },
+      { id: "far", page: 9, rects: [line(200)] },
+    ]);
+    const drawnAgain = now();
+    viewer.pointMark("b");
+    const other = now();
+    const ringOf = (id: string) => getComputedStyle(container.querySelector(`.pm-mark[data-mark-id="${id}"]`) ?? container).boxShadow;
+    const ofPointed = ringOf("b");
+    viewer.focusMark("a");
+    const inFocus = ringOf("a");
+    viewer.pointMark("a");
+    const rings = { atRest: ringOf("far"), pointed: ofPointed, inFocus, both: ringOf("a") };
+    viewer.focusMark(null);
+    viewer.pointMark("b");
+    const top = scroll?.scrollTop;
+    viewer.pointMark("far");
+    const far = { pointed: now(), hasMoved: scroll?.scrollTop !== top };
+    viewer.pointMark("later");
+    viewer.setLayer("notes", [{ id: "later", page: 0, rects: [line(500)] }]);
+    const later = now();
+    viewer.pointMark(null);
+    return { first, drawnAgain, other, rings, far, later, none: now() };
+  });
+  assert.deepEqual(pointed.first, ["a", "a"], "both boxes of the mark pointed at say so");
+  assert.deepEqual(pointed.drawnAgain, ["a", "a"], "and so do the boxes drawn for it anew");
+  assert.deepEqual(pointed.other, ["b"], "pointing at another leaves the first");
+  assert.equal(pointed.rings.atRest, "none", "a mark at rest has no ring");
+  assert.notEqual(pointed.rings.pointed, "none", "the one pointed at has");
+  assert.equal(pointed.rings.both, pointed.rings.inFocus, "and a mark in focus keeps the focus's ring while it is pointed at");
+  assert.deepEqual(pointed.far, { pointed: ["far"], hasMoved: false }, "a mark out of view is pointed at where it is: the pages do not move");
+  assert.deepEqual(pointed.later, ["later"], "a mark pointed at before it is drawn says so once it is");
+  assert.deepEqual(pointed.none, [], "and pointing at none clears it");
+});

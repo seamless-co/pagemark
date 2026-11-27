@@ -183,6 +183,11 @@ export type Viewer = {
   setText(text: ReadonlyArray<ReadonlyArray<ViewerTextLine> | undefined> | null): void;
   /** NOTE: several marks may be in focus at once, as the pieces of one change are; `reveal` brings the first into view. */
   focusMark(id: string | ReadonlyArray<string> | null, options?: { reveal?: boolean }): void;
+  /**
+   * NOTE: says which marks a reader is pointing at, by the pointer or from a list beside the pages: every box of
+   * each takes `pm-mark-pointed`. It moves nothing and leaves the focus alone, and holds until it is called again.
+   */
+  pointMark(id: string | ReadonlyArray<string> | null): void;
   revealRect(page: number, rect: Box): void;
   /** NOTE: puts the caller's element at a place on a page and keeps it there; the element's content and behaviour stay the caller's. */
   attach(element: HTMLElement, place: Place, options?: { placement?: Placement; gap?: number }): Attachment;
