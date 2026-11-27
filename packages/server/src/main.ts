@@ -18,7 +18,7 @@ function limit(name: string, unit = 1): number | undefined {
 const port = Number(process.env.PAGEMARK_PORT ?? 8787);
 const documents = createDocuments({
   store: folderStore(process.env.PAGEMARK_DATA ?? path.resolve(import.meta.dirname, "../../../.data")),
-  openPdf: isolatedEngine({ timeoutMs: limit("PAGEMARK_ENGINE_SECONDS", 1000) }),
+  openPdf: isolatedEngine({ timeoutMs: limit("PAGEMARK_ENGINE_SECONDS", 1000), memoryLimit: limit("PAGEMARK_ENGINE_MEMORY_MB", 1_000_000) }),
   ocr: tesseractEngine(process.env.PAGEMARK_OCR_LANGUAGE ?? "eng"),
   scanLayers: process.env.PAGEMARK_SCAN_LAYERS === "reread" ? "reread" : "keep",
   limits: {
