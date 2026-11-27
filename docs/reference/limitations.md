@@ -93,6 +93,8 @@ use depends on.
   file's engine in a process that is ended once it holds more.
 - **A memory limit can be passed for a moment.** The process is asked what it holds ten times a second, so it can
   take more in between.
+- **`maxAnswerBytes` bounds an answer as it is written, not as it is read back.** Read back as a value, an answer
+  can take up to four times as much of the caller's memory, which only an engine that means harm would make it.
 - **A page cut at `maxPageChars` is read as if it ended there.** Its text says `isCut`, and nothing downstream acts
   on that yet: a search of the page misses what was left out.
 - **Every open file has an engine thread or process of its own**, which is simple, and wasteful when many documents

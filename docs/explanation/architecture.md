@@ -104,6 +104,10 @@ nothing kept there reaches code that reads a stranger's file. A process whose ca
 in the middle of a page that never finishes. A caller that gives up aborts the `signal` it gave `isolatedEngine`,
 and every file that engine has open is stopped at once, in a thread or in a process.
 
+An engine that was stopped refuses its caller with `EngineStopped`, and the reason in words. When its process could
+not be started at all, as on a machine out of processes or of open files, the error is `EngineNotStarted`, a kind of
+`EngineStopped`: the file had no part in it, so a caller can tell it apart and try the same file again.
+
 What such a process answers is not believed either. Its answers are copied into the caller's memory, which the
 memory limit does not watch. So the caller reads an answer's length first and takes it in only when that is within
 `maxAnswerBytes`; a longer one, or one that is no value at all, ends the process. `maxPageChars` bounds a page's
