@@ -69,11 +69,13 @@ four calls.
 | `readPage(index)` | Every character of the text layer, boxed in page units from the top-left of the upright page. Optionally the page's links, each with its box and its address or page. |
 | `drawPage(index, scale, part?)` | The page, or one box of it, as RGBA pixels at `scale` pixels for each page unit |
 | `close()` | Nothing. It frees the file. |
+| `readText(index)` | Optional. The page's text as one string, without where any of it sits, for a caller that sends or indexes a page's words and marks nothing on it. |
 | `withDrawnPage(index, scale, part, use)` | Optional. Draws as `drawPage` does and hands the pixels to `use` where the engine drew them, with no copy, returning what `use` returns. |
 
-Each call may answer at once or with a promise, except `withDrawnPage`, which answers at once. Give `withDrawnPage`
-only for an engine that runs in the caller's thread: the browser's engine then draws a page with no copy left for
-its worker to collect. `use` must not call the engine, whose memory may move. Use one engine on the server and in
+Each call may answer at once or with a promise, except `withDrawnPage`, which answers at once. pagemark's own
+engine gives `readText`, and nothing of pagemark's reader calls it: reading a document needs each character's box.
+Give `withDrawnPage` only for an engine that runs in the caller's thread: the browser's engine then draws a page
+with no copy left for its worker to collect. `use` must not call the engine, whose memory may move. Use one engine on the server and in
 the browser, so that boxes and page images agree.
 
 ## Add a behaviour
