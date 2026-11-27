@@ -95,6 +95,14 @@ the viewer made itself, such as bringing a mark into view.
 The zoom runs from `minZoom`, 0.15, to `maxZoom`, 8 screen pixels for each page unit. A reader zooms with Ctrl or
 Cmd and the wheel, or with two fingers on a touch screen.
 
+While a reader is still zooming with the wheel or two fingers, the pages are stretched about the place the reader
+holds, and laid out once, when the wheel has rested or the fingers lift. The `zoom` property, the `zoom` event and
+`--pm-zoom` change then, once, however long the zoom took. The pages are shown throughout where they will be laid
+out. A pane cannot scroll past the document's edges, and pages narrower than the pane stand in its middle, so there
+the point under the hold moves as the reader zooms, and nothing jumps at the end. The page under the hold is shown
+exactly. The others stand a little nearer or further until the pages are laid out, since the space between two
+pages does not grow with the zoom.
+
 A viewer starts fitted to the width, or to a whole page with `fit: "page"`. In React, `fit` is read only when the
 viewer is built, so a later one does not undo the reader's zoom. A zoom of the reader's ends the fit, and so do
 `zoomIn()`, `zoomOut()` and `zoomTo()`. `fit` changes only as the viewer zooms, so a listener to `zoom` hears of
