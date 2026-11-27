@@ -21,7 +21,7 @@ name:
 ```json
 {
   "dependencies": {
-    "pagemark": "npm:@seamless-co/pagemark@^0.7.0"
+    "pagemark": "npm:@seamless-co/pagemark@^0.8.0"
   }
 }
 ```
@@ -100,7 +100,7 @@ installs the file in a fresh project elsewhere, type-checks and builds that proj
 Copy the file into your project, for example into `vendor/`, and name it in place of the version:
 
 ```json
-"pagemark": "file:vendor/seamless-co-pagemark-0.7.0.tgz"
+"pagemark": "file:vendor/seamless-co-pagemark-0.8.0.tgz"
 ```
 
 Commit the file with your project, so a build on another machine installs the same bytes.
