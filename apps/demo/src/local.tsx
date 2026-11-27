@@ -10,6 +10,10 @@ import { createRoot } from "react-dom/client";
 
 const NO_WORDS: ReadonlyArray<PageReading> = [];
 
+/** NOTE: `?stopEngineAfterMs=` on the page's address ends the engine's thread after that long with nothing to do, as an application may ask. */
+const idle = Number(new URLSearchParams(window.location.search).get("stopEngineAfterMs"));
+const SOURCE_OPTIONS = Number.isFinite(idle) && idle > 0 ? { stopEngineAfterMs: idle } : {};
+
 /**
  * NOTE: the whole library with no server behind it: the file a reader picks is opened, drawn, read, searched and
  * marked in this browser, and nothing about it is sent anywhere. It is what an application that ships as static
@@ -28,7 +32,7 @@ function LocalApp() {
   }, []);
 
   /** NOTE: a file is told from the last one by what a browser knows of it, so choosing the same file again opens nothing new. */
-  const document = useDocument(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob()));
+  const document = useDocument(opened ? `${opened.name} ${opened.size} ${opened.lastModified}` : null, () => browserSource(opened ?? new Blob(), SOURCE_OPTIONS));
 
   const { status, pages: read, sizes, error } = useDocumentState(document);
   const words = status === "ready" ? read : NO_WORDS;
