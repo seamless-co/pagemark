@@ -151,3 +151,17 @@ test("an engine told how many characters a page may give reads that many and say
     for (const pdf of [whole, here, there, thread]) await pdf.close();
   }
 });
+
+test("an engine whose caller gives up is stopped at once, in the middle of a page or before a file is open", async () => {
+  const caller = new AbortController();
+  const pdf = await isolatedEngine({ timeoutMs: 5000, memoryLimit: ROOMY, signal: caller.signal, worker: stub("stuck") })(new Uint8Array([1]));
+  const engine = pdf.pageCount;
+  const page = Promise.resolve(pdf.readPage(0));
+  const started = performance.now();
+  setTimeout(() => caller.abort(), 50);
+  await assert.rejects(page, (error: unknown) => error instanceof EngineStopped && /gave up/.test(error.message));
+  assert.ok(performance.now() - started < 1000, "it was not left to run out its time");
+  assert.ok(await hasGone(engine), "its process is ended");
+
+  await assert.rejects(isolatedEngine({ signal: caller.signal })(new Uint8Array([1])), (error: unknown) => error instanceof EngineStopped && /gave up/.test(error.message));
+});

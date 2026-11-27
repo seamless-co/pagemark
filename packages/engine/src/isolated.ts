@@ -45,6 +45,8 @@ export type IsolatedOptions = {
   maxAnswerBytes?: number;
   /** NOTE: the most characters read from one page; a page that holds more is read up to there and says so. Left out, a page is read whole. */
   maxPageChars?: number;
+  /** NOTE: the caller's way to give up: once it is aborted, every file this engine has open is stopped at once, and none is opened after. */
+  signal?: AbortSignal;
   /** NOTE: the script the engine runs, as a thread or as a process. Only tests replace it, to stand in for an engine that hangs, dies or takes too much. */
   worker?: URL;
 };
@@ -165,10 +167,12 @@ function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Ap
 export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const script = options.worker ?? new URL("./isolated-worker.ts", import.meta.url);
-  const { memoryLimit, maxPageChars } = options;
+  const { memoryLimit, maxPageChars, signal } = options;
   const maxAnswerBytes = options.maxAnswerBytes ?? DEFAULT_MAX_ANSWER_BYTES;
 
   return async (data) => {
+    const gaveUp = () => new EngineStopped("The caller gave up on the file, and the PDF engine was stopped.");
+    if (signal?.aborted) throw gaveUp();
     const apart = memoryLimit === undefined ? inThread(script) : inProcess(script, memoryLimit, maxAnswerBytes);
     const engine = remote<EngineThread>(apart.port);
     let stopped: EngineStopped | null = null;
@@ -183,6 +187,8 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     };
 
     apart.whenStopped(stop);
+    const giveUp = () => stop(gaveUp());
+    signal?.addEventListener("abort", giveUp, { once: true });
 
     /** INVARIANT: one call is with the engine at a time, so the time limit measures that call alone and never its wait behind others. */
     const inTurn = <T>(what: string, ask: () => Promise<T>): Promise<T> => {
@@ -201,6 +207,7 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     };
 
     const close = async () => {
+      signal?.removeEventListener("abort", giveUp);
       stop(new EngineStopped("The file was closed."));
       await apart.end();
     };
