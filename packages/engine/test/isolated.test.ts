@@ -12,6 +12,8 @@ const OUT = path.resolve(import.meta.dirname, "../../../fixtures/out");
 const stub = (name: string) => new URL(`./${name}-worker.ts`, import.meta.url);
 /** NOTE: a timer may fire a moment before its time is up on the clock the test reads. */
 const TIMER_SLACK_MS = 10;
+/** NOTE: long enough for a thread to start on a slow machine, since opening a file is timed too, and short enough to wait out. */
+const A_SHORT_TIME_MS = 1000;
 
 /** NOTE: the longest this thread went without running a timer while the work was under way. */
 async function longestStall(work: () => Promise<unknown>): Promise<number> {
@@ -55,7 +57,7 @@ test("a file that cannot be opened is refused with the engine's reason", async (
 });
 
 test("a page that never finishes stops the engine, and everyone waiting on it is told why", async () => {
-  const pdf = await isolatedEngine({ timeoutMs: 150, worker: stub("stuck") })(new Uint8Array([1]));
+  const pdf = await isolatedEngine({ timeoutMs: A_SHORT_TIME_MS, worker: stub("stuck") })(new Uint8Array([1]));
   const started = performance.now();
   let first: Promise<unknown> = Promise.resolve();
   let second: Promise<unknown> = Promise.resolve();
@@ -67,7 +69,7 @@ test("a page that never finishes stops the engine, and everyone waiting on it is
   const took = performance.now() - started;
   await assert.rejects(first, (error: unknown) => error instanceof EngineStopped && /page 1/.test(error.message) && /longer than/.test(error.message));
   await assert.rejects(second, EngineStopped, "what was waiting behind it is refused too");
-  assert.ok(took >= 150 - TIMER_SLACK_MS && took < 1500, `it was given its time and no more: ${Math.round(took)} ms`);
+  assert.ok(took >= A_SHORT_TIME_MS - TIMER_SLACK_MS && took < 3 * A_SHORT_TIME_MS, `it was given its time and no more: ${Math.round(took)} ms`);
   assert.ok(stall < 100, `this thread kept running while the engine was stuck: longest pause ${Math.round(stall)} ms`);
 
   const again = performance.now();

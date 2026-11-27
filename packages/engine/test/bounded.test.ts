@@ -17,6 +17,8 @@ const stub = (name: string) => new URL(`./${name}-worker.ts`, import.meta.url);
 const MB = 1_000_000;
 /** NOTE: room for Node itself and for PDFium with an ordinary file open. */
 const ROOMY = 500 * MB;
+/** NOTE: long enough for a process to start on a slow machine, since opening a file is timed too, and short enough to wait out. */
+const A_SHORT_TIME_MS = 1000;
 
 function isRunning(pid: number): boolean {
   try {
@@ -77,12 +79,12 @@ test("the real engine is stopped when a picture asked of it takes more than its 
 });
 
 test("a page that never finishes stops an engine in a process of its own, and the process is ended", async () => {
-  const pdf = await isolatedEngine({ timeoutMs: 150, memoryLimit: ROOMY, worker: stub("hungry") })(new Uint8Array([1]));
+  const pdf = await isolatedEngine({ timeoutMs: 5000, memoryLimit: ROOMY, worker: stub("hungry") })(new Uint8Array([1]));
   const engine = pdf.pageCount;
   await pdf.close();
   assert.ok(await hasGone(engine), "closing the file ends its process");
 
-  const stuck = await isolatedEngine({ timeoutMs: 150, memoryLimit: ROOMY, worker: stub("stuck") })(new Uint8Array([1]));
+  const stuck = await isolatedEngine({ timeoutMs: A_SHORT_TIME_MS, memoryLimit: ROOMY, worker: stub("stuck") })(new Uint8Array([1]));
   await assert.rejects(Promise.resolve(stuck.readPage(0)), (error: unknown) => error instanceof EngineStopped && !(error instanceof EngineDied) && /page 1/.test(error.message) && /longer than/.test(error.message));
   assert.ok(await hasGone(stuck.pageCount), "its time being up ends its process, with nobody closing the file");
   await assert.rejects(Promise.resolve(stuck.readPage(1)), EngineStopped);
@@ -195,7 +197,7 @@ test("an engine whose caller gives up is stopped at once, in the middle of a pag
 
 test("a file the engine stopped leaves nothing of itself on the caller's signal", async () => {
   const caller = new AbortController();
-  const pdf = await isolatedEngine({ timeoutMs: 100, memoryLimit: ROOMY, signal: caller.signal, worker: stub("stuck") })(new Uint8Array([1]));
+  const pdf = await isolatedEngine({ timeoutMs: A_SHORT_TIME_MS, memoryLimit: ROOMY, signal: caller.signal, worker: stub("stuck") })(new Uint8Array([1]));
   await assert.rejects(Promise.resolve(pdf.readPage(0)), EngineStopped);
   assert.equal(getEventListeners(caller.signal, "abort").length, 0, "though nobody closed the file");
   await pdf.close();
