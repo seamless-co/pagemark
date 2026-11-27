@@ -20,6 +20,31 @@ export type MarkOptions = {
   onPress?: (point: PagePoint, marks: ReadonlyArray<ViewerMark>) => void;
 };
 
+const idsOf = (id: string | ReadonlyArray<string> | null): ReadonlyArray<string> => (id === null ? [] : typeof id === "string" ? [id] : [...id]);
+
+/** NOTE: whether two marks are drawn by the same boxes on the same page, whatever else differs between them. */
+const hasSameBoxes = (one: ViewerMark, other: ViewerMark): boolean =>
+  one.page === other.page &&
+  one.rects.length === other.rects.length &&
+  one.rects.every((rect, at) => {
+    const beside = other.rects[at];
+    return beside !== undefined && rect.x === beside.x && rect.y === beside.y && rect.width === beside.width && rect.height === beside.height;
+  });
+
+/**
+ * NOTE: makes a layer's elements the wanted ones, in their order, and touches none that already stands in its place:
+ * an element taken out and put back starts its transitions over.
+ */
+const settle = (host: HTMLElement, wanted: ReadonlyArray<HTMLElement>) => {
+  const kept = new Set<Element>(wanted);
+  for (const child of [...host.children]) if (!kept.has(child)) child.remove();
+  let at = host.firstElementChild;
+  for (const node of wanted) {
+    if (node === at) at = at.nextElementSibling;
+    else host.insertBefore(node, at);
+  }
+};
+
 /** NOTE: the keys that step from one mark to another, and how far each goes. */
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Home: Number.NEGATIVE_INFINITY, End: Number.POSITIVE_INFINITY };
 
@@ -33,8 +58,6 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
   const layers = new Map<string, Map<string, DrawnMark>>();
   const hosts = view.pages.map(() => new Map<string, HTMLElement>());
   const own = new Set<HTMLElement>();
-  /** NOTE: what the caller asked to have in focus, kept whether or not each mark is drawn yet, so a mark whose layer arrives later is lit when it does. */
-  let focusedIds: ReadonlyArray<string> = [];
   /** NOTE: the mark Tab comes to: the one a keyboard last reached, or the caller's mark in focus if that changed since. */
   let stopId: string | null = null;
 
@@ -45,6 +68,29 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
     }
     return undefined;
   };
+
+  /**
+   * NOTE: a state the caller names marks into, as a class on every box of each. The names are kept whether or not
+   * each mark is drawn yet, so a mark whose layer arrives later, or is drawn anew, says so when it is.
+   */
+  const named = (className: string) => {
+    let ids: ReadonlyArray<string> = [];
+    const say = () => {
+      const targets = ids.flatMap((id) => findMark(id) ?? []);
+      for (const target of targets) for (const node of target.nodes) node.classList.add(className);
+      return targets;
+    };
+    return {
+      has: (id: string) => ids.includes(id),
+      say,
+      name(next: ReadonlyArray<string>) {
+        for (const id of ids) for (const node of findMark(id)?.nodes ?? []) node.classList.remove(className);
+        ids = next;
+        return say();
+      },
+    };
+  };
+  const inFocus = named("pm-mark-focused");
 
   /** NOTE: the marks a keyboard reaches, in reading order: by page, then down it, then across. */
   const reachable = (): DrawnMark[] =>
@@ -59,23 +105,15 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
   /** INVARIANT: exactly one reachable mark takes the Tab key, so the marks are one stop among everything else on the screen. */
   const setStop = () => {
     const all = reachable();
-    const stop = all.find(({ mark }) => mark.id === stopId) ?? all.find(({ mark }) => focusedIds.includes(mark.id)) ?? all[0];
+    const stop = all.find(({ mark }) => mark.id === stopId) ?? all.find(({ mark }) => inFocus.has(mark.id)) ?? all[0];
     for (const drawn of all) {
       const node = drawn.nodes[0];
       if (node) node.tabIndex = drawn === stop ? 0 : -1;
     }
   };
 
-  const light = () => {
-    const targets = focusedIds.flatMap((focused) => findMark(focused) ?? []);
-    for (const target of targets) for (const node of target.nodes) node.classList.add("pm-mark-focused");
-    return targets;
-  };
-
   const focusMark: Marks["focusMark"] = (id, asked) => {
-    for (const focused of focusedIds) for (const node of findMark(focused)?.nodes ?? []) node.classList.remove("pm-mark-focused");
-    focusedIds = id === null ? [] : typeof id === "string" ? [id] : [...id];
-    const targets = light();
+    const targets = inFocus.name(idsOf(id));
     stopId = targets.find((target) => target.mark.label !== undefined)?.mark.id ?? stopId;
     setStop();
     const first = targets[0];
@@ -136,15 +174,35 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
   view.pane.addEventListener("keydown", onKey);
   view.pane.addEventListener("focusin", onFocus);
 
+  /** NOTE: what a mark's boxes say of it beyond their place: its tone and, on the first, the button it is. */
+  const dress = (nodes: ReadonlyArray<HTMLElement>, mark: ViewerMark, was?: ViewerMark) => {
+    for (const node of nodes) {
+      if (was?.tone !== undefined && was.tone !== mark.tone) node.classList.remove(`pm-mark-${was.tone}`);
+      if (mark.tone) node.classList.add(`pm-mark-${mark.tone}`);
+    }
+    const button = nodes[0];
+    if (!button) return;
+    if (mark.label === undefined) {
+      for (const name of ["role", "aria-label", "tabindex"]) button.removeAttribute(name);
+      return;
+    }
+    button.setAttribute("role", "button");
+    button.setAttribute("aria-label", mark.label);
+  };
+
   return {
     focusMark,
 
+    /**
+     * NOTE: a mark set again with the boxes it had keeps its elements, and takes a new tone or name where they
+     * stand, so a look that eases is not cut short by a list that changed elsewhere. Any other mark is drawn anew.
+     */
     setLayer(layer, marks) {
+      const before = layers.get(layer);
       const drawn = new Map<string, DrawnMark>();
-      /** NOTE: a layer is drawn afresh, which would drop the keyboard from a mark in it, so the mark of the same id is given it back. */
+      const wanted = new Map<HTMLElement, HTMLElement[]>();
       const held = markOf(view.pane.ownerDocument.activeElement);
-      const heldId = held && layers.get(layer)?.has(held.mark.id) ? held.mark.id : null;
-      for (const pageHosts of hosts) pageHosts.get(layer)?.replaceChildren();
+      const heldId = held && before?.has(held.mark.id) ? held.mark.id : null;
       for (const mark of marks) {
         const page = view.pages[mark.page];
         const pageHosts = hosts[mark.page];
@@ -158,25 +216,33 @@ export function createMarks(view: View, options: MarkOptions = {}): Marks {
           own.add(over);
           over.append(host);
         }
-        const nodes: HTMLElement[] = [];
-        for (const rect of mark.rects) {
-          const node = element(mark.tone ? `pm-mark pm-mark-${mark.tone}` : "pm-mark");
-          node.dataset.markId = mark.id;
-          placeOver(node, rect, page.size);
-          host.append(node);
-          nodes.push(node);
-        }
-        const button = nodes[0];
-        if (button && mark.label !== undefined) {
-          button.setAttribute("role", "button");
-          button.setAttribute("aria-label", mark.label);
-        }
+        /** NOTE: an id set twice in one list is two marks to draw, and only the first can take the elements the id had. */
+        const had = drawn.has(mark.id) ? undefined : before?.get(mark.id);
+        const stays = had !== undefined && hasSameBoxes(had.mark, mark) ? had : undefined;
+        const nodes =
+          stays?.nodes ??
+          mark.rects.map((rect) => {
+            const node = element("pm-mark");
+            node.dataset.markId = mark.id;
+            placeOver(node, rect, page.size);
+            return node;
+          });
+        dress(nodes, mark, stays?.mark);
         drawn.set(mark.id, { mark, nodes });
+        const inHost = wanted.get(host);
+        if (inHost) inHost.push(...nodes);
+        else wanted.set(host, [...nodes]);
+      }
+      for (const pageHosts of hosts) {
+        const host = pageHosts.get(layer);
+        if (host) settle(host, wanted.get(host) ?? []);
       }
       layers.set(layer, drawn);
-      light();
+      inFocus.say();
       setStop();
-      if (heldId !== null) drawn.get(heldId)?.nodes[0]?.focus({ preventScroll: true });
+      /** NOTE: a mark drawn anew would drop the keyboard it held, so the mark of the same id is given it back. */
+      const button = heldId === null ? undefined : drawn.get(heldId)?.nodes[0];
+      if (button && button !== view.pane.ownerDocument.activeElement) button.focus({ preventScroll: true });
     },
 
     marksAt,

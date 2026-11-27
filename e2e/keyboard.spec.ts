@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Page } from "@playwright/test";
 
 import { test } from "./support/test.ts";
+import { openBare } from "./support/bare.ts";
 import { open, waitForCount } from "./support/demo.ts";
 import { isInPane, restingBoxOf } from "./support/geometry.ts";
 
@@ -63,7 +64,7 @@ test("marks are reached with the keyboard: one stop for Tab, arrows between them
   assert.equal(await page.locator('.pm-mark-hover[role="button"]').count(), 0, "a mark that follows the pointer has no name, and is no stop");
 });
 
-test("a mark keeps the keyboard when pressing it draws its layer afresh", async ({ page }) => {
+test("a mark keeps the keyboard when pressing it sets its layer again", async ({ page }) => {
   await open(page, "agreement-digital.pdf");
   await page.fill(".panel textarea", "hourly rate");
   await page.hover(".quotes li:nth-child(1) button");
@@ -74,12 +75,25 @@ test("a mark keeps the keyboard when pressing it draws its layer afresh", async 
   await page.locator(`.pm-mark[aria-label='${first}']`).focus();
   await page.keyboard.press("ArrowDown");
   assert.equal(await held(page), second);
-  const before = await page.locator(`.pm-mark[aria-label='${second}']`).elementHandle();
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => /2 of 3/.test(document.querySelector(".quotes li:nth-child(1)")?.textContent ?? ""), undefined, { timeout: 10_000 });
   await page.waitForTimeout(300);
-  assert.equal(await before?.evaluate((node) => node.isConnected), false, "the press made the demo set its quote marks again, so the mark that was pressed is gone");
-  assert.equal(await held(page), second, "and the mark drawn in its place holds the keyboard");
+  assert.equal(await held(page), second, "the press made the demo set its quote marks again, and the mark pressed still holds the keyboard");
+});
+
+test("a mark drawn anew, its boxes having moved, is given back the keyboard it held", async ({ page }) => {
+  await openBare(page, "agreement-long.pdf", { width: 900, height: 700, isShown: true });
+  const kept = await page.evaluate(() => {
+    const { viewer, container } = (window as unknown as { opening: { viewer: { setMarks(marks: ReadonlyArray<object>): void }; container: HTMLElement } }).opening;
+    const line = (y: number) => ({ x: 72, y, width: 300, height: 12 });
+    const button = () => container.querySelector<HTMLElement>('.pm-mark[data-mark-id="held"]');
+    viewer.setMarks([{ id: "held", page: 0, rects: [line(100)], label: "A clause" }, { id: "other", page: 0, rects: [line(200)], label: "Another" }]);
+    const before = button();
+    before?.focus();
+    viewer.setMarks([{ id: "held", page: 0, rects: [line(140)], label: "A clause" }, { id: "other", page: 0, rects: [line(200)], label: "Another" }]);
+    return { isAnew: before !== null && !before.isConnected && button() !== before, held: document.activeElement?.getAttribute("aria-label") ?? null, isTheNew: document.activeElement === button() };
+  });
+  assert.deepEqual(kept, { isAnew: true, held: "A clause", isTheNew: true }, "the mark is another element at its new place, and it holds the keyboard");
 });
 
 test("words a reader cannot see are named for a screen reader, and reached the same way", async ({ page }) => {

@@ -72,7 +72,7 @@ the viewer made itself, such as bringing a mark into view.
 | `spread` | Reads how many pages stand in a row: `"single"`, or `"double"` for two |
 | `on(event, listener)` | Listens to one of the [events](#events). Returns the function that stops it. |
 | `setMarks(marks)` | Replaces the marks of the default layer |
-| `setLayer(layer, marks)` | Replaces the marks of one named layer |
+| `setLayer(layer, marks)` | Replaces the marks of one named layer. A mark set again with the boxes it had [keeps its elements](#marks-set-again). |
 | `setText(text)` | Gives the pages text a reader can select. `text` is one list of lines for each page, or `null` for none. |
 | `setLinks(links)` | Lays links over the pages |
 | `focusMark(id, { reveal })` | Draws a mark in the focus colour. `id` is one id, a list of ids, or `null`. `reveal` scrolls the first into view. |
@@ -159,6 +159,13 @@ you set them, so what a mark stands for is read from the mark, and an id is only
 Each box of a mark is an element with the class `pm-mark`, and `pm-mark-<tone>` when it has a tone. It carries the
 mark's id in `data-mark-id`. A mark in focus also has `pm-mark-focused`, and is drawn in the focus colour whatever
 its tone. The tones of a comparison and of hidden words keep their own colour in focus and take the ring alone.
+
+### Marks set again
+
+`setMarks` and `setLayer` take the whole list each time. A mark of the same id whose page and boxes did not change
+keeps its elements, and takes a new tone or label where they stand. A mark whose boxes moved is drawn anew, a mark
+left out is removed, and the elements stand in the order of the list. So a transition on a mark's look carries
+through a list that changed elsewhere, and a list set again costs only what changed.
 
 ### Marks and the keyboard
 

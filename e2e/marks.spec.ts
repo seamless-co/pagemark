@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { lineText } from "../packages/core/src/index.ts";
 import { test } from "./support/test.ts";
 import { reading } from "./support/server.ts";
+import { openBare } from "./support/bare.ts";
 import { open, openComparison, panel, waitForCount } from "./support/demo.ts";
 import { boxesOf, onScreen, restingBoxOf } from "./support/geometry.ts";
 import { drag } from "./support/input.ts";
@@ -92,4 +93,40 @@ test("a change in focus keeps the colour of its kind, with the ring to say it is
   assert.equal(await colourOf(page, `${added}.pm-mark-focused`), atRest, "an added change in focus is still drawn as added");
   const ring = await page.locator(`${added}.pm-mark-focused`).first().evaluate((node) => getComputedStyle(node).boxShadow);
   assert.notEqual(ring, "none", "and has the ring");
+});
+
+const PANE = { width: 900, height: 700, isShown: true };
+
+test("marks set again keep the elements of every mark whose boxes did not move, and draw only what changed", async ({ page }) => {
+  await openBare(page, "agreement-long.pdf", PANE);
+  const drawn = await page.evaluate(() => {
+    const { viewer, container } = (window as unknown as { opening: { viewer: { setMarks(marks: ReadonlyArray<object>): void }; container: HTMLElement } }).opening;
+    const line = (y: number) => ({ x: 72, y, width: 300, height: 12 });
+    const nodesOf = (id: string) => [...container.querySelectorAll<HTMLElement>(`.pm-mark[data-mark-id="${id}"]`)];
+    viewer.setMarks([
+      { id: "kept", page: 0, rects: [line(100), line(116)], tone: "quote", label: "A quote" },
+      { id: "moved", page: 0, rects: [line(200)] },
+      { id: "dropped", page: 0, rects: [line(300)] },
+    ]);
+    const before = { kept: nodesOf("kept"), moved: nodesOf("moved") };
+    viewer.setMarks([
+      { id: "new", page: 0, rects: [line(60)] },
+      { id: "kept", page: 0, rects: [line(100), line(116)], tone: "added", label: "A change" },
+      { id: "moved", page: 0, rects: [line(240)] },
+    ]);
+    const after = { kept: nodesOf("kept"), moved: nodesOf("moved") };
+    return {
+      isKeptTheSame: after.kept.length === 2 && after.kept.every((node, at) => node === before.kept[at]),
+      keptTones: after.kept.map((node) => [...node.classList].filter((name) => name === "pm-mark-quote" || name === "pm-mark-added").join(" ")),
+      keptLabel: after.kept[0]?.getAttribute("aria-label"),
+      tops: { before: before.moved[0]?.style.top, after: after.moved.map((node) => node.style.top) },
+      order: [...container.querySelectorAll(".pm-mark")].map((node) => node.getAttribute("data-mark-id")),
+    };
+  });
+  assert.equal(drawn.isKeptTheSame, true, "the mark whose boxes did not move is the same two elements");
+  assert.deepEqual(drawn.keptTones, ["pm-mark-added", "pm-mark-added"], "which took its new tone where they stand");
+  assert.equal(drawn.keptLabel, "A change", "and its new name");
+  assert.equal(drawn.tops.after.length, 1, "the mark that moved is drawn once");
+  assert.notEqual(drawn.tops.after[0], drawn.tops.before, "at its new place");
+  assert.deepEqual(drawn.order, ["new", "kept", "kept", "moved"], "and the marks stand in the order they were set, with the one left out gone");
 });

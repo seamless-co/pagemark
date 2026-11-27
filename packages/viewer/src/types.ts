@@ -164,7 +164,10 @@ export type Viewer = {
   readonly pane: HTMLElement;
   /** NOTE: calls `listener` each time the viewer tells of `event`, until the function it returns is called. */
   on<Name extends keyof ViewerEvents>(event: Name, listener: (...values: ViewerEvents[Name]) => void): () => void;
-  /** NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without touching the rest. */
+  /**
+   * NOTE: replaces the marks of one named layer; layers are drawn independently, so a hover can change without
+   * touching the rest. A mark set again with the boxes it had keeps its elements.
+   */
   setLayer(layer: string, marks: ReadonlyArray<ViewerMark>): void;
   setMarks(marks: ReadonlyArray<ViewerMark>): void;
   /**
