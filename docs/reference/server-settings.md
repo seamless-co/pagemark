@@ -32,6 +32,8 @@ Each limit but the engine's memory has a default, so a server that sets none is 
 | Pixels in a picture file | 50 megapixels | `PAGEMARK_MAX_PICTURE_MEGAPIXELS`, or `limits.maxPicturePixels` | The document fails with the reason, before the picture is unpacked |
 | Time for the engine to open a file, or to read or draw one page | 30 seconds | `PAGEMARK_ENGINE_SECONDS`, or `isolatedEngine({ timeoutMs })` | The engine's thread is ended. While reading, the document fails with the reason. For a page image, the answer is `504`. |
 | Memory the engine holds for one file | None | `PAGEMARK_ENGINE_MEMORY_MB`, or `isolatedEngine({ memoryLimit })` in bytes | The engine's process is ended. While reading, the document fails with the reason. For a page image, the answer is `504`. |
+| One answer from an engine in a process of its own | 128 MB | `isolatedEngine({ maxAnswerBytes })` | The engine's process is ended before the answer is taken in, with the same outcome |
+| Characters read from one page | None | `isolatedEngine({ maxPageChars })`, or `openPdf(bytes, { maxPageChars })` | The page is read up to there, and its text says it was cut |
 | Documents read at the same moment | 2 | `PAGEMARK_MAX_READINGS`, or `limits.maxReadingsAtOnce` | Later uploads wait their turn, shown as `reading` |
 | Quotes in one request | 200 | Fixed | Refused with `400` |
 | Marks and boxes in one marked page image | 500 and 5,000 | Fixed | Refused with `400` |

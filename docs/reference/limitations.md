@@ -93,6 +93,8 @@ use depends on.
   file's engine in a process that is ended once it holds more.
 - **A memory limit can be passed for a moment.** The process is asked what it holds ten times a second, so it can
   take more in between.
+- **A page cut at `maxPageChars` is read as if it ended there.** Its text says `isCut`, and nothing downstream acts
+  on that yet: a search of the page misses what was left out.
 - **Every open file has an engine thread or process of its own**, which is simple, and wasteful when many documents
   are open.
 - **A tile already being drawn is finished** even when the browser no longer wants it.

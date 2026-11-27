@@ -103,9 +103,14 @@ that passes the limit, and only that document fails. It is started with none of 
 nothing kept there reaches code that reads a stranger's file. A process whose caller has gone ends by itself, even
 in the middle of a page that never finishes.
 
+What such a process answers is not believed either. Its answers are copied into the caller's memory, which the
+memory limit does not watch. So the caller reads an answer's length first and takes it in only when that is within
+`maxAnswerBytes`; a longer one, or one that is no value at all, ends the process. `maxPageChars` bounds a page's
+characters at their source: the engine reads no more than that many from one page, and says when a page holds more.
+
 A thread and a process are reached the same way, through `pagemark-engine/remote`. The engine's side serves one
 object, and the caller's side holds a remote of it: an object with the same methods, each of which sends its call
-across and answers with what comes back.
+across and answers with what comes back. A thread is reached over its own port, and a process over a pipe.
 
 ![Code in the caller's thread calls readPage on the remote. The remote keeps a promise under a new id and posts a message with that id, the method's name and its values to the engine's thread. There, serve runs the method of that name on the engine and posts back a message with the same id and what the engine gave. The remote finds the promise it kept under that id and resolves it, and the caller has its answer.](../assets/remote-call-sequence.svg)
 
