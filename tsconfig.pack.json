@@ -8,5 +8,5 @@
     "outDir": "dist/emit"
   },
   "include": ["packages/core/src", "packages/document/src", "packages/reader/src", "packages/engine/src", "packages/browser/src", "packages/viewer/src", "packages/behaviours/src", "packages/react/src"],
-  "exclude": ["packages/reader/src/pipeline.ts", "packages/engine/src/isolated.ts", "packages/engine/src/isolated-worker.ts"]
+  "exclude": ["packages/reader/src/pipeline.ts"]
 }

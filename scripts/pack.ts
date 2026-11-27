@@ -6,7 +6,10 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const EMIT = path.join(ROOT, "dist/emit");
 const PACKAGE = path.join(ROOT, "dist/package");
 
-/** NOTE: what runs in a browser, and so what goes in the package. Reading with OCR, the HTTP server and the engine's own thread need Node and stay out. */
+/**
+ * NOTE: what goes in the package: the parts that run in a browser, and with the engine the one path that needs Node,
+ * the engine apart from its caller in a thread or a process of its own. Reading with OCR and the HTTP server stay out.
+ */
 const PARTS = ["core", "document", "reader", "engine", "browser", "viewer", "behaviours", "react"] as const;
 /** NOTE: one part naming another, whole or by one of its files, as `pagemark-engine/remote`. */
 const BETWEEN_PARTS = new RegExp(`(["'])pagemark-(${PARTS.join("|")})(?:/([a-z-]+))?\\1`, "g");
@@ -33,6 +36,9 @@ import "pagemark/viewer.css";
 Parts: \`pagemark/core\`, \`pagemark/document\`, \`pagemark/browser\`, \`pagemark/viewer\`, \`pagemark/behaviours\`,
 \`pagemark/react\`, and \`pagemark/reader\` and \`pagemark/engine\`, which the browser part is built on.
 
+In Node.js, \`pagemark/engine/isolated\` runs the engine apart from its caller, in a thread of its own or, given a
+memory limit, in a process of its own, with a time limit on every call.
+
 \`browserSource\` finds the engine's file, \`pdfium.wasm\`, beside the engine's code, where a bundler that follows
 \`new URL(…, import.meta.url)\` copies it. With another bundler, serve the file from the \`@hyzyla/pdfium\` package, at
 the exact version this package depends on, and pass its address as \`wasmUrl\`.
@@ -41,8 +47,8 @@ MIT licence. Refer to \`LICENSE\`.
 `;
 
 /**
- * NOTE: builds the parts that run in a browser into one package another project can pin: plain JavaScript modules
- * with type declarations, in one tarball, depending only on what is published elsewhere.
+ * NOTE: builds the parts above into one package another project can pin: plain JavaScript modules with type
+ * declarations, in one tarball, depending only on what is published elsewhere.
  * TRADEOFF: one package with a path for each part, and not one package for each part. Parts that depend on each
  * other by name would be looked up in the public registry by whoever installs them, where the names are not ours.
  */
@@ -75,6 +81,7 @@ export async function pack(): Promise<string> {
     sideEffects: ["*.css"],
     exports: {
       ...Object.fromEntries(PARTS.map((part) => [`./${part}`, { types: `./${part}/index.d.ts`, default: `./${part}/index.js` }])),
+      "./engine/isolated": { types: "./engine/isolated.d.ts", default: "./engine/isolated.js" },
       "./viewer.css": "./viewer/viewer.css",
     },
     dependencies: { "@hyzyla/pdfium": engine.dependencies["@hyzyla/pdfium"] },

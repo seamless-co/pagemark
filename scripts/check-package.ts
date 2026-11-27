@@ -17,7 +17,8 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 /**
  * NOTE: proves the packed tarball is something another project can pin. A fresh project in a folder of its own, with
  * no link to this workspace, installs the tarball from a file with npm, type-checks against its declarations, builds
- * with its own bundler, and the built files, served by a plain file server, open, read, search and mark a PDF.
+ * with its own bundler, and the built files, served by a plain file server, open, read, search and mark a PDF. In
+ * Node, the same project reads and draws a PDF with the engine in a process of its own, under a memory limit.
  * The project's application is the demo's no-server page with its imports pointed at the package.
  */
 const tarball = await pack();
@@ -61,6 +62,20 @@ try {
   console.log(`✔ installed ${installAs.startsWith("file:") ? "from the tarball" : `as ${installAs}`} with npm, in a project with no link to this workspace`);
   run("npx", ["tsc", "-p", "."]);
   console.log("✔ type-checked against the package's declarations");
+  await writeFile(
+    path.join(project, "bounded.mjs"),
+    [
+      'import { readFile } from "node:fs/promises";',
+      'import { isolatedEngine } from "pagemark/engine/isolated";',
+      "const pdf = await isolatedEngine({ memoryLimit: 500_000_000 })(await readFile(process.argv[2]));",
+      "const [page, picture] = [await pdf.readPage(0), await pdf.drawPage(0, 1)];",
+      "await pdf.close();",
+      "console.log(JSON.stringify({ pages: pdf.pageCount, characters: page.chars.length, pixels: picture.rgba.length / 4 }));",
+    ].join("\n"),
+  );
+  const bounded = JSON.parse(execFileSync("node", ["bounded.mjs", path.join(FIXTURES, "resume-hidden.pdf")], { cwd: project, encoding: "utf8" })) as { pages: number; characters: number; pixels: number };
+  assert.ok(bounded.pages >= 1 && bounded.characters > 100 && bounded.pixels > 100_000, "the engine read and drew the file in a process of its own");
+  console.log(`✔ in Node, the engine in a process of its own, under a memory limit, read ${bounded.characters} characters and drew a page`);
   run("npx", ["vite", "build", "--logLevel", "error"]);
   const built = path.join(project, "dist");
   const sizes = await Promise.all((await readdir(path.join(built, "assets"))).map(async (name) => `${name.replace(/-[\w-]{8}\./, ".")} ${Math.round((await stat(path.join(built, "assets", name))).size / 1000)} kB`));
