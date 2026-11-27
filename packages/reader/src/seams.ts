@@ -24,8 +24,11 @@ export type PdfChar = {
  */
 export type PdfLink = { left: number; top: number; right: number; bottom: number; url?: string; page?: number };
 
-/** NOTE: `links` is left out by an engine that reads none. */
-export type PdfPageText = { width: number; height: number; chars: PdfChar[]; links?: PdfLink[] };
+/**
+ * NOTE: `links` is left out by an engine that reads none. `isCut` is true when the page holds more characters than
+ * the engine was told to read from one page, and `chars` are the first of them.
+ */
+export type PdfPageText = { width: number; height: number; chars: PdfChar[]; links?: PdfLink[]; isCut?: boolean };
 
 export type PdfRaster = { rgba: Uint8Array; width: number; height: number };
 

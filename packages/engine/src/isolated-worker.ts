@@ -13,8 +13,8 @@ const opened = (): OpenPdf => {
 };
 
 const engine: EngineThread = {
-  async open(data) {
-    pdf = await openPdf(data);
+  async open(data, limits) {
+    pdf = await openPdf(data, limits);
     return { pageCount: pdf.pageCount };
   },
   pageSize: async (index) => opened().pageSize(index),

@@ -94,6 +94,11 @@ export type LendingPdf = OpenPdf & Required<Pick<OpenPdf, "withDrawnPage">>;
 export type OpenPdfOptions = {
   /** NOTE: the engine's WebAssembly file, for a caller that fetched it. Left out, PDFium finds it beside its own code, where a bundler copies it. */
   wasmBinary?: ArrayBuffer;
+  /**
+   * NOTE: the most characters read from one page. A page that holds more is read up to there and says so, where it
+   * would otherwise cost time and memory with every character a file chose to print.
+   */
+  maxPageChars?: number;
 };
 
 let loading: Promise<Raw> | null = null;
@@ -252,10 +257,13 @@ export async function openPdf(data: Uint8Array | FilePieces, options: OpenPdfOpt
           links.push({ left: Math.min(x0, x1), top: Math.min(y0, y1), right: Math.max(x0, x1), bottom: Math.max(y0, y1), ...leadsTo(link) });
         }
         const chars: PdfChar[] = [];
+        let isCut = false;
         const textPage = raw._FPDFText_LoadPage(page);
         if (!textPage) return { width, height, chars, links };
         try {
-          const count = raw._FPDFText_CountChars(textPage);
+          const held = raw._FPDFText_CountChars(textPage);
+          const count = Math.min(held, options.maxPageChars ?? held);
+          isCut = count < held;
           let lastObject = 0;
           let isUnpainted = false;
           for (let index = 0; index < count; index += 1) {
@@ -287,7 +295,7 @@ export async function openPdf(data: Uint8Array | FilePieces, options: OpenPdfOpt
         } finally {
           raw._FPDFText_ClosePage(textPage);
         }
-        return { width, height, chars, links };
+        return { width, height, chars, links, ...(isCut ? { isCut } : {}) };
       }),
 
     drawPage: (index, scale, part) => lend(index, scale, part, (raster) => ({ ...raster, rgba: raster.rgba.slice() })),

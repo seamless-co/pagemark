@@ -117,3 +117,37 @@ test("an engine in the middle of a page that never finishes ends when its caller
     if (isRunning(engine)) process.kill(engine, "SIGKILL");
   }
 });
+
+test("an engine that answers with more than it may is stopped before the caller has taken the answer in", async () => {
+  const pdf = await isolatedEngine({ memoryLimit: ROOMY, maxAnswerBytes: 8 * MB, worker: stub("loud") })(new Uint8Array([1]));
+  const engine = pdf.pageCount;
+  assert.deepEqual(await pdf.pageSize(0), { width: 612, height: 792 }, "an answer within its size is taken");
+  const before = process.memoryUsage().arrayBuffers;
+  await assert.rejects(Promise.resolve(pdf.drawPage(0, 1)), (error: unknown) => error instanceof EngineStopped && /answered with more than 8 MB/.test(error.message));
+  assert.ok(process.memoryUsage().arrayBuffers - before < 32 * MB, "the caller did not hold what the engine sent");
+  assert.ok(await hasGone(engine), "its process is ended");
+  await pdf.close();
+});
+
+test("an engine whose answer is no value at all is stopped, and its caller told", async () => {
+  await assert.rejects(isolatedEngine({ memoryLimit: ROOMY, worker: stub("garbled") })(new Uint8Array([1])), (error: unknown) => error instanceof EngineStopped && /could not be read/.test(error.message));
+});
+
+test("an engine told how many characters a page may give reads that many and says the page holds more", async () => {
+  const bytes = await readFile(path.join(OUT, "agreement-digital.pdf"));
+  const whole = await openPdf(bytes);
+  const here = await openPdf(bytes, { maxPageChars: 100 });
+  const there = await isolatedEngine({ memoryLimit: ROOMY, maxPageChars: 100 })(bytes);
+  const thread = await isolatedEngine({ maxPageChars: 100 })(bytes);
+  try {
+    const all = await whole.readPage(0);
+    assert.ok(all.chars.length > 100 && all.isCut === undefined, "a page read whole says nothing of a cut");
+    for (const pdf of [here, there, thread]) {
+      const page = await pdf.readPage(0);
+      assert.deepEqual(page.chars, all.chars.slice(0, 100), "the first hundred, as the page has them");
+      assert.equal(page.isCut, true);
+    }
+  } finally {
+    for (const pdf of [whole, here, there, thread]) await pdf.close();
+  }
+});

@@ -5,5 +5,5 @@ import type { OpenPdf } from "pagemark-reader";
  * then asked page by page. It is the engine's own `OpenPdf` with the opening put in front of it.
  */
 export type EngineThread = Pick<OpenPdf, "pageSize" | "readPage" | "drawPage"> & {
-  open(data: Uint8Array): Promise<{ pageCount: number }>;
+  open(data: Uint8Array, limits?: { maxPageChars?: number }): Promise<{ pageCount: number }>;
 };

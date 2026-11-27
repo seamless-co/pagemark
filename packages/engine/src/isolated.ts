@@ -1,14 +1,17 @@
-import { execFile, fork } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Worker } from "node:worker_threads";
 
 import { EngineStopped, type OpenPdf, type PdfEngine } from "pagemark-reader";
 
+import { CALLER_PIPE } from "./caller-port.ts";
 import type { EngineThread } from "./engine-thread.ts";
-import { nodePort, type Port, processPort, remote, transfer } from "./remote.ts";
+import { type PipeBreak, pipePort } from "./pipe-port.ts";
+import { nodePort, type Port, remote, transfer } from "./remote.ts";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MIB = 1024 * 1024;
@@ -20,6 +23,8 @@ const MEMORY_SAMPLE_MS = 100;
  * WebAssembly's, which no setting of Node's bounds.
  */
 const SCRIPT_SHARE = 0.6;
+/** NOTE: room for the largest picture the server draws, a page of 24 megapixels, with what is written round it. */
+const DEFAULT_MAX_ANSWER_BYTES = 128 * MB;
 
 export type IsolatedOptions = {
   /** NOTE: the longest the engine may take to open a file, or to read or draw one page, before it is stopped. */
@@ -32,6 +37,14 @@ export type IsolatedOptions = {
    * in between; and it is slower to start than a thread, and every answer is copied across.
    */
   memoryLimit?: number;
+  /**
+   * NOTE: the longest answer taken from an engine in a process of its own, in bytes, before it is stopped: a page's
+   * characters, or its picture. An answer is copied into the caller's memory, which the memory limit does not watch,
+   * so this is what bounds what a file can make the caller hold. Left out, it is 128 MB.
+   */
+  maxAnswerBytes?: number;
+  /** NOTE: the most characters read from one page; a page that holds more is read up to there and says so. Left out, a page is read whole. */
+  maxPageChars?: number;
   /** NOTE: the script the engine runs, as a thread or as a process. Only tests replace it, to stand in for an engine that hangs, dies or takes too much. */
   worker?: URL;
 };
@@ -47,6 +60,10 @@ type Apart = {
 
 const died = (error: unknown) => new EngineStopped(`The PDF engine stopped: ${error instanceof Error ? error.message : String(error)}`);
 const gone = () => new EngineStopped("The PDF engine stopped before it answered.");
+const BROKEN: Record<PipeBreak, (maxAnswerBytes: number) => string> = {
+  "too long": (maxAnswerBytes) => `The PDF engine answered with more than ${Math.round(maxAnswerBytes / MB)} MB and was stopped.`,
+  unreadable: () => "The PDF engine gave an answer that could not be read and was stopped.",
+};
 
 function inThread(script: URL): Apart {
   const worker = new Worker(script);
@@ -83,21 +100,34 @@ async function residentBytes(pid: number): Promise<number | null> {
  * NOTE: the engine in a process of its own, watched from outside for what it holds. PDFium's memory is WebAssembly's,
  * which nothing inside the process bounds, so the process is asked what it holds and ended once that passes the
  * limit. It inherits no environment, so nothing the caller keeps there reaches code that reads a stranger's file.
+ * NOTE: it is reached over a pipe of its own, and not the channel Node gives a process it starts, which takes in a
+ * message of any length before saying it has one.
  */
-function inProcess(script: URL, memoryLimit: number): Apart {
-  const child = fork(fileURLToPath(script), [], {
-    serialization: "advanced",
-    execArgv: [`--max-old-space-size=${Math.max(16, Math.floor((memoryLimit * SCRIPT_SHARE) / MIB))}`],
+function inProcess(script: URL, memoryLimit: number, maxAnswerBytes: number): Apart {
+  const heapMiB = Math.max(16, Math.floor((memoryLimit * SCRIPT_SHARE) / MIB));
+  const child = spawn(process.execPath, [`--max-old-space-size=${heapMiB}`, fileURLToPath(script)], {
     /** NOTE: fewer of the C library's memory pools, so what the process holds stays near what it uses. */
     env: { MALLOC_ARENA_MAX: "2" },
-    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    stdio: ["ignore", "ignore", "ignore", "pipe"],
   });
+  const pipe = child.stdio[CALLER_PIPE] as Duplex;
+  /** NOTE: the pipe breaks when the engine is ended in the middle of writing or of being written to, which is no news. */
+  pipe.on("error", () => undefined);
   const left = new Promise<void>((resolve) => child.once("exit", () => resolve()));
   let isOver = false;
   let watch: NodeJS.Timeout | undefined;
+  let told: (reason: EngineStopped) => void = () => undefined;
+  const port = pipePort(pipe, pipe, {
+    maxBytes: maxAnswerBytes,
+    broken: (why) => {
+      isOver = true;
+      told(new EngineStopped(BROKEN[why](maxAnswerBytes)));
+    },
+  });
   return {
-    port: processPort(child),
+    port,
     whenStopped(tell) {
+      told = tell;
       const sample = async () => {
         const held = child.pid === undefined ? null : await residentBytes(child.pid);
         if (child.exitCode !== null || child.signalCode !== null) return;
@@ -135,10 +165,11 @@ function inProcess(script: URL, memoryLimit: number): Apart {
 export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const script = options.worker ?? new URL("./isolated-worker.ts", import.meta.url);
-  const { memoryLimit } = options;
+  const { memoryLimit, maxPageChars } = options;
+  const maxAnswerBytes = options.maxAnswerBytes ?? DEFAULT_MAX_ANSWER_BYTES;
 
   return async (data) => {
-    const apart = memoryLimit === undefined ? inThread(script) : inProcess(script, memoryLimit);
+    const apart = memoryLimit === undefined ? inThread(script) : inProcess(script, memoryLimit, maxAnswerBytes);
     const engine = remote<EngineThread>(apart.port);
     let stopped: EngineStopped | null = null;
     let turn: Promise<unknown> = Promise.resolve();
@@ -181,7 +212,7 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
     const copy = new Uint8Array(data);
     let pageCount: number;
     try {
-      ({ pageCount } = await inTurn("opening the file", () => engine.call.open(transfer(copy, [copy.buffer]))));
+      ({ pageCount } = await inTurn("opening the file", () => engine.call.open(transfer(copy, [copy.buffer]), { maxPageChars })));
     } catch (error) {
       await close();
       throw error;
