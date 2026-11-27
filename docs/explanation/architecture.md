@@ -101,7 +101,8 @@ thread's memory is the caller's own and cannot be told apart from it. So `isolat
 the engine in a process of its own instead. The process is asked what it holds ten times a second and is ended once
 that passes the limit, and only that document fails. It is started with none of the caller's environment, so
 nothing kept there reaches code that reads a stranger's file. A process whose caller has gone ends by itself, even
-in the middle of a page that never finishes.
+in the middle of a page that never finishes. A caller that gives up aborts the `signal` it gave `isolatedEngine`,
+and every file that engine has open is stopped at once, in a thread or in a process.
 
 What such a process answers is not believed either. Its answers are copied into the caller's memory, which the
 memory limit does not watch. So the caller reads an answer's length first and takes it in only when that is within
