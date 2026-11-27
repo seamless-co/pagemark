@@ -1,10 +1,9 @@
-import { parentPort } from "node:worker_threads";
-
 import type { OpenPdf } from "pagemark-reader";
 
+import { callerPort } from "./caller-port.ts";
 import type { EngineThread } from "./engine-thread.ts";
 import { openPdf } from "./pdfium.ts";
-import { nodePort, serve, transfer } from "./remote.ts";
+import { serve, transfer } from "./remote.ts";
 
 let pdf: OpenPdf | null = null;
 
@@ -27,4 +26,4 @@ const engine: EngineThread = {
   },
 };
 
-if (parentPort) serve(nodePort(parentPort), engine);
+serve(callerPort(), engine);

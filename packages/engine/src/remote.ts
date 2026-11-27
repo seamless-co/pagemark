@@ -2,7 +2,8 @@
  * NOTE: calling a thing that lives in another thread as if it were here. One side serves an object. The other holds
  * a remote of it, whose every method sends the call across and answers with what came back. Neither side writes a
  * message by hand, so adding a method means adding it to the object and to its type, and nothing else.
- * NOTE: it knows no kind of thread. A `Port` is made from a browser's worker or from Node's, and the rest is the same.
+ * NOTE: it knows no kind of thread. A `Port` is made from a browser's worker, from Node's, or from a process of its
+ * own, and the rest is the same.
  */
 
 /** NOTE: one end of a channel between two threads. */
@@ -135,6 +136,28 @@ export function nodePort(end: {
 }): Port {
   return {
     post: (message, memory) => end.postMessage(message, memory),
+    listen(listener) {
+      end.on("message", listener);
+      return () => {
+        end.off("message", listener);
+      };
+    },
+  };
+}
+
+/**
+ * NOTE: a port over a process started with a channel to it, or over such a process's own `process`. Two processes
+ * share no memory, so what a thread would be handed is copied across instead.
+ */
+export function processPort(end: {
+  send?(message: unknown): unknown;
+  on(event: "message", listener: (message: unknown) => void): unknown;
+  off(event: "message", listener: (message: unknown) => void): unknown;
+}): Port {
+  return {
+    post: (message) => {
+      end.send?.(message);
+    },
     listen(listener) {
       end.on("message", listener);
       return () => {

@@ -1,33 +1,145 @@
+import { execFile, fork } from "node:child_process";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { Worker } from "node:worker_threads";
 
 import { EngineStopped, type OpenPdf, type PdfEngine } from "pagemark-reader";
 
 import type { EngineThread } from "./engine-thread.ts";
-import { nodePort, remote, transfer } from "./remote.ts";
+import { nodePort, type Port, processPort, remote, transfer } from "./remote.ts";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+const MIB = 1024 * 1024;
+const MB = 1_000_000;
+/** NOTE: how often an engine's process is asked what it holds. */
+const MEMORY_SAMPLE_MS = 100;
+/**
+ * NOTE: the share of a memory limit given to the engine's JavaScript. The rest is left for PDFium, whose memory is
+ * WebAssembly's, which no setting of Node's bounds.
+ */
+const SCRIPT_SHARE = 0.6;
 
 export type IsolatedOptions = {
   /** NOTE: the longest the engine may take to open a file, or to read or draw one page, before it is stopped. */
   timeoutMs?: number;
-  /** NOTE: the script the engine's thread runs. Only tests replace it, to stand in for an engine that hangs or dies. */
+  /**
+   * NOTE: the most memory the engine may hold for one file, in bytes, before it is stopped. Given, the engine runs in
+   * a process of its own and not in a thread, since a thread's memory is the caller's own and cannot be told apart
+   * from it. That process is started with none of the caller's environment.
+   * TRADEOFF: the process is asked what it holds every tenth of a second, so it can pass the limit by what it takes
+   * in between; and it is slower to start than a thread, and every answer is copied across.
+   */
+  memoryLimit?: number;
+  /** NOTE: the script the engine runs, as a thread or as a process. Only tests replace it, to stand in for an engine that hangs, dies or takes too much. */
   worker?: URL;
 };
 
+/** NOTE: an engine running apart from the caller: how to reach it, how it says it has stopped, and how to end it. */
+type Apart = {
+  port: Port;
+  /** NOTE: `tell` is called with the reason when the engine can answer no more, however that came about. */
+  whenStopped(tell: (reason: EngineStopped) => void): void;
+  /** NOTE: ends the engine now; settled once it is gone, and what it held with it. */
+  end(): Promise<void>;
+};
+
+const died = (error: unknown) => new EngineStopped(`The PDF engine stopped: ${error instanceof Error ? error.message : String(error)}`);
+const gone = () => new EngineStopped("The PDF engine stopped before it answered.");
+
+function inThread(script: URL): Apart {
+  const worker = new Worker(script);
+  return {
+    port: nodePort(worker),
+    whenStopped(tell) {
+      worker.on("error", (error: unknown) => tell(died(error)));
+      worker.on("exit", () => tell(gone()));
+    },
+    end: async () => {
+      await worker.terminate();
+    },
+  };
+}
+
+const HAS_PROC = existsSync("/proc/self/status");
+const execFileAsync = promisify(execFile);
+
+/** NOTE: the memory a process holds, in bytes, from /proc where there is one, as on Linux, and from `ps` elsewhere. Null when it cannot be told. */
+async function residentBytes(pid: number): Promise<number | null> {
+  try {
+    if (HAS_PROC) {
+      const kib = /^VmRSS:\s+(\d+) kB$/m.exec(await readFile(`/proc/${pid}/status`, "utf8"))?.[1];
+      return kib ? Number(kib) * 1024 : null;
+    }
+    const { stdout } = await execFileAsync("ps", ["-o", "rss=", "-p", String(pid)]);
+    return stdout.trim() ? Number(stdout.trim()) * 1024 : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * NOTE: the same engine, in a thread of its own for each open file. PDFium's calls block until they finish and cannot
- * be interrupted, so in the caller's thread a page that never finishes stops everything; here it stops only its own
- * thread, which is then ended.
- * TRADEOFF: every answer crosses between threads, which costs a copy of a page's characters and nothing for its
- * picture, and a file is slower to open by the time a thread takes to start.
+ * NOTE: the engine in a process of its own, watched from outside for what it holds. PDFium's memory is WebAssembly's,
+ * which nothing inside the process bounds, so the process is asked what it holds and ended once that passes the
+ * limit. It inherits no environment, so nothing the caller keeps there reaches code that reads a stranger's file.
+ */
+function inProcess(script: URL, memoryLimit: number): Apart {
+  const child = fork(fileURLToPath(script), [], {
+    serialization: "advanced",
+    execArgv: [`--max-old-space-size=${Math.max(16, Math.floor((memoryLimit * SCRIPT_SHARE) / MIB))}`],
+    /** NOTE: fewer of the C library's memory pools, so what the process holds stays near what it uses. */
+    env: { MALLOC_ARENA_MAX: "2" },
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+  });
+  const left = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  let isOver = false;
+  let watch: NodeJS.Timeout | undefined;
+  return {
+    port: processPort(child),
+    whenStopped(tell) {
+      const sample = async () => {
+        const held = child.pid === undefined ? null : await residentBytes(child.pid);
+        if (child.exitCode !== null || child.signalCode !== null) return;
+        if (held !== null && held > memoryLimit) {
+          isOver = true;
+          tell(new EngineStopped(`The PDF engine held more than ${Math.round(memoryLimit / MB)} MB of memory and was stopped.`));
+          return;
+        }
+        watch = setTimeout(() => void sample(), MEMORY_SAMPLE_MS);
+      };
+      void sample();
+      child.on("error", (error: unknown) => tell(died(error)));
+      child.on("exit", () => {
+        clearTimeout(watch);
+        if (!isOver) tell(gone());
+      });
+    },
+    end: async () => {
+      clearTimeout(watch);
+      child.kill("SIGKILL");
+      await left;
+    },
+  };
+}
+
+/**
+ * NOTE: the same engine, apart from the caller for each open file: in a thread of its own, or, given a memory limit,
+ * in a process of its own. PDFium's calls block until they finish and cannot be interrupted, so in the caller's
+ * thread a page that never finishes stops everything; here it stops only its own thread or process, which is then
+ * ended.
+ * TRADEOFF: every answer crosses to the caller. From a thread that costs a copy of a page's characters and nothing
+ * for its picture, and a file is slower to open by the time a thread takes to start. From a process everything is
+ * copied, the file going in and each picture coming out, and a process takes longer to start.
  */
 export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const script = options.worker ?? new URL("./isolated-worker.ts", import.meta.url);
+  const { memoryLimit } = options;
 
   return async (data) => {
-    const worker = new Worker(script);
-    const engine = remote<EngineThread>(nodePort(worker));
+    const apart = memoryLimit === undefined ? inThread(script) : inProcess(script, memoryLimit);
+    const engine = remote<EngineThread>(apart.port);
     let stopped: EngineStopped | null = null;
     let turn: Promise<unknown> = Promise.resolve();
 
@@ -36,11 +148,10 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
       if (stopped) return;
       stopped = reason;
       engine.stop(reason);
-      void worker.terminate();
+      void apart.end();
     };
 
-    worker.on("error", (error: unknown) => stop(new EngineStopped(`The PDF engine stopped: ${error instanceof Error ? error.message : String(error)}`)));
-    worker.on("exit", () => stop(new EngineStopped("The PDF engine stopped before it answered.")));
+    apart.whenStopped(stop);
 
     /** INVARIANT: one call is with the engine at a time, so the time limit measures that call alone and never its wait behind others. */
     const inTurn = <T>(what: string, ask: () => Promise<T>): Promise<T> => {
@@ -60,11 +171,11 @@ export function isolatedEngine(options: IsolatedOptions = {}): PdfEngine {
 
     const close = async () => {
       stop(new EngineStopped("The file was closed."));
-      await worker.terminate();
+      await apart.end();
     };
 
     /**
-     * NOTE: the engine's thread is given its own copy, so the caller's bytes are still theirs to keep or store.
+     * NOTE: the engine is given its own copy, so the caller's bytes are still theirs to keep or store.
      * WARNING: `data.slice()` would not do: on a Node Buffer it shares the memory, which would then be handed away.
      */
     const copy = new Uint8Array(data);
