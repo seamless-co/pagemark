@@ -91,10 +91,14 @@ use depends on.
 - **The engine's memory is not bounded unless you set a limit.** The time limit stops a slow page, but not a file
   built to use up memory. Set `PAGEMARK_ENGINE_MEMORY_MB`, or give `isolatedEngine` a `memoryLimit`, to run each
   file's engine in a process that is ended once it holds more.
-- **A memory limit can be passed for a moment.** The process is asked what it holds ten times a second, so it can
-  take more in between.
-- **`maxAnswerBytes` bounds an answer as it is written, not as it is read back.** Read back as a value, an answer
-  can take up to four times as much of the caller's memory, which only an engine that means harm would make it.
+- **A memory limit can be passed between two looks.** The process is asked what it holds forty times a second on
+  Linux and ten elsewhere, so a file built for it can take more in between, at the very worst up to the 2 GB PDFium
+  may take at all. Leave the machine room for that worst, and not only for the limit.
+- **The engine's process bounds time and memory. It is not a sandbox.** Code that took that process over would run
+  as the caller's own user.
+- **`maxAnswerBytes` bounds an answer as it is written, not as it is read back.** Read back as a value, a page's
+  characters take about twice their bytes and a picture its own. An answer built to grow takes some thirty times its
+  bytes, which only a process that a file had taken over would send.
 - **A page cut at `maxPageChars` is read as if it ended there.** Its text says `isCut`, and nothing downstream acts
   on that yet: a search of the page misses what was left out.
 - **Every open file has an engine thread or process of its own**, which is simple, and wasteful when many documents

@@ -98,15 +98,20 @@ while a page is drawn.
 
 A thread bounds time and not memory. PDFium's memory is WebAssembly's, which no setting of Node.js bounds, and a
 thread's memory is the caller's own and cannot be told apart from it. So `isolatedEngine` given a `memoryLimit` runs
-the engine in a process of its own instead. The process is asked what it holds ten times a second and is ended once
-that passes the limit, and only that document fails. It is started with none of the caller's environment, so
-nothing kept there reaches code that reads a stranger's file. A process whose caller has gone ends by itself, even
+the engine in a process of its own instead. The process is asked what it holds many times a second, forty on Linux,
+and is ended once that passes the limit, and only that document fails. Between two looks it can take more, at the
+very worst up to the 2 GB PDFium may take at all, so the limit decides when a file fails and the machine still needs
+room for that worst. On Linux the process asks to be the first ended should the machine run short of memory, so it
+goes before its caller does. It is started with none of the caller's environment, so nothing kept there reaches
+code that reads a stranger's file. A process whose caller has gone ends by itself, even
 in the middle of a page that never finishes. A caller that gives up aborts the `signal` it gave `isolatedEngine`,
 and every file that engine has open is stopped at once, in a thread or in a process.
 
 An engine that was stopped refuses its caller with `EngineStopped`, and the reason in words. When its process could
 not be started at all, as on a machine out of processes or of open files, the error is `EngineNotStarted`, a kind of
-`EngineStopped`: the file had no part in it, so a caller can tell it apart and try the same file again.
+`EngineStopped`: the file had no part in it, so a caller can tell it apart and try the same file again. When the
+engine ended and nothing of pagemark's had stopped it, the error is `EngineDied`, with the exit code it ended with or
+the signal that ended it: `SIGKILL` when something outside did, as a machine short of memory does.
 
 What such a process answers is not believed either. Its answers are copied into the caller's memory, which the
 memory limit does not watch. So the caller reads an answer's length first and takes it in only when that is within
