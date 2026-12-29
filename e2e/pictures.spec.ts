@@ -27,6 +27,23 @@ test("server first, then this browser: the first picture is the server's, later 
   await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".pm-page .pm-image[data-scale]")].some((image) => image.src.startsWith("blob:")), undefined, { timeout: 15_000 });
 });
 
+test("a page on screen keeps a picture that is ready before the browser has told what is near", async ({ page }) => {
+  // NOTE: Safari tells in this order when the picture is already in its cache, as on the second opening of a file.
+  await page.addInitScript(() => {
+    const Real = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Real {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const isWide = options?.rootMargin !== "0px";
+        super((entries, observer) => (isWide ? void setTimeout(() => callback(entries, observer), 1500) : callback(entries, observer)), options);
+      }
+    };
+  });
+  await openBare(page, "agreement-digital.pdf", { width: 900, height: 700, isShown: true });
+  await page.waitForSelector(`${pageAt(0)} .pm-image[data-scale]`, { timeout: 1200 });
+  await page.waitForTimeout(1800);
+  assert.equal(await page.locator(`${pageAt(0)} .pm-image[data-scale]`).count(), 1, "and it stays once the rest is told");
+});
+
 test("pages far from view give their pictures back, and get them again on return", async ({ page }) => {
   await open(page, "agreement-long.pdf");
   await page.evaluate(() => {

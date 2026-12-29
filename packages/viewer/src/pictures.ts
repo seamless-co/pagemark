@@ -120,7 +120,8 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     return tiles && size ? heldScale(scales, asked, size, MAX_WHOLE_PIXELS) : asked;
   };
 
-  const isHeld = (index: number) => near.has(index) || kept.has(index);
+  /** NOTE: a page on screen counts by itself: the watchers tell in no set order, and a picture kept by the browser can be ready before the wider ones have told. */
+  const isHeld = (index: number) => visible.has(index) || near.has(index) || kept.has(index);
 
   /**
    * NOTE: the fetched image itself takes the page's place, so nothing is downloaded a second time even where the
@@ -163,8 +164,13 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
     const loads = picture.loads;
     fetchImage(index, scale, loads.signal).then(
       (fetched) => {
-        if (picture.loadedScale === 0 && isHeld(index)) show(index, picture, fetched, scale);
-        else options.releaseImage?.(fetched.url);
+        if (picture.loadedScale === 0 && isHeld(index)) {
+          show(index, picture, fetched, scale);
+          return;
+        }
+        options.releaseImage?.(fetched.url);
+        // NOTE: let go of unseen, so the page asks again if it comes back.
+        if (!isHeld(index)) picture.hasAskedPreview = false;
       },
       () => {
         if (loads.signal.aborted) return;
@@ -226,7 +232,10 @@ export function createPictures(view: View, options: PictureOptions): Pictures {
       fetchImage(index, scale, load.signal).then(
         (fetched) => {
           if (isHeld(index) && picture.loadedScale < scale) show(index, picture, fetched, scale);
-          else options.releaseImage?.(fetched.url);
+          else {
+            options.releaseImage?.(fetched.url);
+            if (picture.sharpLoad === load) picture.requestedScale = picture.loadedScale;
+          }
           sharpLoads -= 1;
           sharpen();
         },
